@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Room, Layout, InteriorStyle, RoomInterior, RoomFinishType, ColorPalette, InteriorMoodBoard as MoodBoardType } from '../types';
 import { STYLE_TEMPLATES, getDefaultFurniture, getDefaultMaterials, mapRoomTypeToFinish } from '../utils/interiorTemplates';
+import { RoomPhotoStyle } from './RoomPhotoStyle';
 
 interface Props {
   layout: Layout;
@@ -268,6 +269,7 @@ export default function InteriorMoodBoard({ layout, onComplete }: Props) {
       {subStep === 'style' && (
         <div>
           <h2 className="text-xl font-bold mb-4">Choose a Base Interior Style</h2>
+          <RoomPhotoStyle chosen={globalStyle} onChoose={(st) => setGlobalStyle(st)} />
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {ALL_STYLES.map(styleKey => {
               const tpl = STYLE_TEMPLATES[styleKey];
