@@ -173,6 +173,8 @@ interface Props {
   layout: Layout;
   interiorSelections: Record<string, RoomInterior>;
   moodBoard: InteriorMoodBoard;
+  /** finished (clear) room sizes in metres, the same sizes the interior sheets and BOQ use */
+  clearDims?: Record<string, { width: number; depth: number }>;
   /** saves a room's samples (photo item + quoted price) so the interior BOQ uses them */
   onRoomChange?: (next: RoomInterior) => void;
 }
@@ -194,7 +196,7 @@ function roomLabel(room: Room): string {
 /*  Component                                                          */
 /* ------------------------------------------------------------------ */
 
-const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodBoard, onRoomChange }) => {
+const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodBoard, onRoomChange, clearDims }) => {
   /* ---------- derived data ---------- */
   const rooms = layout.floors.flatMap(f => f.rooms).filter(r => ALLOWED_TYPES.includes(r.type));
 
@@ -286,7 +288,10 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
 
       const renderType: InteriorRenderType = type === 'plan' ? 'plan' : type === 'elevation' ? 'elevation' : 'render3d';
       const roomMoodBoard = interior ? STYLE_TEMPLATES[interior.style] : moodBoard;
-      let promptText = buildInteriorRoomPrompt(renderType, room, interior, roomMoodBoard);
+      // the render states the finished room size (inside the walls), as the sheets and the BOQ do
+      const clear = clearDims?.[roomId];
+      const sized = clear && clear.width > 0 && clear.depth > 0 ? { ...room, width: clear.width, depth: clear.depth } : room;
+      let promptText = buildInteriorRoomPrompt(renderType, sized, interior, roomMoodBoard);
 
       // Append modifications if provided
       if (modificationPrompt) {
@@ -345,7 +350,7 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
         isEdited: !!modificationPrompt,
       };
     },
-    [rooms, interiorSelections, moodBoard, projectId, design],
+    [rooms, interiorSelections, moodBoard, projectId, design, clearDims],
   );
 
   /* ---------- handle Generate click ---------- */
@@ -743,7 +748,7 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
                     </label>}
                     <button className="text-xs border border-gray-400 rounded-lg px-3 py-1.5 bg-white hover:bg-gray-50 disabled:opacity-50"
                       disabled={!(Number(samplePrice) > 0)} onClick={() => saveSamplePrice()}>Update BOQ with this price</button>
-                    <p className="w-full text-[11px] text-gray-500">{it.boqNote} Price is saved for this room even without a photo.</p>
+                    <p className="w-full text-[11px] text-gray-500">{it.boqNote} Price is saved for this room even without a photo.{sampleTarget !== 'floor' && ' The 3D room view shows only floor samples for now; this one appears in the render and the cost.'}</p>
                   </div>
                 );
               })()}
