@@ -21,9 +21,12 @@ function clean(input: unknown): RoomSamples | null {
     for (const [key, s] of Object.entries(v.samples as Record<string, any>)) {
       if (!KEYS.has(key) || !s || typeof s !== 'object') continue;
       const rate = Number(s.rate);
-      if (!(rate > 0 && rate < 10_000_000)) continue;
+      const photo = typeof s.photo === 'string' && /^\/api\/render-image\/[a-f0-9]{32}\.(png|jpg|webp)$/.test(s.photo) ? s.photo : undefined;
+      // a floor photo may be saved without a price (the 3D texture); the BOQ only uses priced samples
+      if (!(rate >= 0 && rate < 10_000_000) || (!(rate > 0) && !photo)) continue;
       const qty = s.qty === undefined ? undefined : Math.min(500, Math.max(1, Math.round(Number(s.qty) || 1)));
-      samples[key] = { label: String(s.label ?? '').slice(0, 140), rate: Math.round(rate * 100) / 100, ...(qty ? { qty } : {}) };
+      const tileSize = typeof s.tileSize === 'string' && /^\d{2,4}x\d{2,4}$/.test(s.tileSize) ? s.tileSize : undefined;
+      samples[key] = { label: String(s.label ?? '').slice(0, 140), rate: Math.round(rate * 100) / 100, ...(qty ? { qty } : {}), ...(photo ? { photo } : {}), ...(tileSize ? { tileSize } : {}) };
     }
     if (Object.keys(samples).length) out[roomId] = { roomName: String(v.roomName ?? '').slice(0, 80), samples };
   }

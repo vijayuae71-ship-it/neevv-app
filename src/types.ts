@@ -358,6 +358,10 @@ export interface RoomInterior {
 export interface RoomSample {
   /** what it is, e.g. "Floor tiles — 600×1200 matte, Kajaria 1234" */
   label: string;
+  /** the customer's sample photo (stored address), used as the 3D texture for floors */
+  photo?: string;
+  /** tile size in mm, e.g. '600x600' (floor texture repeat) */
+  tileSize?: string;
   /** price per unit in ₹ (unit fixed by the item: sq ft, rft, piece or set) */
   rate: number;
   /** quantity for per-piece items (lights, basins…); area / length items are measured from the room */

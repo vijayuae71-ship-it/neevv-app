@@ -248,18 +248,28 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
   const [sampleImg, setSampleImg] = useState<string | null>(null);
   const [sampleNote, setSampleNote] = useState('');
   const [samplePrice, setSamplePrice] = useState('');
+  const [tileSize, setTileSize] = useState('600x600');
   const [sampleQty, setSampleQty] = useState('');
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   /** Save the sample's price to the room so the interior BOQ uses it. */
-  const saveSamplePrice = useCallback((): boolean => {
-    const interior = interiorSelections[selectedRoomId], item = sampleItem(sampleTarget), rate = Number(samplePrice);
-    if (!onRoomChange || !interior || !item || !(rate > 0)) return false;
+  /** Saves the sample (price, and for floors the photo and tile size used as the 3D texture). */
+  const saveSamplePrice = useCallback((photoUrl?: string | null): boolean => {
+    const interior = interiorSelections[selectedRoomId], item = sampleItem(sampleTarget), typed = Number(samplePrice);
+    if (!onRoomChange || !interior || !item) return false;
+    const prev = interior.samples?.[item.key];
+    const rate = typed > 0 ? typed : (prev?.rate ?? 0);
+    if (!(rate > 0) && !photoUrl) return false;
     const qty = item.unit === 'nos' || item.unit === 'set' || item.unit === 'rft' ? Math.max(1, Number(sampleQty) || item.defaultQty || 1) : undefined;
     const label = sampleNote.trim() ? `${item.label} — ${sampleNote.trim().slice(0, 80)}` : item.label;
-    onRoomChange({ ...interior, samples: { ...(interior.samples ?? {}), [item.key]: { label, rate, ...(qty ? { qty } : {}) } } });
-    setSavedMsg(`Saved: ${item.label} at ₹${rate.toLocaleString('en-IN')} per ${UNIT_LABEL[item.unit].replace(/s$/, '')} — see the Cost tab.`);
+    const photo = photoUrl || (item.key === 'floor' ? prev?.photo : undefined);
+    const tile = item.key === 'floor' && /^\d{2,4}x\d{2,4}$/.test(tileSize) ? tileSize : (item.key === 'floor' ? prev?.tileSize : undefined);
+    const sample = { label, rate, ...(qty ? { qty } : {}), ...(photo ? { photo } : {}), ...(tile ? { tileSize: tile } : {}) };
+    onRoomChange({ ...interior, samples: { ...(interior.samples ?? {}), [item.key]: sample } });
+    setSavedMsg(rate > 0
+      ? `Saved: ${item.label} at ₹${rate.toLocaleString('en-IN')} per ${UNIT_LABEL[item.unit].replace(/s$/, '')} — see the Cost tab.`
+      : 'Photo saved: the 3D floor now shows your tile.');
     return true;
-  }, [interiorSelections, selectedRoomId, sampleTarget, samplePrice, sampleQty, sampleNote, onRoomChange]);
+  }, [interiorSelections, selectedRoomId, sampleTarget, samplePrice, sampleQty, sampleNote, tileSize, onRoomChange]);
   const removeSample = useCallback((key: string) => {
     const interior = interiorSelections[selectedRoomId];
     if (!onRoomChange || !interior?.samples) return;
@@ -396,7 +406,16 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
   const handleSampleRerender = useCallback(async (base: string) => {
     const t = sampleItem(sampleTarget);
     if (!t || !sampleImg) return;
-    if (Number(samplePrice) > 0) saveSamplePrice();
+    // a floor sample also keeps its photo, which becomes the texture of the 3D floor
+    let photoUrl: string | null = null;
+    if (sampleTarget === 'floor') {
+      try {
+        const up = await authFetch('/api/sample-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imageDataUri: sampleImg }) });
+        const d = await up.json();
+        if (up.ok && d.url) photoUrl = d.url;
+      } catch { /* the render still goes ahead without the 3D texture */ }
+    }
+    if (photoUrl || Number(samplePrice) > 0) saveSamplePrice(photoUrl);
     setLoading(true); setError(null); setProgress(`Re-rendering with your ${t.label.toLowerCase()}…`);
     const prompt = `You are editing an interior design render for a customer.
 Image 1 is the current render of the room. Image 2 is a photo of the customer's chosen sample (${t.label}).
@@ -431,7 +450,7 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
     } catch (err: unknown) {
       setError(err instanceof Error && err.name === 'AbortError' ? 'This took too long. Please try again.' : err instanceof Error ? err.message : 'Re-render failed');
     } finally { clearTimeout(timeoutId); setLoading(false); setProgress(''); }
-  }, [sampleTarget, sampleImg, sampleNote, selectedRoomId, selectedType, samplePrice, saveSamplePrice, projectId, design, rooms]);
+  }, [sampleTarget, sampleImg, sampleNote, selectedRoomId, selectedType, samplePrice, saveSamplePrice, projectId, design, rooms, tileSize]);
 
   const handleResetEdit = useCallback(() => {
     setEditOptions({});
@@ -714,6 +733,10 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
                       <input type="number" min={0} inputMode="decimal" className="block w-32 text-sm border border-gray-300 rounded-lg px-2 py-1 mt-0.5" placeholder="e.g. 120"
                         value={samplePrice} onChange={e => { setSamplePrice(e.target.value); setSavedMsg(null); }} />
                     </label>
+                    {sampleTarget === 'floor' && <label className="text-[11px] text-gray-600">Tile size (mm)
+                      <input type="text" className="block w-28 text-sm border border-gray-300 rounded-lg px-2 py-1 mt-0.5" placeholder="600x600"
+                        value={tileSize} onChange={e => setTileSize(e.target.value.trim())} />
+                    </label>}
                     {perPiece && <label className="text-[11px] text-gray-600">Quantity ({UNIT_LABEL[it.unit]})
                       <input type="number" min={1} className="block w-20 text-sm border border-gray-300 rounded-lg px-2 py-1 mt-0.5" placeholder={String(it.defaultQty ?? 1)}
                         value={sampleQty} onChange={e => { setSampleQty(e.target.value); setSavedMsg(null); }} />
