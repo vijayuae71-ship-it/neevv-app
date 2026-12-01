@@ -23,14 +23,14 @@ const SCHEMA = {
     roomDescription: { type: 'string' },
     photoQuality: { type: 'string', enum: ['good', 'usable', 'poor'] },
     suggestions: {
-      type: 'array', maxItems: 3,
+      type: 'array',
       items: {
         type: 'object', additionalProperties: false, required: ['style', 'score', 'reason', 'changes'],
         properties: {
           style: { type: 'string', enum: [...STYLES] },
           score: { type: 'number' },
           reason: { type: 'string' },
-          changes: { type: 'array', items: { type: 'string' }, maxItems: 6 },
+          changes: { type: 'array', items: { type: 'string' } },
         },
       },
     },
@@ -64,9 +64,12 @@ export async function POST(request: NextRequest) {
     if (msg.stop_reason === 'refusal') return NextResponse.json({ error: 'This photo could not be read. Please try another photo of the room.' }, { status: 422 });
     const text = msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
     const data = JSON.parse(text);
-    return NextResponse.json({ success: true, ...data });
+    // limits the schema cannot state are applied here
+    const suggestions = (Array.isArray(data.suggestions) ? data.suggestions : []).slice(0, 3)
+      .map((s: any) => ({ ...s, changes: (Array.isArray(s.changes) ? s.changes : []).slice(0, 6) }));
+    return NextResponse.json({ success: true, ...data, suggestions });
   } catch (e: any) {
-    console.error('Room style failed:', e?.message);
+    console.error('Room style failed:', e?.status, e?.message);
     return NextResponse.json({ error: 'Could not read this photo. Please try again.' }, { status: 500 });
   }
 }
