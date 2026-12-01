@@ -27,8 +27,20 @@ export function buildRoomScene(THREE: any, scene: any, plan: InteriorPlan, inter
   const sun = new THREE.DirectionalLight(0xfff4e5, 0.6); sun.position.set(w * 0.2 - 3, 6, -4); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 }); scene.add(sun);
 
-  // floor + skirting
-  box(-WALL_T, -0.05, -WALL_T, w + 2 * WALL_T, 0.05, d + 2 * WALL_T, mat(floorC, { roughness: 0.5 }));
+  // floor + skirting. A customer's sample photo of the floor tile is the texture, repeated at the tile size.
+  const floorW = w + 2 * WALL_T, floorD = d + 2 * WALL_T;
+  const sample = interior?.samples?.floor;
+  const floorMat = mat(floorC, { roughness: 0.5 });
+  if (sample?.photo && THREE.TextureLoader) {
+    const tex = new THREE.TextureLoader().load(sample.photo, undefined, undefined, () => { /* keep the plain colour if the photo fails */ });
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    const [tw, th] = (sample.tileSize ?? '600x600').split('x').map(Number);
+    const tileW = (tw > 0 ? tw : 600) / 1000, tileH = (th > 0 ? th : 600) / 1000;
+    tex.repeat.set(floorW / tileW, floorD / tileH);
+    if ('sRGBEncoding' in THREE) tex.encoding = THREE.sRGBEncoding;
+    floorMat.map = tex; floorMat.color = new THREE.Color('#ffffff'); floorMat.needsUpdate = true;
+  }
+  box(-WALL_T, -0.05, -WALL_T, floorW, 0.05, floorD, floorMat);
   // walls with their door and window openings (front and left kept low in the cut-away view)
   const sides: ['front' | 'rear' | 'left' | 'right', number][] = [['front', w], ['rear', w], ['left', d], ['right', d]];
   const glass = mat('#9cc7dd', { transparent: true, opacity: 0.35, roughness: 0.1 }), frame = mat('#ffffff'), doorM = mat(woodC);
