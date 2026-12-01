@@ -9,6 +9,7 @@ import InteriorMoodBoard from './InteriorMoodBoard';
 import InteriorDrawings from './InteriorDrawings';
 import InteriorAIDrawings from './InteriorAIDrawings';
 import InteriorTimeline from './InteriorTimeline';
+import RoomRestyle from './RoomRestyle';
 import InteriorCostReport from './InteriorCostReport';
 import { useActiveProjectId } from '@/utils/activeProject';
 import { fetchProjectSamples, saveProjectSamples } from '@/utils/projectSamplesClient';
@@ -18,7 +19,7 @@ interface Props {
   requirements: ProjectRequirements;
 }
 
-type InteriorTab = 'moodboard' | 'drawings' | 'ai_renders' | 'timeline' | 'cost';
+type InteriorTab = 'moodboard' | 'drawings' | 'ai_renders' | 'restyle' | 'timeline' | 'cost';
 
 export const InteriorDesign: React.FC<Props> = ({ layout, requirements }) => {
   const [rooms, setRooms] = useState<RoomInterior[] | null>(null);
@@ -76,6 +77,7 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements }) => {
     { id: 'moodboard', label: 'Mood Board', shortLabel: 'Mood', icon: '🎨' },
     { id: 'drawings', label: 'Interior Drawings', shortLabel: 'Drawings', icon: '📐' },
     { id: 'ai_renders', label: 'neevv Generation Pro Renders', shortLabel: 'Renders', icon: '✨' },
+    { id: 'restyle', label: 'Restyle My Rooms', shortLabel: 'Restyle', icon: '📷' },
     { id: 'timeline', label: 'Execution Plan', shortLabel: 'Plan', icon: '📅' },
     { id: 'cost', label: 'Cost Estimation', shortLabel: 'Cost', icon: '💰' },
   ];
@@ -152,6 +154,7 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements }) => {
             />
           );
         })()}
+        {activeTab === 'restyle' && <RoomRestyle />}
         {activeTab === 'timeline' && interiorData && (
           <InteriorTimeline phases={interiorData.executionPlan} totalDays={interiorData.totalDurationDays} />
         )}

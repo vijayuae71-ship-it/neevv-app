@@ -55,3 +55,40 @@ export async function readRender(img: StoredImage): Promise<Buffer> {
   const [buf] = await bucket().file(`renders/${img.id}.${img.ext}`).download();
   return buf;
 }
+
+/* ───────── Private store: customers' room photos and their restyled images ─────────
+ * Kept per owner, never public. Served only to the owner (see /api/room-photo). */
+const PRIVATE_NAME = /^[a-f0-9]{24}\.(png|jpg|webp)$/;
+const ownerDir = (userId: string) => `private/${String(userId).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64)}`;
+
+/** Saves private image bytes for an owner; returns the file name (<id>.<ext>). */
+export async function storePrivate(userId: string, data: Buffer, mime: string): Promise<string> {
+  const ext = EXT[mime] ?? 'jpg';
+  const name = `${createHash('sha256').update(data).digest('hex').slice(0, 24)}.${ext}`;
+  const file = bucket().file(`${ownerDir(userId)}/${name}`);
+  const [exists] = await file.exists();
+  if (!exists) await file.save(data, { resumable: false, metadata: { contentType: MIME[ext], cacheControl: 'private, no-store', metadata: { kind: 'room-photo' } } });
+  return name;
+}
+
+/** Reads a private image, only for its owner. Null if missing or not theirs. */
+export async function readPrivate(userId: string, name: string): Promise<{ data: Buffer; mime: string } | null> {
+  if (!PRIVATE_NAME.test(name)) return null;
+  try {
+    const [buf] = await bucket().file(`${ownerDir(userId)}/${name}`).download();
+    return { data: buf, mime: MIME[name.split('.').pop() as StoredImage['ext']] };
+  } catch { return null; }
+}
+
+/** The private image an identical restyle request produced for this owner, if any. */
+export async function privateCached(userId: string, key: string): Promise<string | null> {
+  try {
+    const [buf] = await bucket().file(`${ownerDir(userId)}/cache/${key}.json`).download();
+    const v = JSON.parse(buf.toString('utf8'));
+    return typeof v?.name === 'string' && PRIVATE_NAME.test(v.name) ? v.name : null;
+  } catch { return null; }
+}
+
+export async function setPrivateCache(userId: string, key: string, name: string): Promise<void> {
+  await bucket().file(`${ownerDir(userId)}/cache/${key}.json`).save(JSON.stringify({ name }), { resumable: false, metadata: { contentType: 'application/json' } });
+}
