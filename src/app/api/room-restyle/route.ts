@@ -23,15 +23,17 @@ const ASPECTS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9'
 const CHECK_SYSTEM = `You compare two photos of the same room: the ORIGINAL photo and a RESTYLED picture made from it.
 - sameCamera: true only if the restyled picture is taken from the same spot, at the same height and angle, with the same framing (the same walls, corners and ceiling in view, not zoomed, cropped or panned).
 - sameOpenings: true only if every window, door and wall opening in the original is in the same place in the restyled picture, and no new windows or doors appear.
-- Furniture, colours, finishes and decor may differ; that is expected. Judge only the camera and the openings.
+- sameFurniture: true only if each piece of furniture is in the same place and the same size and shape in the restyled picture. Its style, material and colour may differ.
+- Wall and floor finishes, curtains, lighting and decor may differ; that is expected.
 Give a short note on what differs if either is false.`;
 
 const CHECK_SCHEMA = {
   type: 'object', additionalProperties: false,
-  required: ['sameCamera', 'sameOpenings', 'note'],
+  required: ['sameCamera', 'sameOpenings', 'sameFurniture', 'note'],
   properties: {
     sameCamera: { type: 'boolean' },
     sameOpenings: { type: 'boolean' },
+    sameFurniture: { type: 'boolean' },
     note: { type: 'string' },
   },
 };
@@ -54,13 +56,13 @@ async function viewKept(original: Img, restyled: Img): Promise<{ ok: boolean; no
         { type: 'image', source: { type: 'base64', media_type: original.mime as any, data: original.data } },
         { type: 'text', text: 'RESTYLED picture:' },
         { type: 'image', source: { type: 'base64', media_type: restyled.mime as any, data: restyled.data } },
-        { type: 'text', text: 'Does the restyled picture keep the original camera view and openings?' },
+        { type: 'text', text: 'Does the restyled picture keep the original camera view, openings and furniture positions?' },
       ] }],
     });
     if (msg.stop_reason === 'refusal') return { ok: true, note: '' };
     const text = msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
     const v = JSON.parse(text);
-    return { ok: v.sameCamera === true && v.sameOpenings === true, note: String(v.note ?? '').slice(0, 300) };
+    return { ok: v.sameCamera === true && v.sameOpenings === true && v.sameFurniture === true, note: String(v.note ?? '').slice(0, 300) };
   } catch (e: any) {
     console.error('Restyle view check failed:', e?.status, e?.message);
     return { ok: true, note: '' };
@@ -86,7 +88,8 @@ export async function POST(request: NextRequest) {
     const basePrompt = `This is a photo of an existing room${roomName ? ` (${String(roomName).slice(0, 40)})` : ''}${roomType ? `, a ${String(roomType).slice(0, 30)}` : ''}. Edit this exact photo; do not generate a new view.
 Restyle the room as ${styleText}.
 Fixed, do not change: the camera position, height and angle; the framing and crop (same walls, corners and ceiling visible in the same places, no zoom, no pan); the room's shape and proportions (${size}); every window, door and opening, in the same place and the same number; ceiling height and any built-in features.
-Allowed to change: the wall colour or finish, the floor finish, the curtains and soft furnishings, the lighting fixtures, and the furniture, which may be swapped for style-matched pieces of the same size in the same place.
+Furniture keeps its position, size and footprint: each sofa, bed, table, chair, cabinet and unit stays exactly where it is in the photo. Only its style, material, colour and finish may change.
+Allowed to change: the wall colour or finish, the floor finish, the curtains and soft furnishings, the lighting fixtures, and the style, material and colour of the furniture.
 Do not add windows, doors, openings, a room, or furniture and decor that the photo does not show in that place. Keep realistic scale. Photorealistic, natural light. No text, labels, people or watermarks.`;
 
     // the same photo and request give the same picture: no new AI call, no credit
@@ -118,7 +121,7 @@ Do not add windows, doors, openings, a room, or furniture and decor that the pho
     if (!made) return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 });
     let check = await viewKept(original, made);
     if (!check.ok) {
-      made = await generate(`${basePrompt}\nThe previous attempt changed the camera view or openings (${check.note || 'view differs'}). Match the original photo's view exactly.`);
+      made = await generate(`${basePrompt}\nThe previous attempt changed the camera view, openings or furniture positions (${check.note || 'view differs'}). Match the original photo's view, openings and furniture positions exactly.`);
       if (!made) return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 });
       check = await viewKept(original, made);
       if (!check.ok) return NextResponse.json({ error: 'The picture changed the room view, so it was not kept. Please try again, or try another style.' }, { status: 422 });
