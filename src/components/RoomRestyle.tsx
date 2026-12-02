@@ -20,6 +20,22 @@ type Room = {
   busy?: string | null; error?: string | null;
 };
 
+const RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
+/** Nearest supported ratio to the photo, so the restyled picture keeps the same framing. */
+function nearestRatio(dataUri: string): Promise<string | undefined> {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const r = img.naturalWidth / img.naturalHeight;
+      let best = RATIOS[0], diff = Infinity;
+      for (const x of RATIOS) { const [a, b] = x.split(':').map(Number); const d = Math.abs(Math.log(r) - Math.log(a / b)); if (d < diff) { diff = d; best = x; } }
+      resolve(best);
+    };
+    img.onerror = () => resolve(undefined);
+    img.src = dataUri;
+  });
+}
+
 /** Downloads one of the owner's private images as a local blob URL (the browser sends the login with it). */
 async function privateUrl(id: string): Promise<string | null> {
   try {
@@ -29,11 +45,12 @@ async function privateUrl(id: string): Promise<string | null> {
   } catch { return null; }
 }
 
-const Before: React.FC<{ before: string; after: string }> = ({ before, after }) => {
+const Before: React.FC<{ before: string; after: string; aspect?: string }> = ({ before, after, aspect }) => {
   const [pos, setPos] = useState(50);
+  const ratio = aspect ? aspect.replace(':', ' / ') : '4 / 3';
   return (
-    <div className="relative w-full overflow-hidden rounded-lg border border-base-300 select-none">
-      <img src={before} alt="Before" className="w-full h-auto block" />
+    <div className="relative w-full overflow-hidden rounded-lg border border-base-300 select-none" style={{ aspectRatio: ratio }}>
+      <img src={before} alt="Before" className="absolute inset-0 w-full h-full object-cover" />
       <img src={after} alt="After" className="absolute inset-0 w-full h-full object-cover" style={{ clipPath: `inset(0 0 0 ${pos}%)` }} />
       <span className="absolute left-2 top-2 text-[11px] bg-black/60 text-white rounded px-2 py-0.5">Before</span>
       <span className="absolute right-2 top-2 text-[11px] bg-black/60 text-white rounded px-2 py-0.5">After</span>
@@ -65,7 +82,8 @@ export const RoomRestyle: React.FC = () => {
       const res = await authFetch('/api/room-photo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imageDataUri: dataUri }) });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Could not save the photo');
-      update(r.id, { photoDataUri: dataUri, photoId: d.id, suggested: undefined, busy: null });
+      const aspect = await nearestRatio(dataUri);
+      update(r.id, { photoDataUri: dataUri, photoId: d.id, aspect, suggested: undefined, busy: null });
     } catch (e: any) { update(r.id, { busy: null, error: e?.message || 'Could not save the photo' }); }
   };
 
@@ -154,7 +172,7 @@ export const RoomRestyle: React.FC = () => {
                 {r.afters.map(a => (
                   <div key={a.id} className="space-y-1">
                     <p className="text-xs font-semibold">{STYLE_TEMPLATES[a.style].styleName}</p>
-                    {urls[r.photoId!] && urls[a.id] ? <Before before={urls[r.photoId!]} after={urls[a.id]} /> : <p className="text-xs opacity-60">Loading…</p>}
+                    {urls[r.photoId!] && urls[a.id] ? <Before before={urls[r.photoId!]} after={urls[a.id]} aspect={r.aspect} /> : <p className="text-xs opacity-60">Loading…</p>}
                   </div>
                 ))}
                 <p className="text-[11px] opacity-60">{r.afters.length} of {MAX_STYLES_PER_ROOM} styles used for this room (beta).</p>
