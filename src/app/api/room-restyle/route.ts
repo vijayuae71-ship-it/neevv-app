@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
+import Anthropic from '@anthropic-ai/sdk';
 import { verifyAuthOptional } from '@/lib/auth-middleware';
 import { rateLimit, getRateLimitKey } from '@/utils/rateLimit';
 import { checkAndIncrementUsage } from '@/utils/usageTracker';
@@ -18,6 +19,54 @@ const STYLE_NAMES: Record<string, string> = {
 };
 const ASPECTS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
 
+/** Matches the photo's view: the same camera position, framing and openings. */
+const CHECK_SYSTEM = `You compare two photos of the same room: the ORIGINAL photo and a RESTYLED picture made from it.
+- sameCamera: true only if the restyled picture is taken from the same spot, at the same height and angle, with the same framing (the same walls, corners and ceiling in view, not zoomed, cropped or panned).
+- sameOpenings: true only if every window, door and wall opening in the original is in the same place in the restyled picture, and no new windows or doors appear.
+- Furniture, colours, finishes and decor may differ; that is expected. Judge only the camera and the openings.
+Give a short note on what differs if either is false.`;
+
+const CHECK_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['sameCamera', 'sameOpenings', 'note'],
+  properties: {
+    sameCamera: { type: 'boolean' },
+    sameOpenings: { type: 'boolean' },
+    note: { type: 'string' },
+  },
+};
+
+type Img = { data: string; mime: string };
+const MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+
+/** True when the restyled picture keeps the original camera view and openings. Errors count as a pass (logged). */
+async function viewKept(original: Img, restyled: Img): Promise<{ ok: boolean; note: string }> {
+  if (!process.env.ANTHROPIC_API_KEY || !MIMES.includes(original.mime as any) || !MIMES.includes(restyled.mime as any)) return { ok: true, note: '' };
+  try {
+    const client = new Anthropic();
+    const msg = await client.messages.create({
+      model: 'claude-opus-5-5',
+      max_tokens: 600,
+      system: CHECK_SYSTEM,
+      output_config: { format: { type: 'json_schema', schema: CHECK_SCHEMA } },
+      messages: [{ role: 'user', content: [
+        { type: 'text', text: 'ORIGINAL photo:' },
+        { type: 'image', source: { type: 'base64', media_type: original.mime as any, data: original.data } },
+        { type: 'text', text: 'RESTYLED picture:' },
+        { type: 'image', source: { type: 'base64', media_type: restyled.mime as any, data: restyled.data } },
+        { type: 'text', text: 'Does the restyled picture keep the original camera view and openings?' },
+      ] }],
+    });
+    if (msg.stop_reason === 'refusal') return { ok: true, note: '' };
+    const text = msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+    const v = JSON.parse(text);
+    return { ok: v.sameCamera === true && v.sameOpenings === true, note: String(v.note ?? '').slice(0, 300) };
+  } catch (e: any) {
+    console.error('Restyle view check failed:', e?.status, e?.message);
+    return { ok: true, note: '' };
+  }
+}
+
 /** Restyles one room from its customer photo. The room's shape, openings and camera stay as they are. */
 export async function POST(request: NextRequest) {
   const auth = await verifyAuthOptional(request);
@@ -34,13 +83,14 @@ export async function POST(request: NextRequest) {
     const size = w > 3 && w < 60 && d > 3 && d < 60 ? `${w} ft × ${d} ft (inside the walls)` : 'as seen in the photo';
     const ratio = typeof aspectRatio === 'string' && ASPECTS.includes(aspectRatio) ? aspectRatio : undefined;
 
-    const prompt = `Edit this photo of an existing room${roomName ? ` (${String(roomName).slice(0, 40)})` : ''}${roomType ? `, a ${String(roomType).slice(0, 30)}` : ''}.
-Restyle it as ${styleText}. Change the furniture, soft furnishings, wall colour or finish, floor finish and lighting to suit that style.
-Keep exactly as in the photo: the camera angle and framing, the room's shape and proportions (room size ${size}), the walls, ceiling height, windows, doors and their positions, and any built-in features. Do not add or remove openings.
-Keep realistic scale for all furniture and finishes. Photorealistic, natural light. No text, labels, people or watermarks.`;
+    const basePrompt = `This is a photo of an existing room${roomName ? ` (${String(roomName).slice(0, 40)})` : ''}${roomType ? `, a ${String(roomType).slice(0, 30)}` : ''}. Edit this exact photo; do not generate a new view.
+Restyle the room as ${styleText}.
+Fixed, do not change: the camera position, height and angle; the framing and crop (same walls, corners and ceiling visible in the same places, no zoom, no pan); the room's shape and proportions (${size}); every window, door and opening, in the same place and the same number; ceiling height and any built-in features.
+Allowed to change: the wall colour or finish, the floor finish, the curtains and soft furnishings, the lighting fixtures, and the furniture, which may be swapped for style-matched pieces of the same size in the same place.
+Do not add windows, doors, openings, a room, or furniture and decor that the photo does not show in that place. Keep realistic scale. Photorealistic, natural light. No text, labels, people or watermarks.`;
 
     // the same photo and request give the same picture: no new AI call, no credit
-    const key = requestKey({ model: `restyle-${MODEL}`, prompt, images: [photo.data.toString('base64')], ratio });
+    const key = requestKey({ model: `restyle2-${MODEL}`, prompt: basePrompt, images: [photo.data.toString('base64')], ratio });
     const hit = await privateCached(auth.userId, key);
     if (hit) return NextResponse.json({ success: true, id: hit, url: `/api/room-photo?id=${hit}`, cached: true });
 
@@ -49,17 +99,32 @@ Keep realistic scale for all furniture and finishes. Photorealistic, natural lig
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) return NextResponse.json({ error: 'Service configuration error' }, { status: 500 });
 
+    const original: Img = { data: photo.data.toString('base64'), mime: photo.mime };
     const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: MODEL,
-      contents: [{ role: 'user', parts: [{ inlineData: { mimeType: photo.mime, data: photo.data.toString('base64') } }, { text: prompt }] }],
-      config: { responseModalities: ['TEXT', 'IMAGE'], ...(ratio ? { imageConfig: { aspectRatio: ratio } } : {}) },
-    });
-    const parts = response.candidates?.[0]?.content?.parts ?? [];
-    const img = parts.find((p: any) => p.inlineData?.data);
-    if (!img?.inlineData) return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 });
-    const mime = img.inlineData.mimeType || 'image/png';
-    const name = await storePrivate(auth.userId, Buffer.from(img.inlineData.data as string, 'base64'), mime);
+    const generate = async (prompt: string): Promise<Img | null> => {
+      const response = await ai.models.generateContent({
+        model: MODEL,
+        contents: [{ role: 'user', parts: [{ inlineData: { mimeType: photo.mime, data: original.data } }, { text: prompt }] }],
+        config: { responseModalities: ['TEXT', 'IMAGE'], ...(ratio ? { imageConfig: { aspectRatio: ratio } } : {}) },
+      });
+      const parts = response.candidates?.[0]?.content?.parts ?? [];
+      const img = parts.find((p: any) => p.inlineData?.data);
+      if (!img?.inlineData) return null;
+      return { data: img.inlineData.data as string, mime: img.inlineData.mimeType || 'image/png' };
+    };
+
+    // first try, then one retry that names the failure, if the camera or openings changed
+    let made = await generate(basePrompt);
+    if (!made) return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 });
+    let check = await viewKept(original, made);
+    if (!check.ok) {
+      made = await generate(`${basePrompt}\nThe previous attempt changed the camera view or openings (${check.note || 'view differs'}). Match the original photo's view exactly.`);
+      if (!made) return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 });
+      check = await viewKept(original, made);
+      if (!check.ok) return NextResponse.json({ error: 'The picture changed the room view, so it was not kept. Please try again, or try another style.' }, { status: 422 });
+    }
+
+    const name = await storePrivate(auth.userId, Buffer.from(made.data, 'base64'), made.mime);
     await setPrivateCache(auth.userId, key, name);
     return NextResponse.json({ success: true, id: name, url: `/api/room-photo?id=${name}`, cached: false });
   } catch (e: any) {
