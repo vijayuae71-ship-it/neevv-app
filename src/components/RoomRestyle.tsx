@@ -59,6 +59,40 @@ const Before: React.FC<{ before: string; after: string; aspect?: string }> = ({ 
   );
 };
 
+/** Test: a short walkthrough clip made from one restyled picture (Veo 3.1). */
+const Walkthrough: React.FC<{ pictureId: string }> = ({ pictureId }) => {
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [clip, setClip] = useState<string | null>(null);
+  const run = async () => {
+    setClip(null); setBusy(true); setStatus('Starting the clip…');
+    try {
+      const res = await authFetch('/api/room-walkthrough', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ photoId: pictureId }) });
+      const d = await res.json();
+      if (!res.ok || !d.success) throw new Error(d.error || 'Could not start the clip');
+      for (let i = 0; i < 60; i++) {
+        setStatus(`Making the clip… (${i * 10}s)`);
+        await new Promise(r => setTimeout(r, 10000));
+        const pr = await authFetch(`/api/room-walkthrough?op=${encodeURIComponent(d.operation)}`);
+        const ct = pr.headers.get('content-type') || '';
+        if (ct.includes('video/mp4')) { setClip(URL.createObjectURL(await pr.blob())); setStatus(null); setBusy(false); return; }
+        const pd = await pr.json();
+        if (pd.error) throw new Error(pd.error);
+        if (pd.done) throw new Error('No clip was made.');
+      }
+      throw new Error('The clip is taking too long. Please try again later.');
+    } catch (e: any) { setStatus(e?.message || 'Could not make the clip'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="space-y-2">
+      <button className="btn btn-xs btn-outline" disabled={busy} onClick={run}>Make a walkthrough clip (test)</button>
+      {status && <p className="text-xs opacity-70">{status}</p>}
+      {clip && <video src={clip} controls playsInline className="w-full rounded border border-base-300" />}
+    </div>
+  );
+};
+
 export const RoomRestyle: React.FC = () => {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -175,6 +209,7 @@ export const RoomRestyle: React.FC = () => {
                     {urls[r.photoId!] && urls[a.id] ? <Before before={urls[r.photoId!]} after={urls[a.id]} aspect={r.aspect} /> : <p className="text-xs opacity-60">Loading…</p>}
                   </div>
                 ))}
+                {r.afters.map(a => <Walkthrough key={`w-${a.id}`} pictureId={a.id} />)}
                 <p className="text-[11px] opacity-60">{r.afters.length} of {MAX_STYLES_PER_ROOM} styles used for this room (beta).</p>
               </div>
             )}
