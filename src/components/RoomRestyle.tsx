@@ -11,16 +11,23 @@ import type { InteriorStyle } from '@/types';
 const MAX_ROOMS = 4, MAX_STYLES_PER_ROOM = 2;
 const STYLES = Object.keys(STYLE_TEMPLATES) as InteriorStyle[];
 const ROOM_TYPES = ['living', 'bedroom', 'master_bedroom', 'kitchen', 'dining', 'bathroom', 'study', 'puja', 'balcony', 'entrance'];
+const RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
+const STEPS = ['Room', 'Photo', 'Style', 'Result'] as const;
+
+type Step = 'details' | 'photo' | 'style' | 'result';
+const STEP_INDEX: Record<Step, number> = { details: 0, photo: 1, style: 2, result: 3 };
 
 type Room = {
   id: string; name: string; type: string; widthFt: string; depthFt: string;
+  step: Step;
   photoDataUri?: string; photoId?: string; aspect?: string;
   style?: InteriorStyle; suggested?: { style: InteriorStyle; reason: string }[];
   afters: { style: InteriorStyle; id: string }[];
   busy?: string | null; error?: string | null;
 };
 
-const RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
+const sizeOk = (v: string) => { const n = Number(v); return n >= 4 && n <= 40; };
+
 /** Nearest supported ratio to the photo, so the restyled picture keeps the same framing. */
 function nearestRatio(dataUri: string): Promise<string | undefined> {
   return new Promise(resolve => {
@@ -99,7 +106,7 @@ export const RoomRestyle: React.FC = () => {
 
   const update = (id: string, patch: Partial<Room>) => setRooms(prev => prev.map(r => (r.id === id ? { ...r, ...patch } : r)));
   const remove = (id: string) => setRooms(prev => prev.filter(r => r.id !== id));
-  const add = () => setRooms(prev => [...prev, { id: `r${Date.now()}`, name: '', type: 'living', widthFt: '', depthFt: '', afters: [] }]);
+  const add = () => setRooms(prev => [...prev, { id: `r${Date.now()}`, name: '', type: 'living', widthFt: '', depthFt: '', step: 'details', afters: [] }]);
 
   /** load any private image that is on screen and not yet downloaded */
   useEffect(() => {
@@ -117,7 +124,7 @@ export const RoomRestyle: React.FC = () => {
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Could not save the photo');
       const aspect = await nearestRatio(dataUri);
-      update(r.id, { photoDataUri: dataUri, photoId: d.id, aspect, suggested: undefined, busy: null });
+      update(r.id, { photoDataUri: dataUri, photoId: d.id, aspect, suggested: undefined, busy: null, step: 'style' });
     } catch (e: any) { update(r.id, { busy: null, error: e?.message || 'Could not save the photo' }); }
   };
 
@@ -135,87 +142,147 @@ export const RoomRestyle: React.FC = () => {
   const restyle = async (r: Room) => {
     if (!r.photoId || !r.style) return;
     if (r.afters.filter(a => a.style !== r.style).length >= MAX_STYLES_PER_ROOM) { update(r.id, { error: `Beta limit: ${MAX_STYLES_PER_ROOM} styles per room.` }); return; }
-    update(r.id, { busy: 'Making the new look…', error: null });
+    update(r.id, { busy: 'Making the new look. This usually takes about a minute…', error: null });
     try {
       const res = await authFetch('/api/room-restyle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect }) });
       const d = await res.json();
       if (!res.ok || !d.success) throw new Error(d.error || 'Could not restyle this room');
-      update(r.id, { busy: null, afters: [...r.afters.filter(a => a.style !== r.style), { style: r.style!, id: d.id }] });
+      update(r.id, { busy: null, step: 'result', afters: [...r.afters.filter(a => a.style !== r.style), { style: r.style!, id: d.id }] });
     } catch (e: any) { update(r.id, { busy: null, error: e?.message || 'Could not restyle this room' }); }
   };
 
+  const StepBar: React.FC<{ step: Step }> = ({ step }) => (
+    <ol className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+      {STEPS.map((label, i) => (
+        <li key={label} className={i === STEP_INDEX[step] ? 'font-semibold text-blue-700' : i < STEP_INDEX[step] ? 'text-gray-500' : 'text-gray-400'}>
+          {i + 1}. {label}
+        </li>
+      ))}
+    </ol>
+  );
+
   return (
-    <div className="space-y-4 p-2">
+    <div className="space-y-4 p-2 pb-28">
       <div>
         <h2 className="text-xl font-bold">Restyle my rooms</h2>
-        <p className="text-sm opacity-70">Add a room, enter its size inside the walls, and upload one wide photo of it. We suggest styles, and you see a before and after. The layout, windows and doors stay the same. This is an AI picture for the look only; check sizes and prices with your builder.</p>
+        <p className="text-sm opacity-70">Add a room, upload one wide photo, choose a style and see a before and after. The layout, windows and doors stay the same. This is an AI picture for the look only; check sizes and prices with your builder.</p>
       </div>
 
-      {rooms.map((r, idx) => (
-        <div key={r.id} className="card bg-base-200">
-          <div className="card-body p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold">Room {idx + 1}</h3>
-              <button className="btn btn-xs btn-ghost text-red-600" onClick={() => remove(r.id)}><Trash2 size={14} /> Remove</button>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <label className="text-xs">Name<input className="input input-sm w-full" value={r.name} onChange={e => update(r.id, { name: e.target.value })} placeholder="e.g. Living" maxLength={40} /></label>
-              <label className="text-xs">Type<select className="select select-sm w-full" value={r.type} onChange={e => update(r.id, { type: e.target.value })}>{ROOM_TYPES.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}</select></label>
-              <label className="text-xs">Width (ft)<input type="number" min={4} max={40} className="input input-sm w-full" value={r.widthFt} onChange={e => update(r.id, { widthFt: e.target.value })} /></label>
-              <label className="text-xs">Depth (ft)<input type="number" min={4} max={40} className="input input-sm w-full" value={r.depthFt} onChange={e => update(r.id, { depthFt: e.target.value })} /></label>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="btn btn-sm btn-outline gap-2 cursor-pointer">
-                <Camera size={14} /> {r.photoId ? 'Change photo' : 'Upload a wide photo'}
-                <input type="file" accept="image/*" className="hidden" disabled={!!r.busy} onChange={e => { pickPhoto(r, e.target.files?.[0]); e.target.value = ''; }} />
-              </label>
-              {r.photoDataUri && <img src={r.photoDataUri} alt="Room" className="w-20 h-14 object-cover rounded border border-base-300" />}
-              {r.photoId && <button className="btn btn-sm" disabled={!!r.busy} onClick={() => suggest(r)}><Sparkles size={14} /> Suggest styles</button>}
-            </div>
-
-            {r.suggested && (
-              <div className="flex flex-wrap gap-2">
-                {r.suggested.map((s, i) => (
-                  <button key={s.style} className={`btn btn-xs ${r.style === s.style ? 'btn-primary' : 'btn-outline'}`} onClick={() => update(r.id, { style: s.style })} title={s.reason}>
-                    {i === 0 ? 'Best fit: ' : ''}{STYLE_TEMPLATES[s.style].styleName}
-                  </button>
-                ))}
+      {rooms.map((r, idx) => {
+        const set = (step: Step) => update(r.id, { step, error: null });
+        const used = r.afters.map(a => a.style);
+        const styleFull = r.afters.length >= MAX_STYLES_PER_ROOM;
+        return (
+          <div key={r.id} className="card bg-base-200">
+            <div className="card-body p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-semibold">{r.name || `Room ${idx + 1}`}</h3>
+                <button className="btn btn-xs btn-ghost text-red-600" onClick={() => remove(r.id)}><Trash2 size={14} /> Remove</button>
               </div>
-            )}
-            {r.photoId && (
-              <div className="flex flex-wrap gap-2">
-                {STYLES.map(s => (
-                  <button key={s} className={`btn btn-xs ${r.style === s ? 'btn-primary' : 'btn-ghost border border-base-300'}`} onClick={() => update(r.id, { style: s })}>{STYLE_TEMPLATES[s].styleName}</button>
-                ))}
-              </div>
-            )}
-            {r.photoId && r.style && (
-              <button className="btn btn-sm btn-accent" disabled={!!r.busy || !r.widthFt || !r.depthFt} onClick={() => restyle(r)}>
-                <Sparkles size={14} /> Make the new look: {STYLE_TEMPLATES[r.style].styleName}
-              </button>
-            )}
-            {!r.photoId || !r.style ? null : (!r.widthFt || !r.depthFt) && <p className="text-xs text-amber-800">Enter the room size first, so the picture keeps the real proportions.</p>}
+              <StepBar step={r.step} />
 
-            {r.busy && <div className="flex items-center gap-2 text-sm"><Loader2 size={14} className="animate-spin" /> {r.busy}</div>}
-            {r.error && <p className="text-sm text-red-700">{r.error}</p>}
-
-            {r.photoId && r.afters.length > 0 && (
-              <div className="space-y-2">
-                {r.afters.map(a => (
-                  <div key={a.id} className="space-y-1">
-                    <p className="text-xs font-semibold">{STYLE_TEMPLATES[a.style].styleName}</p>
-                    {urls[r.photoId!] && urls[a.id] ? <Before before={urls[r.photoId!]} after={urls[a.id]} aspect={r.aspect} /> : <p className="text-xs opacity-60">Loading…</p>}
+              {r.step === 'details' && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs col-span-2">Name<input className="input input-sm w-full" value={r.name} onChange={e => update(r.id, { name: e.target.value })} placeholder="e.g. Living" maxLength={40} /></label>
+                    <label className="text-xs">Type<select className="select select-sm w-full" value={r.type} onChange={e => update(r.id, { type: e.target.value })}>{ROOM_TYPES.map(t => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}</select></label>
+                    <div />
+                    <label className="text-xs">Width (ft)<input type="number" min={4} max={40} className="input input-sm w-full" value={r.widthFt} onChange={e => update(r.id, { widthFt: e.target.value })} /></label>
+                    <label className="text-xs">Depth (ft)<input type="number" min={4} max={40} className="input input-sm w-full" value={r.depthFt} onChange={e => update(r.id, { depthFt: e.target.value })} /></label>
                   </div>
-                ))}
-                {r.afters.map(a => <Walkthrough key={`w-${a.id}`} pictureId={a.id} />)}
-                <p className="text-[11px] opacity-60">{r.afters.length} of {MAX_STYLES_PER_ROOM} styles used for this room (beta).</p>
-              </div>
-            )}
+                  <p className="text-xs opacity-70">Enter the size inside the walls, so the picture keeps the real proportions.</p>
+                  <button className="btn btn-sm btn-primary w-full" disabled={!sizeOk(r.widthFt) || !sizeOk(r.depthFt)} onClick={() => set('photo')}>Next: add a photo</button>
+                  {(!sizeOk(r.widthFt) || !sizeOk(r.depthFt)) && (r.widthFt || r.depthFt) && <p className="text-xs text-amber-800">Width and depth must be between 4 and 40 ft.</p>}
+                </div>
+              )}
+
+              {r.step === 'photo' && (
+                <div className="space-y-3">
+                  <p className="text-sm font-medium">Add one wide photo of the room</p>
+                  <ul className="list-disc pl-5 text-xs opacity-80 space-y-1">
+                    <li>Stand in a corner so the whole room is in view.</li>
+                    <li>Use daylight or the room lights on, not a dark photo.</li>
+                    <li>Keep the ceiling in view and the windows and doors visible.</li>
+                    <li>Take the photo with no people in it.</li>
+                  </ul>
+                  <label className="btn btn-sm btn-outline gap-2 cursor-pointer w-full">
+                    <Camera size={14} /> {r.photoId ? 'Choose another photo' : 'Choose a photo'}
+                    <input type="file" accept="image/*" className="hidden" disabled={!!r.busy} onChange={e => { pickPhoto(r, e.target.files?.[0]); e.target.value = ''; }} />
+                  </label>
+                  <div className="flex gap-2">
+                    <button className="btn btn-sm btn-ghost" onClick={() => set('details')}>Back</button>
+                    {r.photoId && <button className="btn btn-sm btn-primary flex-1" onClick={() => set('style')}>Next: choose a style</button>}
+                  </div>
+                </div>
+              )}
+
+              {r.step === 'style' && r.photoId && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    {r.photoDataUri && <img src={r.photoDataUri} alt="Room" className="w-24 h-16 object-cover rounded border border-base-300" />}
+                    <div className="text-xs space-y-1">
+                      <button className="link" onClick={() => set('photo')}>Change photo</button>
+                      <div><button className="link" onClick={() => set('details')}>Edit room size</button></div>
+                    </div>
+                  </div>
+                  <button className="btn btn-sm w-full" disabled={!!r.busy || styleFull} onClick={() => suggest(r)}><Sparkles size={14} /> Suggest styles</button>
+
+                  {r.suggested && (
+                    <div className="flex flex-wrap gap-2">
+                      {r.suggested.map((s, i) => (
+                        <button key={s.style} disabled={used.includes(s.style)} className={`btn btn-xs ${r.style === s.style ? 'btn-primary' : 'btn-outline'}`} onClick={() => update(r.id, { style: s.style })} title={s.reason}>
+                          {i === 0 ? 'Best fit: ' : ''}{STYLE_TEMPLATES[s.style].styleName}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div>
+                    <p className="text-xs font-semibold mb-1">All styles</p>
+                    <div className="flex flex-wrap gap-2">
+                      {STYLES.map(s => (
+                        <button key={s} disabled={used.includes(s)} className={`btn btn-xs ${r.style === s ? 'btn-primary' : 'btn-ghost border border-base-300'}`} onClick={() => update(r.id, { style: s })}>{STYLE_TEMPLATES[s].styleName}</button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <p className="text-xs opacity-70">{r.afters.length} of {MAX_STYLES_PER_ROOM} styles used for this room (beta).</p>
+                  {styleFull && <p className="text-xs text-red-700">Both styles are used for this room. Start another room to try more.</p>}
+
+                  {r.style && !styleFull && (
+                    <button className="btn btn-sm btn-accent w-full" disabled={!!r.busy} onClick={() => restyle(r)}>
+                      <Sparkles size={14} /> Make the new look: {STYLE_TEMPLATES[r.style].styleName}
+                    </button>
+                  )}
+                  {r.afters.length > 0 && <button className="btn btn-sm btn-ghost w-full" onClick={() => set('result')}>Back to results</button>}
+                </div>
+              )}
+
+              {r.busy && <div className="flex items-center gap-2 text-sm"><Loader2 size={14} className="animate-spin" /> {r.busy}</div>}
+              {r.error && <p className="text-sm text-red-700">{r.error}</p>}
+
+              {r.step === 'result' && r.photoId && (
+                <div className="space-y-4">
+                  {r.afters.length === 0 && <p className="text-xs opacity-70">No picture yet. Choose a style first.</p>}
+                  {r.afters.map(a => (
+                    <div key={a.id} className="space-y-2">
+                      <p className="text-xs font-semibold">{STYLE_TEMPLATES[a.style].styleName}</p>
+                      {urls[r.photoId!] && urls[a.id] ? <Before before={urls[r.photoId!]} after={urls[a.id]} aspect={r.aspect} /> : <p className="text-xs opacity-60">Loading…</p>}
+                      <Walkthrough pictureId={a.id} />
+                    </div>
+                  ))}
+                  <div className="flex flex-wrap gap-2">
+                    {!styleFull && <button className="btn btn-sm btn-outline" onClick={() => set('style')}>Try another style</button>}
+                    <button className="btn btn-sm btn-ghost" onClick={() => set('details')}>Edit room size</button>
+                  </div>
+                  <p className="text-[11px] opacity-60">{r.afters.length} of {MAX_STYLES_PER_ROOM} styles used for this room (beta).</p>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
 
       <button className="btn btn-outline btn-sm" onClick={add} disabled={rooms.length >= MAX_ROOMS}>
         <Plus size={14} /> Add a room {rooms.length >= MAX_ROOMS ? `(beta limit: ${MAX_ROOMS} rooms)` : ''}

@@ -82,6 +82,11 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements }) => {
     { id: 'cost', label: 'Cost Estimation', shortLabel: 'Cost', icon: '💰' },
   ];
 
+  // keep the active tab visible when the row scrolls on a phone
+  useEffect(() => {
+    document.querySelector<HTMLElement>(`[data-tab="${activeTab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [activeTab]);
+
   const fmt = (n: number) =>
     new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
 
@@ -115,6 +120,7 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements }) => {
           {tabs.map(t => (
             <button
               key={t.id}
+              data-tab={t.id}
               className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
                 activeTab === t.id
                   ? 'bg-blue-600 text-white'
