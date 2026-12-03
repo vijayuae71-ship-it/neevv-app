@@ -163,7 +163,7 @@ export const RoomRestyle: React.FC = () => {
   );
 
   return (
-    <div className="space-y-4 p-2 pb-28">
+    <div className="space-y-4 p-2 pr-14 md:pr-2 pb-28">
       <div>
         <h2 className="text-xl font-bold">Restyle my rooms</h2>
         <p className="text-sm opacity-70">Add a room, upload one wide photo, choose a style and see a before and after. The layout, windows and doors stay the same. This is an AI picture for the look only; check sizes and prices with your builder.</p>
