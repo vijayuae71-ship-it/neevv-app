@@ -1,65 +1,32 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { verifyAuth, isAuthError } from '@/lib/auth-middleware';
+import { grantPurchase } from '@/utils/credits';
 
+export const dynamic = 'force-dynamic';
+
+/** Checks the Razorpay signature, then adds the pack's credits once. Credits come from the stored order. */
 export async function POST(req: NextRequest) {
+  const auth = await verifyAuth(req);
+  if (isAuthError(auth)) return auth;
   try {
-    const { userId, orderId, paymentId, signature, credits } = await req.json();
-
-    if (!userId || !orderId || !paymentId || !signature) {
-      return NextResponse.json({ success: false, error: 'Missing required fields' }, { status: 400 });
-    }
+    const { orderId, paymentId, signature } = await req.json();
+    if (!orderId || !paymentId || !signature) return NextResponse.json({ success: false, error: 'Missing required fields' }, { status: 400 });
 
     const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
-    if (!RAZORPAY_KEY_SECRET) {
-      return NextResponse.json({ success: false, error: 'Payment not configured' }, { status: 500 });
-    }
+    if (!RAZORPAY_KEY_SECRET) return NextResponse.json({ success: false, error: 'Payment not configured' }, { status: 500 });
 
-    // Verify Razorpay signature
-    const body = orderId + '|' + paymentId;
-    const expectedSignature = crypto
-      .createHmac('sha256', RAZORPAY_KEY_SECRET)
-      .update(body)
-      .digest('hex');
+    const expected = crypto.createHmac('sha256', RAZORPAY_KEY_SECRET).update(orderId + '|' + paymentId).digest('hex');
+    if (expected !== signature) return NextResponse.json({ success: false, error: 'Invalid payment signature' }, { status: 400 });
 
-    if (expectedSignature !== signature) {
-      return NextResponse.json({ success: false, error: 'Invalid payment signature' }, { status: 400 });
-    }
+    const order = await getAdminDb().collection('payment_orders').doc(String(orderId)).get();
+    if (!order.exists || order.data()?.userId !== auth.userId) return NextResponse.json({ success: false, error: 'Order not found' }, { status: 404 });
 
-    // Payment verified — add credits to user
-    const db = getAdminDb();
-    const userCreditsRef = db.collection('credits').doc(userId);
-
-    const result = await db.runTransaction(async (transaction) => {
-      const doc = await transaction.get(userCreditsRef);
-      const current = doc.exists ? (doc.data()?.credits || 0) : 0;
-      const newTotal = current + (credits || 3);
-
-      transaction.set(userCreditsRef, {
-        credits: newTotal,
-        lastPurchase: new Date().toISOString(),
-        userId,
-      }, { merge: true });
-
-      // Log the transaction
-      const txRef = db.collection('transactions').doc();
-      transaction.set(txRef, {
-        userId,
-        orderId,
-        paymentId,
-        credits: credits || 3,
-        amount: 4900,
-        currency: 'INR',
-        timestamp: new Date().toISOString(),
-        verified: true,
-      });
-
-      return newTotal;
-    });
-
-    return NextResponse.json({ success: true, totalCredits: result });
+    const result = await grantPurchase(auth.userId, String(orderId), String(paymentId), String(order.data()?.packId));
+    return NextResponse.json({ success: true, totalCredits: result.balance, added: result.credits });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    console.error('Verify payment failed:', error instanceof Error ? error.message : error);
+    return NextResponse.json({ success: false, error: 'Could not add your credits. If money was taken, contact support.' }, { status: 500 });
   }
 }

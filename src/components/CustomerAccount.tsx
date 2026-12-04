@@ -1,0 +1,123 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { authFetch } from '@/utils/authFetch';
+
+type Restyle = { id: string; photoId: string; imageId: string; style: string; roomName: string; roomType: string; createdAt: string; aspect?: string | null };
+type Clip = { id: string; photoId: string; clipId: string; doneAt?: string };
+type Entry = { delta: number; reason: string; balanceAfter: number; at: string };
+type Account = { balance: number; profileComplete: boolean; restyles: Restyle[]; clips: Clip[]; ledger: Entry[] };
+
+const STYLE_LABEL: Record<string, string> = {
+  modern_minimalist: 'Modern minimalist', contemporary_indian: 'Contemporary Indian', traditional: 'Traditional', industrial: 'Industrial', scandinavian: 'Scandinavian',
+};
+const REASON: Record<string, string> = { welcome: 'Welcome credits', restyle: 'Room picture', walkthrough: 'Walkthrough clip' };
+const label = (reason: string) => REASON[reason] ?? (reason.startsWith('purchase') ? 'Credits bought' : reason.startsWith('refund') ? 'Refund' : reason);
+
+async function blobUrl(id: string): Promise<string | null> {
+  try {
+    const res = await authFetch(`/api/room-photo?id=${encodeURIComponent(id)}`);
+    return res.ok ? URL.createObjectURL(await res.blob()) : null;
+  } catch { return null; }
+}
+
+/** Everything the customer has made: credits, restyled rooms and clips. Saved to their account. */
+export default function CustomerAccount() {
+  const [data, setData] = useState<Account | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [clipUrls, setClipUrls] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    authFetch('/api/my-account').then(async r => {
+      const d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.error || 'Could not load your account');
+      setData(d);
+    }).catch((e: any) => setError(e?.message || 'Could not load your account'));
+  }, []);
+
+  /** Pictures load only when they are on screen in the list (the latest 12). */
+  useEffect(() => {
+    if (!data) return;
+    data.restyles.slice(0, 12).forEach(async r => {
+      for (const id of [r.photoId, r.imageId]) {
+        if (thumbs[id]) continue;
+        const u = await blobUrl(id);
+        if (u) setThumbs(prev => ({ ...prev, [id]: u }));
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  const showClip = async (c: Clip) => {
+    if (clipUrls[c.clipId]) return;
+    const u = await blobUrl(c.clipId);
+    if (u) setClipUrls(prev => ({ ...prev, [c.clipId]: u }));
+  };
+
+  if (error) return <div className="text-sm text-red-700">{error}</div>;
+  if (!data) return <div className="text-sm opacity-60">Loading your account…</div>;
+
+  const picturesLeft = Math.floor(data.balance / 15);
+  return (
+    <section className="space-y-5">
+      <div className="rounded-xl border border-gray-200 bg-white p-4 space-y-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">My credits</h2>
+          <span className="text-2xl font-bold text-green-700">{data.balance}</span>
+        </div>
+        <p className="text-xs text-gray-500">About {picturesLeft} new room pictures left. A walkthrough clip costs 30 credits. Saved pictures and clips never cost credits again.</p>
+        {data.ledger.length > 0 && (
+          <details className="text-xs">
+            <summary className="cursor-pointer text-gray-600">Credit history</summary>
+            <ul className="mt-2 divide-y divide-gray-100">
+              {data.ledger.slice(0, 15).map((e, i) => (
+                <li key={i} className="flex justify-between py-1">
+                  <span>{label(e.reason)} <span className="text-gray-400">{new Date(e.at).toLocaleDateString('en-IN')}</span></span>
+                  <span className={e.delta < 0 ? 'text-red-700' : 'text-green-700'}>{e.delta > 0 ? '+' : ''}{e.delta}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <h2 className="text-lg font-semibold">My restyled rooms</h2>
+        {data.restyles.length === 0 ? (
+          <p className="text-sm text-gray-500">No restyled rooms yet. Use Restyle my rooms to make your first one.</p>
+        ) : (
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            {data.restyles.map(r => (
+              <div key={r.id} className="rounded-lg border border-gray-200 bg-white overflow-hidden">
+                <div className="grid grid-cols-2 aspect-[4/3]">
+                  {thumbs[r.photoId] ? <img src={thumbs[r.photoId]} alt="Before" className="w-full h-full object-cover" /> : <div className="bg-gray-100" />}
+                  {thumbs[r.imageId] ? <img src={thumbs[r.imageId]} alt="After" className="w-full h-full object-cover" /> : <div className="bg-gray-100" />}
+                </div>
+                <div className="p-2 text-xs">
+                  <div className="font-semibold">{r.roomName || 'Room'} · {STYLE_LABEL[r.style] ?? r.style}</div>
+                  <div className="text-gray-500">{r.createdAt ? new Date(r.createdAt).toLocaleDateString('en-IN') : ''}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {data.clips.length > 0 && (
+        <div className="space-y-2">
+          <h2 className="text-lg font-semibold">My walkthrough clips</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {data.clips.map(c => (
+              <div key={c.id} className="rounded-lg border border-gray-200 bg-white p-2 space-y-2">
+                {clipUrls[c.clipId]
+                  ? <video src={clipUrls[c.clipId]} controls playsInline className="w-full rounded" />
+                  : <button className="text-xs underline" onClick={() => showClip(c)}>Show clip</button>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

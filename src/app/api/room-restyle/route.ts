@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import Anthropic from '@anthropic-ai/sdk';
-import { verifyAuthOptional } from '@/lib/auth-middleware';
+import { verifyAuth, isAuthError } from '@/lib/auth-middleware';
 import { rateLimit, getRateLimitKey } from '@/utils/rateLimit';
-import { checkAndIncrementUsage } from '@/utils/usageTracker';
+import { spend, refund, COSTS } from '@/utils/credits';
+import { getProfile } from '@/utils/customerProfile';
+import { getAdminDb } from '@/lib/firebase-admin';
 import { privateCached, readPrivate, requestKey, setPrivateCache, storePrivate } from '@/utils/renderStore';
 
 export const dynamic = 'force-dynamic';
@@ -71,10 +73,12 @@ async function viewKept(original: Img, restyled: Img): Promise<{ ok: boolean; no
 
 /** Restyles one room from its customer photo. The room's shape, openings and camera stay as they are. */
 export async function POST(request: NextRequest) {
-  const auth = await verifyAuthOptional(request);
+  const auth = await verifyAuth(request);
+  if (isAuthError(auth)) return auth;
   if (!rateLimit(getRateLimitKey(auth.userId, request) + ':restyle', 10, 60 * 1000).allowed) {
     return NextResponse.json({ error: 'Too many requests. Please wait a minute.' }, { status: 429 });
   }
+  let chargedKey: string | null = null; // set while credits are taken for a picture not yet saved
   try {
     const { photoId, style, roomName, roomType, widthFt, depthFt, aspectRatio } = await request.json();
     const styleText = STYLE_NAMES[String(style)];
@@ -97,10 +101,19 @@ Do not add windows, doors, openings, a room, or furniture and decor that the pho
     const hit = await privateCached(auth.userId, key);
     if (hit) return NextResponse.json({ success: true, id: hit, url: `/api/room-photo?id=${hit}`, cached: true });
 
-    const usage = await checkAndIncrementUsage(auth.userId, 'renders');
-    if (!usage.allowed) return NextResponse.json({ error: `Daily render limit reached (${usage.limit}/day). Try again tomorrow.` }, { status: 429 });
+    // a new picture costs credits; a saved one (above) was free
+    const charge = await spend(auth.userId, 'restyle', key, !!auth.signedIn);
+    if (charge.ok) chargedKey = key;
+    if (!charge.ok) {
+      const profile = await getProfile(auth.userId);
+      const code = !auth.signedIn ? 'signin_required' : profile ? 'buy_credits' : 'profile_required';
+      return NextResponse.json({
+        error: code === 'signin_required' ? 'Sign in with Google to get free credits for new pictures.' : code === 'profile_required' ? 'Add your details to get more credits.' : `You need ${COSTS.restyle} credits for a new picture. You have ${charge.balance}.`,
+        code, balance: charge.balance, cost: COSTS.restyle,
+      }, { status: 402 });
+    }
     const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) return NextResponse.json({ error: 'Service configuration error' }, { status: 500 });
+    if (!apiKey) { await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'Service configuration error' }, { status: 500 }); }
 
     const original: Img = { data: photo.data.toString('base64'), mime: photo.mime };
     const ai = new GoogleGenAI({ apiKey });
@@ -118,19 +131,25 @@ Do not add windows, doors, openings, a room, or furniture and decor that the pho
 
     // first try, then one retry that names the failure, if the camera or openings changed
     let made = await generate(basePrompt);
-    if (!made) return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 });
+    if (!made) { await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 }); }
     let check = await viewKept(original, made);
     if (!check.ok) {
       made = await generate(`${basePrompt}\nThe previous attempt changed the camera view, openings or furniture positions (${check.note || 'view differs'}). Match the original photo's view, openings and furniture positions exactly.`);
-      if (!made) return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 });
+      if (!made) { await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 }); }
       check = await viewKept(original, made);
-      if (!check.ok) return NextResponse.json({ error: 'The picture changed the room view, so it was not kept. Please try again, or try another style.' }, { status: 422 });
+      if (!check.ok) { await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'The picture changed the room view, so it was not kept. Please try again, or try another style.' }, { status: 422 }); }
     }
 
     const name = await storePrivate(auth.userId, Buffer.from(made.data, 'base64'), made.mime);
     await setPrivateCache(auth.userId, key, name);
-    return NextResponse.json({ success: true, id: name, url: `/api/room-photo?id=${name}`, cached: false });
+    chargedKey = null;
+    await getAdminDb().collection('customers').doc(auth.userId).collection('restyles').doc(name.replace(/\..*$/, '')).set({
+      photoId: String(photoId), style: String(style), roomName: String(roomName ?? '').slice(0, 40), roomType: String(roomType ?? '').slice(0, 30),
+      widthFt: String(widthFt ?? ''), depthFt: String(depthFt ?? ''), imageId: name, aspect: ratio ?? null, createdAt: new Date().toISOString(),
+    }, { merge: true });
+    return NextResponse.json({ success: true, id: name, url: `/api/room-photo?id=${name}`, cached: false, balance: charge.balance });
   } catch (e: any) {
+    if (chargedKey) await refund(auth.userId, 'restyle', chargedKey).catch(() => undefined);
     console.error('Room restyle failed:', e?.message);
     const busy = /RESOURCE_EXHAUSTED|429|quota|credits/i.test(String(e?.message));
     return NextResponse.json({ error: busy ? 'AI renders are busy right now. Please try again in a few minutes.' : 'Could not restyle this room. Please try again.' }, { status: busy ? 503 : 500 });
