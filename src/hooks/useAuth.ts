@@ -3,7 +3,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { 
   onAuthStateChanged, 
-  signInWithPopup, 
+  signInWithPopup,
+  linkWithPopup, 
   signOut as firebaseSignOut,
   User 
 } from 'firebase/auth';
@@ -21,8 +22,21 @@ export function useAuth() {
     return unsubscribe;
   }, []);
 
+  /**
+   * Google sign-in. A visitor who is still anonymous is linked to their Google account, so their
+   * projects and credits stay with them. If that Google account already exists, sign in to it.
+   */
   const signInWithGoogle = useCallback(async () => {
     try {
+      const current = auth.currentUser;
+      if (current?.isAnonymous) {
+        try {
+          const linked = await linkWithPopup(current, googleProvider);
+          return linked.user;
+        } catch (e: any) {
+          if (e?.code !== 'auth/credential-already-in-use' && e?.code !== 'auth/email-already-in-use') throw e;
+        }
+      }
       const result = await signInWithPopup(auth, googleProvider);
       return result.user;
     } catch (error: any) {
