@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
       model: MODEL,
       prompt: PROMPT,
       image: { imageBytes: photo.data.toString('base64'), mimeType: photo.mime },
-      config: { numberOfVideos: 1, durationSeconds: 8, aspectRatio: '16:9', generateAudio: false },
+      config: { numberOfVideos: 1, durationSeconds: 8, aspectRatio: '16:9' },
     });
     if (!op.name) { await refund(auth.userId, 'walkthrough', key); return NextResponse.json({ error: 'Could not start the clip. Please try again.' }, { status: 502 }); }
 
