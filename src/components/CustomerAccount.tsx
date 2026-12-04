@@ -2,11 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import { authFetch } from '@/utils/authFetch';
+import SignInOptions from './SignInOptions';
 
 type Restyle = { id: string; photoId: string; imageId: string; style: string; roomName: string; roomType: string; createdAt: string; aspect?: string | null };
 type Clip = { id: string; photoId: string; clipId: string; doneAt?: string };
 type Entry = { delta: number; reason: string; balanceAfter: number; at: string };
-type Account = { balance: number; profileComplete: boolean; restyles: Restyle[]; clips: Clip[]; ledger: Entry[] };
+type Account = { signedIn: boolean; balance: number; profileComplete: boolean; restyles: Restyle[]; clips: Clip[]; ledger: Entry[] };
 
 const STYLE_LABEL: Record<string, string> = {
   modern_minimalist: 'Modern minimalist', contemporary_indian: 'Contemporary Indian', traditional: 'Traditional', industrial: 'Industrial', scandinavian: 'Scandinavian',
@@ -24,16 +25,17 @@ async function blobUrl(id: string): Promise<string | null> {
 /** Everything the customer has made: credits, restyled rooms and clips. Saved to their account. */
 export default function CustomerAccount() {
   const [data, setData] = useState<Account | null>(null);
+  const reload = () => authFetch('/api/my-account').then(async r => {
+    const d = await r.json();
+    if (!r.ok || !d.success) throw new Error(d.error || 'Could not load your account');
+    setData(d);
+  }).catch((e: any) => setError(e?.message || 'Could not load your account'));
+  const signedInNow = () => { reload(); };
   const [error, setError] = useState<string | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [clipUrls, setClipUrls] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    authFetch('/api/my-account').then(async r => {
-      const d = await r.json();
-      if (!r.ok || !d.success) throw new Error(d.error || 'Could not load your account');
-      setData(d);
-    }).catch((e: any) => setError(e?.message || 'Could not load your account'));
+  useEffect(() => { reload(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /** Pictures load only when they are on screen in the list (the latest 12). */
@@ -66,6 +68,11 @@ export default function CustomerAccount() {
           <h2 className="text-lg font-semibold">My credits</h2>
           <span className="text-2xl font-bold text-green-700">{data.balance}</span>
         </div>
+        {!data.signedIn && (
+          <div className="rounded-lg bg-amber-50 border border-amber-200 p-3">
+            <SignInOptions onSignedIn={signedInNow} />
+          </div>
+        )}
         <p className="text-xs text-gray-500">About {picturesLeft} new room pictures left. A walkthrough clip costs 30 credits. Saved pictures and clips never cost credits again.</p>
         {data.ledger.length > 0 && (
           <details className="text-xs">

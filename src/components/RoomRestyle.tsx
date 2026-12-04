@@ -9,6 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import type { InteriorStyle } from '@/types';
 import RazorpayPayment, { type Pack } from './RazorpayPayment';
 import LeadForm from './LeadForm';
+import SignInOptions from './SignInOptions';
 
 /** Beta limits. */
 const MAX_ROOMS = 4, MAX_STYLES_PER_ROOM = 2;
@@ -115,14 +116,13 @@ const Walkthrough: React.FC<{ pictureId: string; onGate: (code: Gate, balance?: 
 };
 
 export const RoomRestyle: React.FC = () => {
-  const { user, loading: authLoading, signInWithGoogle } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [gate, setGate] = useState<Gate>(null);
   const [gateBalance, setGateBalance] = useState<number | null>(null);
   const [loadedRooms, setLoadedRooms] = useState(false);
-  const [signInError, setSignInError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const signedIn = !!user && !user.isAnonymous;
 
@@ -226,10 +226,7 @@ export const RoomRestyle: React.FC = () => {
     </ol>
   );
 
-  const signIn = async () => {
-    setSignInError(null);
-    try { await signInWithGoogle(); setGate(null); } catch { setSignInError('Sign-in did not finish. Please try again.'); }
-  };
+
 
   return (
     <div className="space-y-4 p-2 pr-14 md:pr-2 pb-28">
@@ -241,10 +238,8 @@ export const RoomRestyle: React.FC = () => {
       {/* credits and sign-in */}
       {!signedIn ? (
         <div className="card bg-base-200"><div className="card-body p-4 space-y-2">
-          <p className="text-sm font-semibold">Sign in with Google to get 50 free credits</p>
-          <p className="text-xs opacity-70">That covers about three new pictures. Your rooms are saved to your account, so they stay after you reload.</p>
-          <button className="btn btn-sm btn-primary w-full" onClick={signIn}>Sign in with Google</button>
-          {signInError && <p className="text-xs text-red-700">{signInError}</p>}
+          <SignInOptions />
+          <p className="text-xs opacity-70">Your rooms are saved to your account, so they stay after you reload.</p>
         </div></div>
       ) : wallet && (
         <div className="flex items-center justify-between text-sm">
@@ -257,13 +252,10 @@ export const RoomRestyle: React.FC = () => {
 
       {gate && (
         <div className="card border border-amber-300 bg-amber-50"><div className="card-body p-4 space-y-3">
-          {gate === 'signin_required' && (<>
-            <p className="text-sm">Sign in with Google to get free credits.</p>
-            <button className="btn btn-sm btn-primary w-full" onClick={signIn}>Sign in with Google</button>
-          </>)}
+          {gate === 'signin_required' && <SignInOptions label="Sign in to get your free credits" onSignedIn={() => setGate(null)} />}
           {gate === 'profile_required' && (<>
             <p className="text-sm">You have used your free credits{gateBalance !== null ? ` (${gateBalance} left)` : ''}. Add your details to get more.</p>
-            <LeadForm defaultEmail={user?.email} onSaved={({ added, balance }) => {
+            <LeadForm defaultEmail={user?.email} defaultMobile={user?.phoneNumber?.replace('+91', '')} onSaved={({ added, balance }) => {
               refreshWallet();
               if (added > 0) { setGate(null); setGateBalance(null); setNotice(`Thanks. ${added} beta credits have been added to your account.`); }
               else setGate('buy_credits');

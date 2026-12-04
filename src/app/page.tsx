@@ -25,6 +25,7 @@ import { computeOfficeLayout } from '@/utils/computeOfficeLayout';
 import { OfficeBOQReport } from '@/components/OfficeBOQReport';
 import { RateSheet } from '@/components/RateSheet';
 import { LandingPage } from '@/components/LandingPage';
+import WelcomeBanner from '@/components/WelcomeBanner';
 import type { VerificationReport as VerificationResult } from '@/utils/verificationEngine';
 import { Dashboard, SavedProject } from '@/components/Dashboard';
 import { useProjectAutoSave } from '@/hooks/useProjectAutoSave';
@@ -610,7 +611,7 @@ const BRAND_GREEN = '#4f6f52';
       { label: 'Visualization', items: ['3D Isometric View', 'Interior Renders', 'Material Schedule', 'BOQ Sheet'] },
     ];
 
-    return <LandingPage
+    return <><WelcomeBanner /><LandingPage
       heroCards={heroCards}
       featureItems={featureItems}
       showcaseItems={showcaseItems}
@@ -622,7 +623,7 @@ const BRAND_GREEN = '#4f6f52';
       onRoomDesignClick={() => { analytics.modeSelected('room_design'); setMode('room_design'); }}
       onGetStarted={() => { analytics.modeSelected('new_build'); setMode('new_build'); }}
       onDashboardClick={() => setMode('dashboard')}
-    />;
+    /></>;
   }
 
   /* ============ DASHBOARD MODE ============ */

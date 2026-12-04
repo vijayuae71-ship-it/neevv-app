@@ -4,8 +4,8 @@ import { authFetch } from '@/utils/authFetch';
 import { PROFESSIONS, USES, WILLINGNESS } from '@/utils/customerOptions';
 
 /** Asked once, before a customer can buy more credits. */
-export default function LeadForm({ defaultEmail, onSaved }: { defaultEmail?: string | null; onSaved: (result: { added: number; balance: number }) => void }) {
-  const [form, setForm] = useState({ email: defaultEmail ?? '', mobile: '', profession: '', usage: '', willingToPay: '' });
+export default function LeadForm({ defaultEmail, defaultMobile, onSaved }: { defaultEmail?: string | null; defaultMobile?: string | null; onSaved: (result: { added: number; balance: number }) => void }) {
+  const [form, setForm] = useState({ email: defaultEmail ?? '', mobile: defaultMobile ?? '', profession: '', usage: '', willingToPay: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm(f => ({ ...f, [k]: e.target.value }));
