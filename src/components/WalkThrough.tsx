@@ -5,6 +5,7 @@ import { Layout, ProjectRequirements, Room } from '../types';
 import { buildScene } from '../utils/sceneBuilder';
 import { FLOOR_TO_FLOOR_MM, PLINTH_HEIGHT_MM, mainDoorCentreM } from '../utils/buildingModel';
 import { Footprints, Maximize, Compass, ArrowUp, ArrowDown, DoorOpen } from 'lucide-react';
+import { authFetch } from '../utils/authFetch';
 
 /**
  * Walk inside the house at eye level — the same model as Interactive 3D / AR, built from the locked plan.
@@ -31,6 +32,37 @@ export const WalkThrough: React.FC<Props> = ({ layout, requirements }) => {
   const [error, setError] = useState<string | null>(null);
   const [gyroOn, setGyroOn] = useState(false);
   const [hint, setHint] = useState(true);
+
+  // the customer's own restyled photo for the room they are standing in (signed-in customers only)
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+  const [roomPhoto, setRoomPhoto] = useState<string | null>(null);
+  const norm = (s: string) => s.replace(/\s*\(.*?\)\s*/g, '').trim().toLowerCase();
+  useEffect(() => {
+    let alive = true;
+    authFetch('/api/my-account').then(r => (r.ok ? r.json() : null)).then(d => {
+      if (!alive || !d?.restyles) return;
+      const map: Record<string, string> = {};
+      for (const x of d.restyles as { roomName?: string; imageId?: string }[]) {
+        const k = norm(x.roomName ?? '');
+        if (k && x.imageId && !map[k]) map[k] = x.imageId;
+      }
+      setPhotos(map);
+    }).catch(() => undefined);
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const id = photos[norm(here.name)];
+    if (!id) { setRoomPhoto(null); return; }
+    let url: string | null = null, alive = true;
+    authFetch(`/api/room-photo?id=${encodeURIComponent(id)}`).then(r => (r.ok ? r.blob() : null)).then(b => {
+      if (!alive || !b) return;
+      url = URL.createObjectURL(b);
+      setRoomPhoto(url);
+    }).catch(() => undefined);
+    return () => { alive = false; if (url) URL.revokeObjectURL(url); setRoomPhoto(null); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [here.name, photos]);
 
   const sb = layout.setbacks;
   const rooms = useMemo(() => layout.floors.map(f => ({ floor: f.floor, label: f.floorLabel, rooms: f.rooms.filter(r => !SKIP(r)) })), [layout]);
@@ -218,6 +250,14 @@ export const WalkThrough: React.FC<Props> = ({ layout, requirements }) => {
           <button onClick={fullscreen} className="btn btn-xs bg-white/90" title="Full screen"><Maximize size={12} /></button>
         </div>
       </div>
+
+      {/* your restyled photo of this room */}
+      {roomPhoto && (
+        <div className="absolute right-2 top-40 w-36 rounded-lg overflow-hidden bg-white/90 shadow-lg pointer-events-none">
+          <img src={roomPhoto} alt={`Your restyled ${here.name}`} className="w-full aspect-[4/3] object-cover" />
+          <div className="text-[10px] px-2 py-1 font-semibold text-gray-800">Your restyled {here.name.replace(/\s*\(.*?\)\s*/g, '')}</div>
+        </div>
+      )}
 
       {/* go to a room */}
       <div className="absolute top-10 left-2 right-2 flex flex-wrap gap-1 max-h-24 overflow-y-auto">

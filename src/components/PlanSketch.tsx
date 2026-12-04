@@ -189,7 +189,7 @@ export const PlanSketch: React.FC<Props> = ({ layout, facing, floorIndex, compac
               const label = r.type === 'staircase' ? 'Stair' : r.name;
               const fs = Math.min(fs0, (w * 0.92) / Math.max(1, label.length * 0.58));
               // labels sit in a band at the top of each room; furniture and stair treads use the space below it
-              const band = !small && h > 3 * fs + 40 ? 3 * fs + 8 : 0;
+              const band = !compact && h > 3 * fs + 40 ? 3 * fs + 8 : 0;
               const ly = band ? y + fs + 3 : y + h / 2 - 1;
               const box: Box = { x, y: y + band, w, h: h - band };
               return (
