@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { authFetch } from '@/utils/authFetch';
 import SignInOptions from './SignInOptions';
+import LeadForm from './LeadForm';
 
 type Restyle = { id: string; photoId: string; imageId: string; style: string; roomName: string; roomType: string; createdAt: string; aspect?: string | null };
 type Clip = { id: string; photoId: string; clipId: string; doneAt?: string };
@@ -34,6 +35,8 @@ export default function CustomerAccount() {
   const [error, setError] = useState<string | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [clipUrls, setClipUrls] = useState<Record<string, string>>({});
+  const [showForm, setShowForm] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => { reload(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -63,6 +66,24 @@ export default function CustomerAccount() {
   const picturesLeft = Math.floor(data.balance / 15);
   return (
     <section className="space-y-5">
+      {data.signedIn && !data.profileComplete && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+          <div>
+            <p className="font-semibold">Add your details to get 100 free beta credits</p>
+            <p className="text-xs text-gray-600">Takes under a minute. The credits are added as soon as you save.</p>
+          </div>
+          {showForm ? (
+            <LeadForm onSaved={({ added }) => {
+              setShowForm(false);
+              setNotice(added > 0 ? `Thanks. ${added} beta credits have been added to your account.` : 'Thanks. Your details are saved.');
+              reload();
+            }} />
+          ) : (
+            <button className="rounded-lg bg-[#4f6f52] px-4 py-2 text-sm font-medium text-white" onClick={() => setShowForm(true)}>Add my details</button>
+          )}
+        </div>
+      )}
+      {notice && <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded p-2">{notice}</p>}
       <div className="rounded-xl border border-gray-200 bg-white p-4 space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold">My credits</h2>
