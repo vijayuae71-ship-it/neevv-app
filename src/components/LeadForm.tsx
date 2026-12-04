@@ -4,7 +4,7 @@ import { authFetch } from '@/utils/authFetch';
 import { PROFESSIONS, USES, WILLINGNESS } from '@/utils/customerOptions';
 
 /** Asked once, before a customer can buy more credits. */
-export default function LeadForm({ defaultEmail, onSaved }: { defaultEmail?: string | null; onSaved: () => void }) {
+export default function LeadForm({ defaultEmail, onSaved }: { defaultEmail?: string | null; onSaved: (result: { added: number; balance: number }) => void }) {
   const [form, setForm] = useState({ email: defaultEmail ?? '', mobile: '', profession: '', usage: '', willingToPay: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +17,7 @@ export default function LeadForm({ defaultEmail, onSaved }: { defaultEmail?: str
       const res = await authFetch('/api/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
       const d = await res.json();
       if (!res.ok || !d.success) throw new Error(d.error || 'Could not save your details');
-      onSaved();
+      onSaved({ added: Number(d.added ?? 0), balance: Number(d.balance ?? 0) });
     } catch (err: any) { setError(err?.message || 'Could not save your details'); }
     finally { setBusy(false); }
   };

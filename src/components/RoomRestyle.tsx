@@ -123,6 +123,7 @@ export const RoomRestyle: React.FC = () => {
   const [gateBalance, setGateBalance] = useState<number | null>(null);
   const [loadedRooms, setLoadedRooms] = useState(false);
   const [signInError, setSignInError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const signedIn = !!user && !user.isAnonymous;
 
   const refreshWallet = useCallback(async () => {
@@ -252,6 +253,8 @@ export const RoomRestyle: React.FC = () => {
         </div>
       )}
 
+      {notice && <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded p-2">{notice}</p>}
+
       {gate && (
         <div className="card border border-amber-300 bg-amber-50"><div className="card-body p-4 space-y-3">
           {gate === 'signin_required' && (<>
@@ -260,7 +263,12 @@ export const RoomRestyle: React.FC = () => {
           </>)}
           {gate === 'profile_required' && (<>
             <p className="text-sm">You have used your free credits{gateBalance !== null ? ` (${gateBalance} left)` : ''}. Add your details to get more.</p>
-            <LeadForm defaultEmail={user?.email} onSaved={() => { refreshWallet(); setGate('buy_credits'); }} />
+            <LeadForm defaultEmail={user?.email} onSaved={({ added, balance }) => {
+              refreshWallet();
+              if (added > 0) { setGate(null); setGateBalance(null); setNotice(`Thanks. ${added} beta credits have been added to your account.`); }
+              else setGate('buy_credits');
+              if (balance) onBalance(balance);
+            }} />
           </>)}
           {gate === 'buy_credits' && (<>
             <p className="text-sm">Buy credits to make more pictures{gateBalance !== null ? ` (you have ${gateBalance})` : ''}.</p>

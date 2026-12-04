@@ -7,6 +7,8 @@ import { getAdminDb } from '@/lib/firebase-admin';
  * Prices here are placeholders for the beta. Change them in this file only.
  */
 export const WELCOME_CREDITS = 50;
+/** Beta only: credits added automatically once the customer has filled in their details. Set to 0 to switch off. */
+export const BETA_TOPUP_CREDITS = 100;
 export const COSTS = { restyle: 15, walkthrough: 30 } as const;
 export type CreditAction = keyof typeof COSTS;
 
@@ -72,6 +74,24 @@ export async function refund(userId: string, action: CreditAction, ref: string):
     const next = Number(snap.data()?.balance ?? 0) + cost;
     tx.set(wallet, { balance: next, updatedAt: new Date().toISOString() }, { merge: true });
     tx.set(db.collection('credit_ledger').doc(), { userId, delta: cost, reason: `refund-${action}`, ref, balanceAfter: next, at: new Date().toISOString() });
+  });
+}
+
+/** Beta: adds the top-up once, when the customer's details are saved. Returns the credits added (0 if already done). */
+export async function grantBetaTopup(userId: string, signedIn: boolean): Promise<{ added: number; balance: number }> {
+  await ensureWallet(userId, signedIn);
+  if (!signedIn || BETA_TOPUP_CREDITS <= 0) return { added: 0, balance: (await getBalance(userId, signedIn)) };
+  const db = getAdminDb();
+  const wallet = db.collection('credits').doc(userId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(wallet);
+    const data = snap.data() || {};
+    const balance = Number(data.balance ?? 0);
+    if (data.betaTopupGranted) return { added: 0, balance };
+    const next = balance + BETA_TOPUP_CREDITS;
+    tx.set(wallet, { balance: next, betaTopupGranted: true, updatedAt: new Date().toISOString() }, { merge: true });
+    tx.set(db.collection('credit_ledger').doc(), { userId, delta: BETA_TOPUP_CREDITS, reason: 'beta-topup', balanceAfter: next, at: new Date().toISOString() });
+    return { added: BETA_TOPUP_CREDITS, balance: next };
   });
 }
 

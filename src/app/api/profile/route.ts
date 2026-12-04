@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuth, isAuthError } from '@/lib/auth-middleware';
 import { cleanProfile, getProfile, PROFESSIONS, USES, WILLINGNESS } from '@/utils/customerProfile';
-import { ensureWallet, PACKS } from '@/utils/credits';
+import { ensureWallet, grantBetaTopup, PACKS } from '@/utils/credits';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +30,8 @@ export async function POST(request: NextRequest) {
     if ('error' in result) return NextResponse.json({ error: result.error }, { status: 400 });
     const now = new Date().toISOString();
     await getAdminDb().collection('customers').doc(auth.userId).set({ ...result.profile, userId: auth.userId, updatedAt: now }, { merge: true });
-    return NextResponse.json({ success: true });
+    const topup = await grantBetaTopup(auth.userId, true);
+    return NextResponse.json({ success: true, added: topup.added, balance: topup.balance });
   } catch (e: any) {
     console.error('Profile save failed:', e?.message);
     return NextResponse.json({ error: 'Could not save your details. Please try again.' }, { status: 500 });
