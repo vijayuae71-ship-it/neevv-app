@@ -10,6 +10,7 @@ import type { InteriorStyle } from '@/types';
 import RazorpayPayment, { type Pack } from './RazorpayPayment';
 import LeadForm from './LeadForm';
 import SignInOptions from './SignInOptions';
+import { RESTYLE_PARTS, type RestylePartKey, type RestyleParts } from '@/utils/restyleParts';
 
 /** Beta limits. */
 const MAX_ROOMS = 4, MAX_STYLES_PER_ROOM = 2;
@@ -29,6 +30,8 @@ type Room = {
   style?: InteriorStyle; suggested?: { style: InteriorStyle; reason: string }[];
   afters: { style: InteriorStyle; id: string }[];
   busy?: string | null; error?: string | null;
+  /** the parts the customer chose to change (countertop, cabinets, drawers, backsplash, floor) */
+  parts?: RestyleParts;
 };
 
 type Wallet = { balance: number; signedIn: boolean; profileComplete: boolean; packs: Pack[] };
@@ -207,7 +210,7 @@ export const RoomRestyle: React.FC = () => {
     update(r.id, { busy: 'Making the new look. This usually takes about a minute…', error: null });
     try {
       const res = await authFetch('/api/room-restyle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect }) });
+        body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect, parts: r.parts ?? {} }) });
       const d = await res.json();
       if (res.status === 402) { handleGate(d.code, d.balance); throw new Error(d.error); }
       if (!res.ok || !d.success) throw new Error(d.error || 'Could not restyle this room');
@@ -352,6 +355,23 @@ export const RoomRestyle: React.FC = () => {
                   <p className="text-xs opacity-70">{r.afters.length} of {MAX_STYLES_PER_ROOM} styles used for this room (beta).</p>
                   {styleFull && <p className="text-xs text-red-700">Both styles are used for this room. Start another room to try more.</p>}
 
+                  {r.style && !styleFull && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold">Change parts (optional)</p>
+                      <p className="text-xs opacity-70">Pick what to change. Anything left on &quot;Keep as in photo&quot; stays as it is.</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {(Object.keys(RESTYLE_PARTS) as RestylePartKey[]).map(k => (
+                          <label key={k} className="text-xs">{RESTYLE_PARTS[k].label}
+                            <select className="select select-sm w-full" value={r.parts?.[k] ?? ''}
+                              onChange={e => update(r.id, { parts: { ...(r.parts ?? {}), [k]: e.target.value || undefined } })}>
+                              <option value="">Keep as in photo</option>
+                              {RESTYLE_PARTS[k].options.map(o => <option key={o} value={o}>{o}</option>)}
+                            </select>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {r.style && !styleFull && (
                     <button className="btn btn-sm btn-accent w-full" disabled={!!r.busy} onClick={() => restyle(r)}>
                       <Sparkles size={14} /> Make the new look: {STYLE_TEMPLATES[r.style].styleName} ({COST.restyle} credits)

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuth, isAuthError } from '@/lib/auth-middleware';
+import { cleanParts } from '@/utils/restyleParts';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +21,7 @@ function clean(input: any) {
     step: ['details', 'photo', 'style', 'result'].includes(r?.step) ? r.step : 'details',
     photoId: pic(r?.photoId),
     aspect: ratioOk(r?.aspect) ? r.aspect : undefined,
+    parts: cleanParts(r?.parts),
     afters: (Array.isArray(r?.afters) ? r.afters : []).slice(0, 2)
       .map((a: any) => ({ style: STYLES.includes(a?.style) ? a.style : null, id: pic(a?.id) }))
       .filter((a: any) => a.style && a.id),
