@@ -69,6 +69,11 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements }) => {
     setActiveTab('drawings');
   };
 
+  // keep the active tab visible when the row scrolls on a phone (a hook, so it must run before the early return below)
+  useEffect(() => {
+    document.querySelector<HTMLElement>(`[data-tab="${activeTab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [activeTab]);
+
   if (!rooms) {
     return <InteriorMoodBoard layout={layout} onComplete={handleMoodBoardComplete} />;
   }
@@ -81,11 +86,6 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements }) => {
     { id: 'timeline', label: 'Execution Plan', shortLabel: 'Plan', icon: '📅' },
     { id: 'cost', label: 'Cost Estimation', shortLabel: 'Cost', icon: '💰' },
   ];
-
-  // keep the active tab visible when the row scrolls on a phone
-  useEffect(() => {
-    document.querySelector<HTMLElement>(`[data-tab="${activeTab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [activeTab]);
 
   const fmt = (n: number) =>
     new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
