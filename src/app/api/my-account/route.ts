@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
     ]);
     return NextResponse.json({
       success: true,
+      signedIn: !!auth.signedIn,
       balance: wallet.balance,
       profileComplete: !!profile,
       restyles: restyles.docs.map(d => ({ id: d.id, ...d.data() })),
