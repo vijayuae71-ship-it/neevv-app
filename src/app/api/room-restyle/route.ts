@@ -7,6 +7,7 @@ import { spend, refund, COSTS } from '@/utils/credits';
 import { getProfile } from '@/utils/customerProfile';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { privateCached, readPrivate, requestKey, setPrivateCache, storePrivate } from '@/utils/renderStore';
+import { cleanParts, partLines } from '@/utils/restyleParts';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -80,9 +81,10 @@ export async function POST(request: NextRequest) {
   }
   let chargedKey: string | null = null; // set while credits are taken for a picture not yet saved
   try {
-    const { photoId, style, roomName, roomType, widthFt, depthFt, aspectRatio } = await request.json();
+    const { photoId, style, roomName, roomType, widthFt, depthFt, aspectRatio, parts: rawParts } = await request.json();
     const styleText = STYLE_NAMES[String(style)];
     if (!styleText) return NextResponse.json({ error: 'Choose a style.' }, { status: 400 });
+    const changes = partLines(cleanParts(rawParts));
     const photo = await readPrivate(auth.userId, String(photoId ?? ''));
     if (!photo) return NextResponse.json({ error: 'Photo not found. Please upload it again.' }, { status: 404 });
     const w = Number(widthFt), d = Number(depthFt);
@@ -90,7 +92,7 @@ export async function POST(request: NextRequest) {
     const ratio = typeof aspectRatio === 'string' && ASPECTS.includes(aspectRatio) ? aspectRatio : undefined;
 
     const basePrompt = `This is a photo of an existing room${roomName ? ` (${String(roomName).slice(0, 40)})` : ''}${roomType ? `, a ${String(roomType).slice(0, 30)}` : ''}. Edit this exact photo; do not generate a new view.
-Restyle the room as ${styleText}.
+Restyle the room as ${styleText}.${changes.length ? `\nChange these parts exactly as listed, in the same place and footprint: ${changes.join('; ')}. Every other part follows the style above.` : ''}
 Fixed, do not change: the camera position, height and angle; the framing and crop (same walls, corners and ceiling visible in the same places, no zoom, no pan); the room's shape and proportions (${size}); every window, door and opening, in the same place and the same number; ceiling height and any built-in features.
 Furniture keeps its position, size and footprint: each sofa, bed, table, chair, cabinet and unit stays exactly where it is in the photo. Only its style, material, colour and finish may change.
 Allowed to change: the wall colour or finish, the floor finish, the curtains and soft furnishings, the lighting fixtures, and the style, material and colour of the furniture.
