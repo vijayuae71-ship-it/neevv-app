@@ -143,8 +143,8 @@ function openingSymbol(o: { id: string; type: string; main?: boolean; face: stri
       </g>
     );
   }
-  // left wall: room lies to the right; right wall: room lies to the left
-  const dir = o.face === 'left' ? 1 : -1;
+  // screen x runs opposite to app x, so the 'left' wall sits on the screen's right and its room lies to the left
+  const dir = o.face === 'left' ? -1 : 1;
   const hy = Math.min(y1, y2), hx = x1;
   const ex = hx + dir * len, ey = hy;
   const sweep = dir > 0 ? 0 : 1;
@@ -188,15 +188,15 @@ export const PlanSketch: React.FC<Props> = ({ layout, facing, floorIndex, compac
               const fs0 = compact ? (small ? 5.5 : 7) : (small ? 8 : 10);
               const label = r.type === 'staircase' ? 'Stair' : r.name;
               const fs = Math.min(fs0, (w * 0.92) / Math.max(1, label.length * 0.58));
-              const box: Box = { x, y, w, h };
-              // labels sit at the top of the room when there is furniture, so the two do not overlap
-              const hasFurniture = !compact && !small;
-              const ly = hasFurniture ? y + h - fs * 2.6 : y + h / 2 - 1;
+              // labels sit in a band at the top of each room; furniture and stair treads use the space below it
+              const band = !small && h > 3 * fs + 40 ? 3 * fs + 8 : 0;
+              const ly = band ? y + fs + 3 : y + h / 2 - 1;
+              const box: Box = { x, y: y + band, w, h: h - band };
               return (
                 <g key={r.id}>
                   <rect x={x} y={y} width={w} height={h} fill={FILL[r.type] ?? '#ffffff'} stroke="#374151" strokeWidth={1.2} />
                   {r.type === 'staircase' && Array.from({ length: 7 }, (_, k) => (
-                    <line key={k} x1={x + w * 0.25 + (k + 1) * (w * 0.7 / 8)} y1={y} x2={x + w * 0.25 + (k + 1) * (w * 0.7 / 8)} y2={y + h} stroke="#a3a3a3" strokeWidth={0.7} />
+                    <line key={k} x1={x + w * 0.25 + (k + 1) * (w * 0.7 / 8)} y1={box.y} x2={x + w * 0.25 + (k + 1) * (w * 0.7 / 8)} y2={box.y + box.h} stroke="#a3a3a3" strokeWidth={0.7} />
                   ))}
                   {!compact && r.type !== 'staircase' && furniture(r.type, box, s)}
                   <text x={x + w / 2} y={ly} textAnchor="middle" fontSize={fs} fontWeight={700} fill="#1f2937">{label}</text>
@@ -204,7 +204,7 @@ export const PlanSketch: React.FC<Props> = ({ layout, facing, floorIndex, compac
                     {small ? `${Math.round(r.width * 1000)}×${Math.round(r.depth * 1000)}` : `${Math.round(r.width * 1000)} × ${Math.round(r.depth * 1000)} mm`}
                   </text>
                   {!small && !compact && (
-                    <text x={x + w / 2} y={ly + 2 * fs + 2} textAnchor="middle" fontSize={fs * 0.8} fill="#9ca3af">{(r.width / FT).toFixed(1)}′ × {(r.depth / FT).toFixed(1)}′ · {(r.width * r.depth).toFixed(1)} m²</text>
+                    <text x={x + w / 2} y={ly + 2 * fs + 2} textAnchor="middle" fontSize={fs * 0.8} fill="#6b7280">{(r.width / FT).toFixed(1)}′ × {(r.depth / FT).toFixed(1)}′ · {(r.width * r.depth).toFixed(1)} m²</text>
                   )}
                 </g>
               );
@@ -243,7 +243,7 @@ export const PlanSketch: React.FC<Props> = ({ layout, facing, floorIndex, compac
                 ))}
                 <rect x={ox} y={oy + plotD + road + 4} width={s} height={3} fill="#374151" />
                 <rect x={ox + 2 * s} y={oy + plotD + road + 4} width={s} height={3} fill="#374151" />
-                <text x={ox + 4.4 * s} y={oy + plotD + road + 9} fontSize={7} fill="#4b5563">metres</text>
+                <text x={ox + 5.4 * s} y={oy + plotD + road + 9} fontSize={7} fill="#4b5563">metres</text>
               </g>
             )}
           </g>
