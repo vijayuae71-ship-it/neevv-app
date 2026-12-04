@@ -6,6 +6,8 @@ export interface AuthenticatedRequest {
   userId: string;
   email?: string;
   anonymous?: boolean;
+  /** true when the visitor signed in with a real account (Google), not the automatic anonymous sign-in */
+  signedIn?: boolean;
 }
 
 /**
@@ -36,6 +38,7 @@ export async function verifyAuth(
     return {
       userId: decodedToken.uid,
       email: decodedToken.email,
+      signedIn: decodedToken.firebase?.sign_in_provider !== 'anonymous',
     };
   } catch (error: any) {
     console.error('Auth verification failed:', error.message);
@@ -72,6 +75,7 @@ export async function verifyAuthOptional(
           userId: decodedToken.uid,
           email: decodedToken.email,
           anonymous: false,
+          signedIn: decodedToken.firebase?.sign_in_provider !== 'anonymous',
         };
       }
     }
@@ -86,6 +90,7 @@ export async function verifyAuthOptional(
   return {
     userId: `anon_${ipHash}`,
     anonymous: true,
+    signedIn: false,
   };
 }
 

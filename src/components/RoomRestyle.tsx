@@ -1,18 +1,22 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { authFetch } from '@/utils/authFetch';
 import { shrinkImage, fileToDataUri } from '@/utils/imageShrink';
 import { STYLE_TEMPLATES } from '@/utils/interiorTemplates';
+import { useAuth } from '@/hooks/useAuth';
 import type { InteriorStyle } from '@/types';
+import RazorpayPayment, { type Pack } from './RazorpayPayment';
+import LeadForm from './LeadForm';
 
-/** Beta limits (also enforced on the server by the daily render limit). */
+/** Beta limits. */
 const MAX_ROOMS = 4, MAX_STYLES_PER_ROOM = 2;
 const STYLES = Object.keys(STYLE_TEMPLATES) as InteriorStyle[];
 const ROOM_TYPES = ['living', 'bedroom', 'master_bedroom', 'kitchen', 'dining', 'bathroom', 'study', 'puja', 'balcony', 'entrance'];
 const RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
 const STEPS = ['Room', 'Photo', 'Style', 'Result'] as const;
+const COST = { restyle: 15, walkthrough: 30 };
 
 type Step = 'details' | 'photo' | 'style' | 'result';
 const STEP_INDEX: Record<Step, number> = { details: 0, photo: 1, style: 2, result: 3 };
@@ -20,11 +24,14 @@ const STEP_INDEX: Record<Step, number> = { details: 0, photo: 1, style: 2, resul
 type Room = {
   id: string; name: string; type: string; widthFt: string; depthFt: string;
   step: Step;
-  photoDataUri?: string; photoId?: string; aspect?: string;
+  photoId?: string; aspect?: string;
   style?: InteriorStyle; suggested?: { style: InteriorStyle; reason: string }[];
   afters: { style: InteriorStyle; id: string }[];
   busy?: string | null; error?: string | null;
 };
+
+type Wallet = { balance: number; signedIn: boolean; profileComplete: boolean; packs: Pack[] };
+type Gate = 'signin_required' | 'profile_required' | 'buy_credits' | null;
 
 const sizeOk = (v: string) => { const n = Number(v); return n >= 4 && n <= 40; };
 
@@ -43,13 +50,17 @@ function nearestRatio(dataUri: string): Promise<string | undefined> {
   });
 }
 
-/** Downloads one of the owner's private images as a local blob URL (the browser sends the login with it). */
-async function privateUrl(id: string): Promise<string | null> {
+/** Downloads one of the owner's private files as a local blob URL (the browser sends the login with it). */
+async function privateBlob(id: string): Promise<Blob | null> {
   try {
     const res = await authFetch(`/api/room-photo?id=${encodeURIComponent(id)}`);
     if (!res.ok) return null;
-    return URL.createObjectURL(await res.blob());
+    return await res.blob();
   } catch { return null; }
+}
+async function privateUrl(id: string): Promise<string | null> {
+  const b = await privateBlob(id);
+  return b ? URL.createObjectURL(b) : null;
 }
 
 const Before: React.FC<{ before: string; after: string; aspect?: string }> = ({ before, after, aspect }) => {
@@ -66,8 +77,8 @@ const Before: React.FC<{ before: string; after: string; aspect?: string }> = ({ 
   );
 };
 
-/** Test: a short walkthrough clip made from one restyled picture (Veo 3.1). */
-const Walkthrough: React.FC<{ pictureId: string }> = ({ pictureId }) => {
+/** A short walkthrough clip made from one restyled picture (Veo 3.1). A clip already made is shown at no cost. */
+const Walkthrough: React.FC<{ pictureId: string; onGate: (code: Gate, balance?: number) => void; onBalance: (b: number) => void }> = ({ pictureId, onGate, onBalance }) => {
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [clip, setClip] = useState<string | null>(null);
@@ -76,13 +87,16 @@ const Walkthrough: React.FC<{ pictureId: string }> = ({ pictureId }) => {
     try {
       const res = await authFetch('/api/room-walkthrough', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ photoId: pictureId }) });
       const d = await res.json();
+      if (res.status === 402) { onGate(d.code, d.balance); throw new Error(d.error); }
       if (!res.ok || !d.success) throw new Error(d.error || 'Could not start the clip');
+      if (d.cached) { const b = await privateBlob(d.id); if (!b) throw new Error('Could not load the clip'); setClip(URL.createObjectURL(b)); setStatus(null); return; }
+      if (typeof d.balance === 'number') onBalance(d.balance);
       for (let i = 0; i < 60; i++) {
         setStatus(`Making the clip… (${i * 10}s)`);
         await new Promise(r => setTimeout(r, 10000));
         const pr = await authFetch(`/api/room-walkthrough?op=${encodeURIComponent(d.operation)}`);
         const ct = pr.headers.get('content-type') || '';
-        if (ct.includes('video/mp4')) { setClip(URL.createObjectURL(await pr.blob())); setStatus(null); setBusy(false); return; }
+        if (ct.includes('video/mp4')) { setClip(URL.createObjectURL(await pr.blob())); setStatus(null); return; }
         const pd = await pr.json();
         if (pd.error) throw new Error(pd.error);
         if (pd.done) throw new Error('No clip was made.');
@@ -93,7 +107,7 @@ const Walkthrough: React.FC<{ pictureId: string }> = ({ pictureId }) => {
   };
   return (
     <div className="space-y-2">
-      <button className="btn btn-xs btn-outline" disabled={busy} onClick={run}>Make a walkthrough clip (test)</button>
+      <button className="btn btn-xs btn-outline" disabled={busy} onClick={run}>Walkthrough clip ({COST.walkthrough} credits, test)</button>
       {status && <p className="text-xs opacity-70">{status}</p>}
       {clip && <video src={clip} controls playsInline className="w-full rounded border border-base-300" />}
     </div>
@@ -101,8 +115,44 @@ const Walkthrough: React.FC<{ pictureId: string }> = ({ pictureId }) => {
 };
 
 export const RoomRestyle: React.FC = () => {
+  const { user, loading: authLoading, signInWithGoogle } = useAuth();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
+  const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [gate, setGate] = useState<Gate>(null);
+  const [gateBalance, setGateBalance] = useState<number | null>(null);
+  const [loadedRooms, setLoadedRooms] = useState(false);
+  const [signInError, setSignInError] = useState<string | null>(null);
+  const signedIn = !!user && !user.isAnonymous;
+
+  const refreshWallet = useCallback(async () => {
+    try {
+      const res = await authFetch('/api/profile');
+      const d = await res.json();
+      if (res.ok && d.success) setWallet({ balance: d.balance, signedIn: d.signedIn, profileComplete: !!d.profile, packs: d.packs });
+    } catch { /* keep the last known balance */ }
+  }, []);
+
+  /** Loads the saved rooms once the customer is signed in, so a reload keeps their work. */
+  useEffect(() => {
+    if (authLoading) return;
+    if (!signedIn) { setLoadedRooms(true); return; }
+    refreshWallet();
+    authFetch('/api/my-rooms').then(r => r.json()).then(d => {
+      if (Array.isArray(d.rooms) && d.rooms.length) setRooms(d.rooms.map((r: any) => ({ ...r, afters: r.afters ?? [], busy: null, error: null, suggested: undefined })));
+    }).catch(() => undefined).finally(() => setLoadedRooms(true));
+  }, [authLoading, signedIn, refreshWallet]);
+
+  /** Saves the room list after changes (photos are kept by id, never as data). */
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!loadedRooms || !signedIn) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      const clean = rooms.map(({ busy, error, suggested, ...keep }) => keep);
+      authFetch('/api/my-rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rooms: clean }) }).catch(() => undefined);
+    }, 1200);
+  }, [rooms, loadedRooms, signedIn]);
 
   const update = (id: string, patch: Partial<Room>) => setRooms(prev => prev.map(r => (r.id === id ? { ...r, ...patch } : r)));
   const remove = (id: string) => setRooms(prev => prev.filter(r => r.id !== id));
@@ -115,6 +165,16 @@ export const RoomRestyle: React.FC = () => {
     need.forEach(async id => { const u = await privateUrl(id); if (u) setUrls(prev => ({ ...prev, [id]: u })); });
   }, [rooms, urls]);
 
+  /** the room photo as a data address, for the style check (after a reload it is read back from storage) */
+  const photoDataUri = async (r: Room): Promise<string | null> => {
+    if (!r.photoId) return null;
+    const b = await privateBlob(r.photoId);
+    return b ? fileToDataUri(b) : null;
+  };
+
+  const handleGate = (code: Gate, balance?: number) => { setGate(code); if (typeof balance === 'number') setGateBalance(balance); };
+  const onBalance = (b: number) => setWallet(w => (w ? { ...w, balance: b } : w));
+
   const pickPhoto = async (r: Room, file: File | undefined) => {
     if (!file) return;
     update(r.id, { busy: 'Saving photo…', error: null });
@@ -124,15 +184,16 @@ export const RoomRestyle: React.FC = () => {
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Could not save the photo');
       const aspect = await nearestRatio(dataUri);
-      update(r.id, { photoDataUri: dataUri, photoId: d.id, aspect, suggested: undefined, busy: null, step: 'style' });
+      update(r.id, { photoId: d.id, aspect, suggested: undefined, busy: null, step: 'style' });
     } catch (e: any) { update(r.id, { busy: null, error: e?.message || 'Could not save the photo' }); }
   };
 
   const suggest = async (r: Room) => {
-    if (!r.photoDataUri) return;
     update(r.id, { busy: 'Looking at the room…', error: null });
     try {
-      const res = await authFetch('/api/room-style', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imageDataUri: r.photoDataUri }) });
+      const uri = await photoDataUri(r);
+      if (!uri) throw new Error('Please add the photo again.');
+      const res = await authFetch('/api/room-style', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ imageDataUri: uri }) });
       const d = await res.json();
       if (!res.ok || !d.success) throw new Error(d.error || 'Could not read the photo');
       update(r.id, { suggested: d.suggestions.map((s: any) => ({ style: s.style, reason: s.reason })), type: d.roomType ?? r.type, busy: null });
@@ -147,7 +208,9 @@ export const RoomRestyle: React.FC = () => {
       const res = await authFetch('/api/room-restyle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect }) });
       const d = await res.json();
+      if (res.status === 402) { handleGate(d.code, d.balance); throw new Error(d.error); }
       if (!res.ok || !d.success) throw new Error(d.error || 'Could not restyle this room');
+      if (typeof d.balance === 'number') onBalance(d.balance);
       update(r.id, { busy: null, step: 'result', afters: [...r.afters.filter(a => a.style !== r.style), { style: r.style!, id: d.id }] });
     } catch (e: any) { update(r.id, { busy: null, error: e?.message || 'Could not restyle this room' }); }
   };
@@ -162,12 +225,51 @@ export const RoomRestyle: React.FC = () => {
     </ol>
   );
 
+  const signIn = async () => {
+    setSignInError(null);
+    try { await signInWithGoogle(); setGate(null); } catch { setSignInError('Sign-in did not finish. Please try again.'); }
+  };
+
   return (
     <div className="space-y-4 p-2 pr-14 md:pr-2 pb-28">
       <div>
         <h2 className="text-xl font-bold">Restyle my rooms</h2>
         <p className="text-sm opacity-70">Add a room, upload one wide photo, choose a style and see a before and after. The layout, windows and doors stay the same. This is an AI picture for the look only; check sizes and prices with your builder.</p>
       </div>
+
+      {/* credits and sign-in */}
+      {!signedIn ? (
+        <div className="card bg-base-200"><div className="card-body p-4 space-y-2">
+          <p className="text-sm font-semibold">Sign in with Google to get 50 free credits</p>
+          <p className="text-xs opacity-70">That covers about three new pictures. Your rooms are saved to your account, so they stay after you reload.</p>
+          <button className="btn btn-sm btn-primary w-full" onClick={signIn}>Sign in with Google</button>
+          {signInError && <p className="text-xs text-red-700">{signInError}</p>}
+        </div></div>
+      ) : wallet && (
+        <div className="flex items-center justify-between text-sm">
+          <span>Credits: <strong>{wallet.balance}</strong> <span className="opacity-60 text-xs">(picture {COST.restyle}, clip {COST.walkthrough})</span></span>
+          {wallet.profileComplete && <button className="link text-xs" onClick={() => setGate(gate === 'buy_credits' ? null : 'buy_credits')}>Buy credits</button>}
+        </div>
+      )}
+
+      {gate && (
+        <div className="card border border-amber-300 bg-amber-50"><div className="card-body p-4 space-y-3">
+          {gate === 'signin_required' && (<>
+            <p className="text-sm">Sign in with Google to get free credits.</p>
+            <button className="btn btn-sm btn-primary w-full" onClick={signIn}>Sign in with Google</button>
+          </>)}
+          {gate === 'profile_required' && (<>
+            <p className="text-sm">You have used your free credits{gateBalance !== null ? ` (${gateBalance} left)` : ''}. Add your details to get more.</p>
+            <LeadForm defaultEmail={user?.email} onSaved={() => { refreshWallet(); setGate('buy_credits'); }} />
+          </>)}
+          {gate === 'buy_credits' && (<>
+            <p className="text-sm">Buy credits to make more pictures{gateBalance !== null ? ` (you have ${gateBalance})` : ''}.</p>
+            {wallet?.packs?.length ? <RazorpayPayment packs={wallet.packs} onPaid={(b) => { onBalance(b); setGate(null); }} /> : <p className="text-xs">Loading…</p>}
+          </>)}
+        </div></div>
+      )}
+
+      {!loadedRooms && signedIn && <p className="text-xs opacity-60">Loading your rooms…</p>}
 
       {rooms.map((r, idx) => {
         const set = (step: Step) => update(r.id, { step, error: null });
@@ -220,7 +322,7 @@ export const RoomRestyle: React.FC = () => {
               {r.step === 'style' && r.photoId && (
                 <div className="space-y-3">
                   <div className="flex items-center gap-3">
-                    {r.photoDataUri && <img src={r.photoDataUri} alt="Room" className="w-24 h-16 object-cover rounded border border-base-300" />}
+                    {urls[r.photoId] && <img src={urls[r.photoId]} alt="Room" className="w-24 h-16 object-cover rounded border border-base-300" />}
                     <div className="text-xs space-y-1">
                       <button className="link" onClick={() => set('photo')}>Change photo</button>
                       <div><button className="link" onClick={() => set('details')}>Edit room size</button></div>
@@ -252,7 +354,7 @@ export const RoomRestyle: React.FC = () => {
 
                   {r.style && !styleFull && (
                     <button className="btn btn-sm btn-accent w-full" disabled={!!r.busy} onClick={() => restyle(r)}>
-                      <Sparkles size={14} /> Make the new look: {STYLE_TEMPLATES[r.style].styleName}
+                      <Sparkles size={14} /> Make the new look: {STYLE_TEMPLATES[r.style].styleName} ({COST.restyle} credits)
                     </button>
                   )}
                   {r.afters.length > 0 && <button className="btn btn-sm btn-ghost w-full" onClick={() => set('result')}>Back to results</button>}
@@ -269,7 +371,7 @@ export const RoomRestyle: React.FC = () => {
                     <div key={a.id} className="space-y-2">
                       <p className="text-xs font-semibold">{STYLE_TEMPLATES[a.style].styleName}</p>
                       {urls[r.photoId!] && urls[a.id] ? <Before before={urls[r.photoId!]} after={urls[a.id]} aspect={r.aspect} /> : <p className="text-xs opacity-60">Loading…</p>}
-                      <Walkthrough pictureId={a.id} />
+                      <Walkthrough pictureId={a.id} onGate={handleGate} onBalance={onBalance} />
                     </div>
                   ))}
                   <div className="flex flex-wrap gap-2">

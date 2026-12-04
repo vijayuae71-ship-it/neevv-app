@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { authFetch } from '@/utils/authFetch';
+import CustomerAccount from './CustomerAccount';
 import { Layout, ProjectRequirements, BOQ } from '@/types';
 import { BRAND_LOGO_URL } from '@/utils/brand';
 import {
@@ -291,6 +292,11 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
       </div>
 
       <div style={styles.content}>
+        {/* My credits, restyled rooms and clips */}
+        <div style={{ marginBottom: 24 }}>
+          <CustomerAccount />
+        </div>
+
         {/* Overview stats */}
         <div style={styles.statsRow}>
           <StatCard icon={<FolderOpen size={20} color={BRAND_GREEN} />} label="Total Projects" value={loading ? '…' : String(totalProjects)} />
