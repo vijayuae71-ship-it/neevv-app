@@ -216,7 +216,7 @@ export const RoomRestyle: React.FC = () => {
       for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
         if (attempt > 1) update(r.id, { busy: `Checking the view and trying again (${attempt} of ${MAX_TRIES})…` });
         const res = await authFetch('/api/room-restyle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect, parts: r.parts ?? {}, attempt, retryNote: note }) });
+          body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect, parts: r.type === 'kitchen' ? (r.parts ?? {}) : (r.parts?.floor ? { floor: r.parts.floor } : {}), attempt, retryNote: note }) });
         const raw = await res.text();
         try { d = JSON.parse(raw); } catch { throw new Error('The server took too long to answer. Please try again.'); }
         if (res.status === 402) { handleGate(d.code, d.balance); throw new Error(d.error); }
@@ -371,7 +371,7 @@ export const RoomRestyle: React.FC = () => {
                       <p className="text-xs font-semibold">Change parts (optional)</p>
                       <p className="text-xs opacity-70">Pick what to change. Anything left on &quot;Keep as in photo&quot; stays as it is.</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {(Object.keys(RESTYLE_PARTS) as RestylePartKey[]).map(k => (
+                        {(Object.keys(RESTYLE_PARTS) as RestylePartKey[]).filter(k => r.type === 'kitchen' || k === 'floor').map(k => ( // countertop, cabinets, drawers and backsplash are kitchen parts; every room has a floor
                           <label key={k} className="text-xs">{RESTYLE_PARTS[k].label}
                             <select className="select select-sm w-full" value={r.parts?.[k] ?? ''}
                               onChange={e => update(r.id, { parts: { ...(r.parts ?? {}), [k]: e.target.value || undefined } })}>
