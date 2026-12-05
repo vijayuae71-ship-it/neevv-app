@@ -40,6 +40,6 @@ export async function POST(request: NextRequest) {
   if (isAuthError(auth)) return auth;
   const rooms = clean((await request.json())?.rooms);
   if (!rooms) return NextResponse.json({ error: 'Invalid rooms' }, { status: 400 });
-  await getAdminDb().collection('customers').doc(auth.userId).collection('state').doc('rooms').set({ rooms, updatedAt: new Date().toISOString() });
+  await getAdminDb().collection('customers').doc(auth.userId).collection('state').doc('rooms').set({ rooms: JSON.parse(JSON.stringify(rooms)), updatedAt: new Date().toISOString() }); // JSON round trip drops undefined fields (a room with no photo yet), which Firestore rejects
   return NextResponse.json({ success: true });
 }
