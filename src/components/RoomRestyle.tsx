@@ -81,39 +81,75 @@ const Before: React.FC<{ before: string; after: string; aspect?: string }> = ({ 
   );
 };
 
-/** A short walkthrough clip made from one restyled picture (Veo 3.1). A clip already made is shown at no cost. */
-const Walkthrough: React.FC<{ pictureId: string; onGate: (code: Gate, balance?: number) => void; onBalance: (b: number) => void }> = ({ pictureId, onGate, onBalance }) => {
+/** Records a slow push-in and pan over the picture, in the browser (no AI call, no credits). 8 seconds, 16:9. */
+async function makeTourClip(picture: Blob, onProgress: (pct: number) => void): Promise<{ url: string; ext: string }> {
+  if (typeof MediaRecorder === 'undefined') throw new Error('This browser cannot record the clip. Please try Chrome.');
+  const bmp = await createImageBitmap(picture);
+  const W = 1280, H = 720, SECONDS = 8, FPS = 30;
+  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('This browser cannot record the clip.');
+  const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+  if (!mime) throw new Error('This browser cannot record the clip. Please try Chrome.');
+  const rec = new MediaRecorder(canvas.captureStream(FPS), { mimeType: mime, videoBitsPerSecond: 4_000_000 });
+  const chunks: Blob[] = [];
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  const done = new Promise<void>(res => { rec.onstop = () => res(); });
+  // "cover" fit: the picture fills the frame; a zoom from 1.0 to 1.18 and a slow drift to the right
+  const cover = Math.max(W / bmp.width, H / bmp.height);
+  const draw = (t: number) => {
+    const e = t * t * (3 - 2 * t); // ease in and out
+    const zoom = 1 + 0.18 * e;
+    const dw = bmp.width * cover * zoom, dh = bmp.height * cover * zoom;
+    const spareX = dw - W, spareY = dh - H;
+    const x = -(spareX * (0.5 + 0.35 * (e - 0.5)));
+    const y = -(spareY * 0.5);
+    ctx.drawImage(bmp, x, y, dw, dh);
+  };
+  draw(0);
+  rec.start();
+  const start = performance.now();
+  await new Promise<void>(resolve => {
+    const tick = () => {
+      const t = Math.min(1, (performance.now() - start) / (SECONDS * 1000));
+      draw(t); onProgress(Math.round(t * 100));
+      if (t < 1) requestAnimationFrame(tick); else resolve();
+    };
+    requestAnimationFrame(tick);
+  });
+  rec.stop();
+  await done;
+  bmp.close?.();
+  const type = mime.startsWith('video/mp4') ? 'video/mp4' : 'video/webm';
+  return { url: URL.createObjectURL(new Blob(chunks, { type })), ext: type === 'video/mp4' ? 'mp4' : 'webm' };
+}
+
+/** A free room tour: a slow camera move over one restyled picture, made in the browser. */
+const Walkthrough: React.FC<{ pictureId: string }> = ({ pictureId }) => {
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [clip, setClip] = useState<string | null>(null);
+  const [clip, setClip] = useState<{ url: string; ext: string } | null>(null);
   const run = async () => {
-    setClip(null); setBusy(true); setStatus('Starting the clip…');
+    setClip(null); setBusy(true); setStatus('Loading the picture…');
     try {
-      const res = await authFetch('/api/room-walkthrough', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ photoId: pictureId }) });
-      const d = await res.json();
-      if (res.status === 402) { onGate(d.code, d.balance); throw new Error(d.error); }
-      if (!res.ok || !d.success) throw new Error(d.error || 'Could not start the clip');
-      if (d.cached) { const b = await privateBlob(d.id); if (!b) throw new Error('Could not load the clip'); setClip(URL.createObjectURL(b)); setStatus(null); return; }
-      if (typeof d.balance === 'number') onBalance(d.balance);
-      for (let i = 0; i < 60; i++) {
-        setStatus(`Making the clip… (${i * 10}s)`);
-        await new Promise(r => setTimeout(r, 10000));
-        const pr = await authFetch(`/api/room-walkthrough?op=${encodeURIComponent(d.operation)}`);
-        const ct = pr.headers.get('content-type') || '';
-        if (ct.includes('video/mp4')) { setClip(URL.createObjectURL(await pr.blob())); setStatus(null); return; }
-        const pd = await pr.json();
-        if (pd.error) throw new Error(pd.error);
-        if (pd.done) throw new Error('No clip was made.');
-      }
-      throw new Error('The clip is taking too long. Please try again later.');
-    } catch (e: any) { setStatus(e?.message || 'Could not make the clip'); }
+      const pic = await privateBlob(pictureId);
+      if (!pic) throw new Error('Could not load the picture. Please restyle the room again.');
+      setStatus('Making the tour… 0%');
+      setClip(await makeTourClip(pic, pct => setStatus(`Making the tour… ${pct}%`)));
+      setStatus(null);
+    } catch (e: any) { setStatus(e?.message || 'Could not make the tour'); }
     finally { setBusy(false); }
   };
   return (
     <div className="space-y-2">
-      <button className="btn btn-xs btn-outline" disabled={busy} onClick={run}>Walkthrough clip ({COST.walkthrough} credits, test)</button>
+      <button className="btn btn-xs btn-outline" disabled={busy} onClick={run}>Room tour clip (free preview)</button>
       {status && <p className="text-xs opacity-70">{status}</p>}
-      {clip && <video src={clip} controls playsInline className="w-full rounded border border-base-300" />}
+      {clip && (
+        <>
+          <video src={clip.url} controls playsInline loop className="w-full rounded border border-base-300" />
+          <a className="link text-xs" href={clip.url} download={`room-tour.${clip.ext}`}>Download the clip</a>
+          <p className="text-xs opacity-60">A slow camera move over your picture. A full AI walkthrough is coming.</p>
+        </>
+      )}
     </div>
   );
 };
@@ -258,7 +294,7 @@ export const RoomRestyle: React.FC = () => {
         </div></div>
       ) : wallet && (
         <div className="flex items-center justify-between text-sm">
-          <span>Credits: <strong>{wallet.balance}</strong> <span className="opacity-60 text-xs">(picture {COST.restyle}, clip {COST.walkthrough})</span></span>
+          <span>Credits: <strong>{wallet.balance}</strong> <span className="opacity-60 text-xs">(picture {COST.restyle}, tour clip free)</span></span>
           {wallet.profileComplete && <button className="link text-xs" onClick={() => setGate(gate === 'buy_credits' ? null : 'buy_credits')}>Buy credits</button>}
         </div>
       )}
@@ -403,7 +439,7 @@ export const RoomRestyle: React.FC = () => {
                     <div key={a.id} className="space-y-2">
                       <p className="text-xs font-semibold">{STYLE_TEMPLATES[a.style].styleName}</p>
                       {urls[r.photoId!] && urls[a.id] ? <Before before={urls[r.photoId!]} after={urls[a.id]} aspect={r.aspect} /> : <p className="text-xs opacity-60">Loading…</p>}
-                      <Walkthrough pictureId={a.id} onGate={handleGate} onBalance={onBalance} />
+                      <Walkthrough pictureId={a.id} />
                     </div>
                   ))}
                   <div className="flex flex-wrap gap-2">
