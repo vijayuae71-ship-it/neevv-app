@@ -137,10 +137,11 @@ Do not add windows, doors, openings, a room, or furniture and decor that the pho
     if (!made) { await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 }); }
     let check = await viewKept(original, made);
     if (!check.ok) {
+      console.error('Restyle view changed (first try):', check.note);
       made = await generate(`${basePrompt}\nThe previous attempt changed the camera view, openings or furniture positions (${check.note || 'view differs'}). Match the original photo's view, openings and furniture positions exactly.`);
       if (!made) { await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 }); }
       check = await viewKept(original, made);
-      if (!check.ok) { await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'The picture changed the room view, so it was not kept. Please try again, or try another style.' }, { status: 422 }); }
+      if (!check.ok) { console.error('Restyle view changed (second try):', check.note, '| parts:', changes.join('; ') || 'none'); await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'The picture changed the room view, so it was not kept. Please try again, or try another style.' }, { status: 422 }); }
     }
 
     const name = await storePrivate(auth.userId, Buffer.from(made.data, 'base64'), made.mime);
