@@ -10,7 +10,7 @@ import type { InteriorStyle } from '@/types';
 import RazorpayPayment, { type Pack } from './RazorpayPayment';
 import LeadForm from './LeadForm';
 import SignInOptions from './SignInOptions';
-import { RESTYLE_PARTS, type RestylePartKey, type RestyleParts } from '@/utils/restyleParts';
+import { RESTYLE_PARTS, roomParts, partsForRoom, type RestylePartKey, type RestyleParts } from '@/utils/restyleParts';
 
 /** Beta limits. */
 const MAX_ROOMS = 4, MAX_STYLES_PER_ROOM = 2;
@@ -216,7 +216,7 @@ export const RoomRestyle: React.FC = () => {
       for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
         if (attempt > 1) update(r.id, { busy: `Checking the view and trying again (${attempt} of ${MAX_TRIES})…` });
         const res = await authFetch('/api/room-restyle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect, parts: r.parts ?? {}, attempt, retryNote: note }) });
+          body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect, parts: partsForRoom(r.type, r.parts), attempt, retryNote: note }) });
         const raw = await res.text();
         try { d = JSON.parse(raw); } catch { throw new Error('The server took too long to answer. Please try again.'); }
         if (res.status === 402) { handleGate(d.code, d.balance); throw new Error(d.error); }
@@ -371,7 +371,7 @@ export const RoomRestyle: React.FC = () => {
                       <p className="text-xs font-semibold">Change parts (optional)</p>
                       <p className="text-xs opacity-70">Pick what to change. Anything left on &quot;Keep as in photo&quot; stays as it is.</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {(Object.keys(RESTYLE_PARTS) as RestylePartKey[]).map(k => (
+                        {roomParts(r.type).map(k => ( // the options follow the room type
                           <label key={k} className="text-xs">{RESTYLE_PARTS[k].label}
                             <select className="select select-sm w-full" value={r.parts?.[k] ?? ''}
                               onChange={e => update(r.id, { parts: { ...(r.parts ?? {}), [k]: e.target.value || undefined } })}>
