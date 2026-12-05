@@ -10,7 +10,8 @@ import { privateCached, readPrivate, requestKey, setPrivateCache, storePrivate }
 import { cleanParts, partLines } from '@/utils/restyleParts';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 120;
+export const maxDuration = 180;
+const MAX_TRIES = 3;
 
 const MODEL = 'gemini-3-pro-image';
 const STYLE_NAMES: Record<string, string> = {
@@ -95,7 +96,9 @@ export async function POST(request: NextRequest) {
     const basePrompt = `This is a photo of an existing room${roomName ? ` (${String(roomName).slice(0, 40)})` : ''}${roomType ? `, a ${String(roomType).slice(0, 30)}` : ''}. Edit this exact photo; do not generate a new view.
 Restyle the room as ${styleText}.${changes.length ? `\nChange these parts exactly as listed, in the same place and footprint: ${changes.join('; ')}. Every other part follows the style above.` : ''}
 Fixed, do not change: the camera position, height and angle; the framing and crop (same walls, corners and ceiling visible in the same places, no zoom, no pan); the room's shape and proportions (${size}); every window, door and opening, in the same place and the same number; ceiling height and any built-in features.
+The picture must show exactly the same field of view as the photo: the same camera distance, the same wall, corner and window positions. Do not pull back, widen or recentre.
 Furniture keeps its position, size and footprint: each sofa, bed, table, chair, cabinet and unit stays exactly where it is in the photo. Only its style, material, colour and finish may change.
+Changing a finish never changes structure: an open counter or open shelf stays open, a closed cabinet stays closed; do not add or remove doors, drawers, shelves, panels or cupboards. Hardware and drawer choices apply only to doors and drawers that already exist in the photo.
 Allowed to change: the wall colour or finish, the floor finish, the curtains and soft furnishings, the lighting fixtures, and the style, material and colour of the furniture.
 Do not add windows, doors, openings, a room, or furniture and decor that the photo does not show in that place. Keep realistic scale. Photorealistic, natural light. No text, labels, people or watermarks.`;
 
@@ -132,17 +135,19 @@ Do not add windows, doors, openings, a room, or furniture and decor that the pho
       return { data: img.inlineData.data as string, mime: img.inlineData.mimeType || 'image/png' };
     };
 
-    // first try, then one retry that names the failure, if the camera or openings changed
-    let made = await generate(basePrompt);
-    if (!made) { await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 }); }
-    let check = await viewKept(original, made);
-    if (!check.ok) {
-      console.error('Restyle view changed (first try):', check.note);
-      made = await generate(`${basePrompt}\nThe previous attempt changed the camera view, openings or furniture positions (${check.note || 'view differs'}). Match the original photo's view, openings and furniture positions exactly.`);
+    // up to three tries; each retry names what the previous picture got wrong. Only a picture that keeps the view is kept and charged.
+    let made: Img | null = null;
+    let check: { ok: boolean; note: string } = { ok: false, note: '' };
+    for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+      const prompt = attempt === 1 ? basePrompt
+        : `${basePrompt}\nThe previous attempt was rejected: ${check.note || 'the view or furniture differed'}. Match the original photo's camera view, openings and furniture structure exactly.`;
+      made = await generate(prompt);
       if (!made) { await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 }); }
       check = await viewKept(original, made);
-      if (!check.ok) { console.error('Restyle view changed (second try):', check.note, '| parts:', changes.join('; ') || 'none'); await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'The picture changed the room view, so it was not kept. Please try again, or try another style.' }, { status: 422 }); }
+      if (check.ok) break;
+      console.error(`Restyle view changed (try ${attempt} of ${MAX_TRIES}):`, check.note, '| parts:', changes.join('; ') || 'none');
     }
+    if (!made || !check.ok) { await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'The picture changed the room view, so it was not kept. Please try again, or try another style.' }, { status: 422 }); }
 
     const name = await storePrivate(auth.userId, Buffer.from(made.data, 'base64'), made.mime);
     await setPrivateCache(auth.userId, key, name);

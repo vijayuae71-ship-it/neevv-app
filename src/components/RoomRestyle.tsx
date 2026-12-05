@@ -207,7 +207,7 @@ export const RoomRestyle: React.FC = () => {
   const restyle = async (r: Room) => {
     if (!r.photoId || !r.style) return;
     if (r.afters.filter(a => a.style !== r.style).length >= MAX_STYLES_PER_ROOM) { update(r.id, { error: `Beta limit: ${MAX_STYLES_PER_ROOM} styles per room.` }); return; }
-    update(r.id, { busy: 'Making the new look. This usually takes about a minute…', error: null });
+    update(r.id, { busy: 'Making the new look. This takes one to two minutes…', error: null });
     try {
       const res = await authFetch('/api/room-restyle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect, parts: r.parts ?? {} }) });
