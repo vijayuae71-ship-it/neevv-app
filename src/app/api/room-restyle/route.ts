@@ -103,6 +103,37 @@ async function describeLayout(original: Img): Promise<string> {
   }
 }
 
+const OPENAI_MODEL = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1';
+
+/** Edits the photo with OpenAI's image edit (high input fidelity keeps the original's details). Returns null if it cannot, so Gemini can try. */
+async function openaiEdit(original: Img, prompt: string, ratio: string | undefined): Promise<Img | null> {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) return null;
+  const [rw, rh] = (ratio ?? '').split(':').map(Number);
+  const r = rw && rh ? rw / rh : 1;
+  const size = r > 1.2 ? '1536x1024' : r < 0.83 ? '1024x1536' : '1024x1024';
+  const form = new FormData();
+  form.append('model', OPENAI_MODEL);
+  form.append('prompt', prompt);
+  form.append('size', size);
+  form.append('quality', 'medium');
+  form.append('input_fidelity', 'high');
+  form.append('n', '1');
+  form.append('image', new Blob([Buffer.from(original.data, 'base64')], { type: original.mime }), `room.${original.mime.split('/')[1] === 'jpeg' ? 'jpg' : original.mime.split('/')[1]}`);
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 45_000); // the web host cuts a request off near 60 s
+  try {
+    const res = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: ctl.signal });
+    const body: any = await res.json().catch(() => ({}));
+    if (!res.ok) { console.error('OpenAI image edit failed:', res.status, JSON.stringify(body?.error ?? body).slice(0, 400)); return null; }
+    const b64 = body?.data?.[0]?.b64_json;
+    return b64 ? { data: b64, mime: 'image/png' } : null;
+  } catch (e: any) {
+    console.error('OpenAI image edit error:', e?.name === 'AbortError' ? 'timed out' : e?.message);
+    return null;
+  } finally { clearTimeout(timer); }
+}
+
 /** Restyles one room from its customer photo. The room's shape, openings and camera stay as they are. */
 export async function POST(request: NextRequest) {
   const auth = await verifyAuth(request);
@@ -171,8 +202,13 @@ Do not add windows, doors, openings, a room, or furniture and decor that the pho
     const withLayout = layout ? `${basePrompt}\nThis is the room's fixed layout in the photo. Reproduce it exactly, with the same camera view, and add nothing that it does not list:\n${layout}` : basePrompt;
     const prompt = attempt === 1 || !retryNote ? withLayout
       : `${withLayout}\nThe previous attempt was rejected: ${retryNote}. Match the original photo's camera view, openings and furniture structure exactly.`;
-    const made = await generate(prompt);
-    if (!made) return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 });
+    const t0 = Date.now();
+    let made = await openaiEdit(original, prompt, ratio);
+    if (!made && Date.now() - t0 < 12_000) made = await generate(prompt); // OpenAI missing or refused quickly: Gemini has time to try
+    if (!made) {
+      if (attempt < MAX_TRIES) return NextResponse.json({ success: false, retry: true, attempt, layout, note: 'the picture did not finish' });
+      return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 });
+    }
     const check = await viewKept(original, made);
     if (!check.ok) {
       console.error(`Restyle view changed (try ${attempt} of ${MAX_TRIES}):`, check.note, '| parts:', changes.join('; ') || 'none');
