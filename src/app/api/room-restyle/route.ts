@@ -74,6 +74,35 @@ async function viewKept(original: Img, restyled: Img): Promise<{ ok: boolean; no
   }
 }
 
+const LAYOUT_SYSTEM = `You describe the fixed layout of a room photo, so that someone can redraw it in a new style without changing its structure. Give 6 to 10 short factual lines:
+- the camera: how wide the lens looks, and which walls, corners and how much ceiling and floor are in view
+- every window and door: which wall, where along it, and how big
+- every counter, cabinet, shelf, appliance and furniture piece: where it is, and whether it is open (open shelf, open space under a counter) or closed (doors, drawers)
+- which walls or areas are blank or empty, and whether the room has little or no furniture
+Facts only. No style opinions, no suggestions.`;
+
+/** A short written description of the photo's fixed layout, added to the prompt. Errors give an empty description. */
+async function describeLayout(original: Img): Promise<string> {
+  if (!process.env.ANTHROPIC_API_KEY || !MIMES.includes(original.mime as any)) return '';
+  try {
+    const client = new Anthropic();
+    const msg = await client.messages.create({
+      model: 'claude-haiku-5-5',
+      max_tokens: 700,
+      system: LAYOUT_SYSTEM,
+      messages: [{ role: 'user', content: [
+        { type: 'image', source: { type: 'base64', media_type: original.mime as any, data: original.data } },
+        { type: 'text', text: 'Describe the fixed layout of this room.' },
+      ] }],
+    });
+    if (msg.stop_reason === 'refusal') return '';
+    return msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);
+  } catch (e: any) {
+    console.error('Restyle layout description failed:', e?.status, e?.message);
+    return '';
+  }
+}
+
 /** Restyles one room from its customer photo. The room's shape, openings and camera stay as they are. */
 export async function POST(request: NextRequest) {
   const auth = await verifyAuth(request);
@@ -82,10 +111,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Too many requests. Please wait a minute.' }, { status: 429 });
   }
   try {
-    const { photoId, style, roomName, roomType, widthFt, depthFt, aspectRatio, parts: rawParts, attempt: rawAttempt, retryNote: rawNote } = await request.json();
+    const { photoId, style, roomName, roomType, widthFt, depthFt, aspectRatio, parts: rawParts, attempt: rawAttempt, retryNote: rawNote, layout: rawLayout } = await request.json();
     // each request makes ONE try (Hosting cuts a request off near 60 s); the page asks again, up to MAX_TRIES, passing the last note back
     const attempt = Math.min(MAX_TRIES, Math.max(1, Math.floor(Number(rawAttempt)) || 1));
     const retryNote = String(rawNote ?? '').replace(/\s+/g, ' ').slice(0, 300);
+    const priorLayout = String(rawLayout ?? '').slice(0, 1500);
     const styleText = STYLE_NAMES[String(style)];
     if (!styleText) return NextResponse.json({ error: 'Choose a style.' }, { status: 400 });
     const changes = partLines(cleanParts(rawParts));
@@ -136,14 +166,17 @@ Do not add windows, doors, openings, a room, or furniture and decor that the pho
       return { data: img.inlineData.data as string, mime: img.inlineData.mimeType || 'image/png' };
     };
 
-    const prompt = attempt === 1 || !retryNote ? basePrompt
-      : `${basePrompt}\nThe previous attempt was rejected: ${retryNote}. Match the original photo's camera view, openings and furniture structure exactly.`;
+    // the written layout (made once, passed back on retries) pins down the camera, openings and what is open or closed
+    const layout = priorLayout || await describeLayout(original);
+    const withLayout = layout ? `${basePrompt}\nThis is the room's fixed layout in the photo. Reproduce it exactly, with the same camera view, and add nothing that it does not list:\n${layout}` : basePrompt;
+    const prompt = attempt === 1 || !retryNote ? withLayout
+      : `${withLayout}\nThe previous attempt was rejected: ${retryNote}. Match the original photo's camera view, openings and furniture structure exactly.`;
     const made = await generate(prompt);
     if (!made) return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 });
     const check = await viewKept(original, made);
     if (!check.ok) {
       console.error(`Restyle view changed (try ${attempt} of ${MAX_TRIES}):`, check.note, '| parts:', changes.join('; ') || 'none');
-      if (attempt < MAX_TRIES) return NextResponse.json({ success: false, retry: true, attempt, note: check.note || 'the view or furniture differed' });
+      if (attempt < MAX_TRIES) return NextResponse.json({ success: false, retry: true, attempt, layout, note: check.note || 'the view or furniture differed' });
       return NextResponse.json({ error: 'The picture changed the room view, so it was not kept. You were not charged. Please try again, or try another style.' }, { status: 422 });
     }
     // the picture keeps the view: take the credits now

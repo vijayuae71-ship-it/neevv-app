@@ -212,15 +212,16 @@ export const RoomRestyle: React.FC = () => {
       // one try per request (the web host cuts a long request off); the server says "retry" with what was wrong
       const MAX_TRIES = 3;
       let note = '';
+      let layout = '';
       let d: any = null;
       for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
         if (attempt > 1) update(r.id, { busy: `Checking the view and trying again (${attempt} of ${MAX_TRIES})…` });
         const res = await authFetch('/api/room-restyle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect, parts: partsForRoom(r.type, r.parts), attempt, retryNote: note }) });
+          body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect, parts: partsForRoom(r.type, r.parts), attempt, retryNote: note, layout }) });
         const raw = await res.text();
         try { d = JSON.parse(raw); } catch { throw new Error('The server took too long to answer. Please try again.'); }
         if (res.status === 402) { handleGate(d.code, d.balance); throw new Error(d.error); }
-        if (d.retry) { note = String(d.note ?? ''); continue; }
+        if (d.retry) { note = String(d.note ?? ''); layout = String(d.layout ?? layout); continue; }
         if (!res.ok || !d.success) throw new Error(d.error || 'Could not restyle this room');
         break;
       }
