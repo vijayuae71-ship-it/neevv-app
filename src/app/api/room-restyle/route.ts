@@ -51,7 +51,7 @@ async function viewKept(original: Img, restyled: Img): Promise<{ ok: boolean; no
     const client = new Anthropic();
     const msg = await client.messages.create({
       model: 'claude-opus-5-5',
-      max_tokens: 600,
+      max_tokens: 4000, // room for the model's own reasoning as well as the short answer; 600 cut the answer off mid-string
       system: CHECK_SYSTEM,
       output_config: { format: { type: 'json_schema', schema: CHECK_SCHEMA } },
       messages: [{ role: 'user', content: [
@@ -63,6 +63,7 @@ async function viewKept(original: Img, restyled: Img): Promise<{ ok: boolean; no
       ] }],
     });
     if (msg.stop_reason === 'refusal') return { ok: true, note: '' };
+    if (msg.stop_reason === 'max_tokens') { console.error('Restyle view check ran out of tokens before answering'); return { ok: true, note: '' }; }
     const text = msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
     const v = JSON.parse(text);
     return { ok: v.sameCamera === true && v.sameOpenings === true && v.sameFurniture === true, note: String(v.note ?? '').slice(0, 300) };

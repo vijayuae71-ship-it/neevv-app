@@ -57,7 +57,11 @@ export async function POST(request: NextRequest) {
       image: { imageBytes: photo.data.toString('base64'), mimeType: photo.mime },
       config: { numberOfVideos: 1, durationSeconds: 8, aspectRatio: '16:9' },
     });
-    if (!op.name) { await refund(auth.userId, 'walkthrough', key); return NextResponse.json({ error: 'Could not start the clip. Please try again.' }, { status: 502 }); }
+    if (!op.name) {
+      console.error('Walkthrough start returned no operation name:', JSON.stringify(op).slice(0, 800));
+      await refund(auth.userId, 'walkthrough', key);
+      return NextResponse.json({ error: 'Could not start the clip. Please try again.' }, { status: 502 });
+    }
 
     await walkRef(auth.userId, op.name).set({ opName: op.name, photoId: String(photoId), cacheKey: key, status: 'running', refunded: false, createdAt: new Date().toISOString() });
     return NextResponse.json({ success: true, operation: op.name, balance: charge.balance });
