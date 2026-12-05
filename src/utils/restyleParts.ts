@@ -7,7 +7,15 @@ export const RESTYLE_PARTS = {
   cabinet: { label: 'Cabinet finish', options: ['laminate', 'PU gloss', 'veneer', 'acrylic'] },
   drawers: { label: 'Drawers and hardware', options: ['tandem box drawers', 'soft-close hinges', 'plain drawers'] },
   backsplash: { label: 'Backsplash', options: ['ceramic tile', 'glass', 'stone'] },
-  floor: { label: 'Floor', options: ['vitrified tile', 'marble', 'wood-look laminate'] },
+  floor: { label: 'Floor', options: ['vitrified tile', 'marble', 'wood-look laminate', 'anti-skid tile'] },
+  wall: { label: 'Wall finish', options: ['plain paint', 'textured paint', 'wood panelling', 'wallpaper'] },
+  curtains: { label: 'Curtains', options: ['sheer', 'blackout', 'heavy drape', 'blinds'] },
+  upholstery: { label: 'Sofa and chair upholstery', options: ['fabric', 'leather', 'velvet'] },
+  unitFinish: { label: 'Cabinet, wardrobe or unit finish', options: ['laminate', 'veneer', 'PU gloss', 'acrylic'] },
+  tabletop: { label: 'Table top', options: ['solid wood', 'marble', 'glass'] },
+  bedding: { label: 'Bedding', options: ['cotton', 'linen', 'silk'] },
+  tiles: { label: 'Wall tiles', options: ['ceramic', 'stone-look', 'mosaic'] },
+  fittings: { label: 'Taps and fittings', options: ['chrome', 'matte black', 'brass'] },
 } as const;
 
 export type RestylePartKey = keyof typeof RESTYLE_PARTS;
@@ -29,4 +37,27 @@ export function partLines(parts: RestyleParts): string[] {
   return (Object.keys(RESTYLE_PARTS) as RestylePartKey[])
     .filter(k => parts[k])
     .map(k => `${RESTYLE_PARTS[k].label.toLowerCase()}: ${parts[k]}`);
+}
+
+/** The parts that make sense for each room type, in the order they are shown. Only finishes: nothing here changes a room's layout. */
+const ROOM_PARTS: Record<string, RestylePartKey[]> = {
+  kitchen: ['countertop', 'cabinet', 'drawers', 'backsplash', 'floor'],
+  living: ['wall', 'floor', 'upholstery', 'curtains', 'unitFinish'],
+  bedroom: ['wall', 'floor', 'bedding', 'curtains', 'unitFinish'],
+  dining: ['wall', 'floor', 'tabletop', 'upholstery', 'curtains'],
+  bathroom: ['tiles', 'floor', 'countertop', 'fittings'],
+  study: ['wall', 'floor', 'unitFinish', 'curtains'],
+};
+ROOM_PARTS.master_bedroom = ROOM_PARTS.bedroom;
+
+/** The parts offered for a room type; any other room (puja, balcony, entrance) gets wall and floor. */
+export function roomParts(type: string): RestylePartKey[] {
+  return ROOM_PARTS[type] ?? ['wall', 'floor'];
+}
+
+/** Drops parts that do not belong to this room type (e.g. a countertop picked before the type was changed). */
+export function partsForRoom(type: string, parts: RestyleParts | undefined): RestyleParts {
+  const out: RestyleParts = {};
+  for (const k of roomParts(type)) if (parts?.[k]) out[k] = parts[k];
+  return out;
 }
