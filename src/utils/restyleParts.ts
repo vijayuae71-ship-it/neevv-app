@@ -8,6 +8,9 @@ export const RESTYLE_PARTS = {
   drawers: { label: 'Drawers and hardware', options: ['tandem box drawers', 'soft-close hinges', 'plain drawers'] },
   backsplash: { label: 'Backsplash', options: ['ceramic tile', 'glass', 'stone'] },
   floor: { label: 'Floor', options: ['vitrified tile', 'marble', 'wood-look laminate', 'anti-skid tile'] },
+  floorColour: { label: 'Floor colour', options: ['light beige', 'cream white', 'light grey', 'dark grey', 'warm brown', 'dark walnut', 'black'] },
+  wallColour: { label: 'Wall colour', options: ['white', 'warm beige', 'light grey', 'sage green', 'soft blue', 'terracotta', 'deep navy', 'mustard'] },
+  lighting: { label: 'Lighting and fixtures', options: ['warm cove lighting', 'recessed spotlights', 'pendant lights', 'chandelier', 'wall sconces', 'modern ceiling lights'] },
   wall: { label: 'Wall finish', options: ['plain paint', 'textured paint', 'wood panelling', 'wallpaper'] },
   curtains: { label: 'Curtains', options: ['sheer', 'blackout', 'heavy drape', 'blinds'] },
   upholstery: { label: 'Sofa and chair upholstery', options: ['fabric', 'leather', 'velvet'] },
@@ -39,20 +42,21 @@ export function partLines(parts: RestyleParts): string[] {
     .map(k => `${RESTYLE_PARTS[k].label.toLowerCase()}: ${parts[k]}`);
 }
 
-/** The parts that make sense for each room type, in the order they are shown. Only finishes: nothing here changes a room's layout. */
+/** Parts that are specific to a room type, shown first. Only finishes: nothing here changes a room's layout. */
 const ROOM_PARTS: Record<string, RestylePartKey[]> = {
-  kitchen: ['countertop', 'cabinet', 'drawers', 'backsplash', 'floor'],
-  living: ['wall', 'floor', 'upholstery', 'curtains', 'unitFinish'],
-  bedroom: ['wall', 'floor', 'bedding', 'curtains', 'unitFinish'],
-  dining: ['wall', 'floor', 'tabletop', 'upholstery', 'curtains'],
-  bathroom: ['tiles', 'floor', 'countertop', 'fittings'],
-  study: ['wall', 'floor', 'unitFinish', 'curtains'],
+  kitchen: ['countertop', 'cabinet', 'drawers', 'backsplash'],
+  living: ['upholstery', 'curtains', 'unitFinish'],
+  bedroom: ['bedding', 'curtains', 'unitFinish'],
+  dining: ['tabletop', 'upholstery', 'curtains'],
+  bathroom: ['tiles', 'countertop', 'fittings'],
+  study: ['unitFinish', 'curtains'],
 };
 ROOM_PARTS.master_bedroom = ROOM_PARTS.bedroom;
 
-/** The parts offered for a room type; any other room (puja, balcony, entrance) gets wall and floor. */
+/** Every room can change its floor (type and colour), walls (finish and colour) and lighting; a bathroom's walls are tiled, so it has no wall finish. */
 export function roomParts(type: string): RestylePartKey[] {
-  return ROOM_PARTS[type] ?? ['wall', 'floor'];
+  const common: RestylePartKey[] = type === 'bathroom' ? ['floor', 'floorColour', 'wallColour', 'lighting'] : ['floor', 'floorColour', 'wall', 'wallColour', 'lighting'];
+  return [...(ROOM_PARTS[type] ?? []), ...common];
 }
 
 /** Drops parts that do not belong to this room type (e.g. a countertop picked before the type was changed). */
