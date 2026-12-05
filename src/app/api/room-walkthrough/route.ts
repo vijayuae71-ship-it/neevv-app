@@ -11,7 +11,8 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 /** A short walkthrough clip (Veo 3.1) that starts from one restyled room picture. */
-const MODEL = 'veo-3.1-generate-preview';
+const MODELS = ['veo-3.1-generate-001', 'veo-3.1-fast-generate-001', 'veo-3.1-generate-preview']; // Google retired the -preview name (404); try the current ones in order
+const MODEL = 'veo-3.1';
 const PROMPT = 'A slow, steady camera move inside this room: a gentle push forward and a slight pan to the right. Keep every wall, window, door and piece of furniture in its place. Natural light. No people, no text.';
 const OP = /^[A-Za-z0-9_\/.-]{1,300}$/;
 const docId = (op: string) => op.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 300);
@@ -51,12 +52,24 @@ export async function POST(request: NextRequest) {
     charged = true;
 
     const ai = new GoogleGenAI({ apiKey });
-    const op = await ai.models.generateVideos({
-      model: MODEL,
-      prompt: PROMPT,
-      image: { imageBytes: photo.data.toString('base64'), mimeType: photo.mime },
-      config: { numberOfVideos: 1, durationSeconds: 8, aspectRatio: '16:9' },
-    });
+    let op: any = null;
+    let lastErr: any = null;
+    for (const model of MODELS) {
+      try {
+        op = await ai.models.generateVideos({
+          model,
+          prompt: PROMPT,
+          image: { imageBytes: photo.data.toString('base64'), mimeType: photo.mime },
+          config: { numberOfVideos: 1, durationSeconds: 8, aspectRatio: '16:9' },
+        });
+        break;
+      } catch (e: any) {
+        lastErr = e;
+        if (!/NOT_FOUND|not found|404/i.test(String(e?.message))) throw e; // only a missing model name moves on to the next one
+        console.error(`Walkthrough model ${model} not available:`, String(e?.message).slice(0, 200));
+      }
+    }
+    if (!op) throw lastErr;
     if (!op.name) {
       console.error('Walkthrough start returned no operation name:', JSON.stringify(op).slice(0, 800));
       await refund(auth.userId, 'walkthrough', key);
