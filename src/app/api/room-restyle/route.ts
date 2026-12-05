@@ -3,14 +3,14 @@ import { GoogleGenAI } from '@google/genai';
 import Anthropic from '@anthropic-ai/sdk';
 import { verifyAuth, isAuthError } from '@/lib/auth-middleware';
 import { rateLimit, getRateLimitKey } from '@/utils/rateLimit';
-import { spend, refund, COSTS } from '@/utils/credits';
+import { spend, getBalance, COSTS } from '@/utils/credits';
 import { getProfile } from '@/utils/customerProfile';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { privateCached, readPrivate, requestKey, setPrivateCache, storePrivate } from '@/utils/renderStore';
 import { cleanParts, partLines } from '@/utils/restyleParts';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 180;
+export const maxDuration = 90;
 const MAX_TRIES = 3;
 
 const MODEL = 'gemini-3-pro-image';
@@ -81,9 +81,11 @@ export async function POST(request: NextRequest) {
   if (!rateLimit(getRateLimitKey(auth.userId, request) + ':restyle', 10, 60 * 1000).allowed) {
     return NextResponse.json({ error: 'Too many requests. Please wait a minute.' }, { status: 429 });
   }
-  let chargedKey: string | null = null; // set while credits are taken for a picture not yet saved
   try {
-    const { photoId, style, roomName, roomType, widthFt, depthFt, aspectRatio, parts: rawParts } = await request.json();
+    const { photoId, style, roomName, roomType, widthFt, depthFt, aspectRatio, parts: rawParts, attempt: rawAttempt, retryNote: rawNote } = await request.json();
+    // each request makes ONE try (Hosting cuts a request off near 60 s); the page asks again, up to MAX_TRIES, passing the last note back
+    const attempt = Math.min(MAX_TRIES, Math.max(1, Math.floor(Number(rawAttempt)) || 1));
+    const retryNote = String(rawNote ?? '').replace(/\s+/g, ' ').slice(0, 300);
     const styleText = STYLE_NAMES[String(style)];
     if (!styleText) return NextResponse.json({ error: 'Choose a style.' }, { status: 400 });
     const changes = partLines(cleanParts(rawParts));
@@ -107,19 +109,18 @@ Do not add windows, doors, openings, a room, or furniture and decor that the pho
     const hit = await privateCached(auth.userId, key);
     if (hit) return NextResponse.json({ success: true, id: hit, url: `/api/room-photo?id=${hit}`, cached: true });
 
-    // a new picture costs credits; a saved one (above) was free
-    const charge = await spend(auth.userId, 'restyle', key, !!auth.signedIn);
-    if (charge.ok) chargedKey = key;
-    if (!charge.ok) {
+    // a new picture costs credits, but they are taken only when a picture is kept; a saved one (above) was free
+    const balance = await getBalance(auth.userId, !!auth.signedIn);
+    if (balance < COSTS.restyle) {
       const profile = await getProfile(auth.userId);
       const code = !auth.signedIn ? 'signin_required' : profile ? 'buy_credits' : 'profile_required';
       return NextResponse.json({
-        error: code === 'signin_required' ? 'Sign in with Google to get free credits for new pictures.' : code === 'profile_required' ? 'Add your details to get more credits.' : `You need ${COSTS.restyle} credits for a new picture. You have ${charge.balance}.`,
-        code, balance: charge.balance, cost: COSTS.restyle,
+        error: code === 'signin_required' ? 'Sign in with Google to get free credits for new pictures.' : code === 'profile_required' ? 'Add your details to get more credits.' : `You need ${COSTS.restyle} credits for a new picture. You have ${balance}.`,
+        code, balance, cost: COSTS.restyle,
       }, { status: 402 });
     }
     const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) { await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'Service configuration error' }, { status: 500 }); }
+    if (!apiKey) return NextResponse.json({ error: 'Service configuration error' }, { status: 500 });
 
     const original: Img = { data: photo.data.toString('base64'), mime: photo.mime };
     const ai = new GoogleGenAI({ apiKey });
@@ -135,30 +136,28 @@ Do not add windows, doors, openings, a room, or furniture and decor that the pho
       return { data: img.inlineData.data as string, mime: img.inlineData.mimeType || 'image/png' };
     };
 
-    // up to three tries; each retry names what the previous picture got wrong. Only a picture that keeps the view is kept and charged.
-    let made: Img | null = null;
-    let check: { ok: boolean; note: string } = { ok: false, note: '' };
-    for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
-      const prompt = attempt === 1 ? basePrompt
-        : `${basePrompt}\nThe previous attempt was rejected: ${check.note || 'the view or furniture differed'}. Match the original photo's camera view, openings and furniture structure exactly.`;
-      made = await generate(prompt);
-      if (!made) { await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 }); }
-      check = await viewKept(original, made);
-      if (check.ok) break;
+    const prompt = attempt === 1 || !retryNote ? basePrompt
+      : `${basePrompt}\nThe previous attempt was rejected: ${retryNote}. Match the original photo's camera view, openings and furniture structure exactly.`;
+    const made = await generate(prompt);
+    if (!made) return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 });
+    const check = await viewKept(original, made);
+    if (!check.ok) {
       console.error(`Restyle view changed (try ${attempt} of ${MAX_TRIES}):`, check.note, '| parts:', changes.join('; ') || 'none');
+      if (attempt < MAX_TRIES) return NextResponse.json({ success: false, retry: true, attempt, note: check.note || 'the view or furniture differed' });
+      return NextResponse.json({ error: 'The picture changed the room view, so it was not kept. You were not charged. Please try again, or try another style.' }, { status: 422 });
     }
-    if (!made || !check.ok) { await refund(auth.userId, 'restyle', key); return NextResponse.json({ error: 'The picture changed the room view, so it was not kept. Please try again, or try another style.' }, { status: 422 }); }
+    // the picture keeps the view: take the credits now
+    const charge = await spend(auth.userId, 'restyle', key, !!auth.signedIn);
+    if (!charge.ok) return NextResponse.json({ error: `You need ${COSTS.restyle} credits for a new picture. You have ${charge.balance}.`, code: 'buy_credits', balance: charge.balance, cost: COSTS.restyle }, { status: 402 });
 
     const name = await storePrivate(auth.userId, Buffer.from(made.data, 'base64'), made.mime);
     await setPrivateCache(auth.userId, key, name);
-    chargedKey = null;
     await getAdminDb().collection('customers').doc(auth.userId).collection('restyles').doc(name.replace(/\..*$/, '')).set({
       photoId: String(photoId), style: String(style), roomName: String(roomName ?? '').slice(0, 40), roomType: String(roomType ?? '').slice(0, 30),
       widthFt: String(widthFt ?? ''), depthFt: String(depthFt ?? ''), imageId: name, aspect: ratio ?? null, createdAt: new Date().toISOString(),
     }, { merge: true });
     return NextResponse.json({ success: true, id: name, url: `/api/room-photo?id=${name}`, cached: false, balance: charge.balance });
   } catch (e: any) {
-    if (chargedKey) await refund(auth.userId, 'restyle', chargedKey).catch(() => undefined);
     console.error('Room restyle failed:', e?.message);
     const busy = /RESOURCE_EXHAUSTED|429|quota|credits/i.test(String(e?.message));
     return NextResponse.json({ error: busy ? 'AI renders are busy right now. Please try again in a few minutes.' : 'Could not restyle this room. Please try again.' }, { status: busy ? 503 : 500 });
