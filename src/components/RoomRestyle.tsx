@@ -209,11 +209,22 @@ export const RoomRestyle: React.FC = () => {
     if (r.afters.filter(a => a.style !== r.style).length >= MAX_STYLES_PER_ROOM) { update(r.id, { error: `Beta limit: ${MAX_STYLES_PER_ROOM} styles per room.` }); return; }
     update(r.id, { busy: 'Making the new look. This takes one to two minutes…', error: null });
     try {
-      const res = await authFetch('/api/room-restyle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect, parts: r.parts ?? {} }) });
-      const d = await res.json();
-      if (res.status === 402) { handleGate(d.code, d.balance); throw new Error(d.error); }
-      if (!res.ok || !d.success) throw new Error(d.error || 'Could not restyle this room');
+      // one try per request (the web host cuts a long request off); the server says "retry" with what was wrong
+      const MAX_TRIES = 3;
+      let note = '';
+      let d: any = null;
+      for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+        if (attempt > 1) update(r.id, { busy: `Checking the view and trying again (${attempt} of ${MAX_TRIES})…` });
+        const res = await authFetch('/api/room-restyle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect, parts: r.parts ?? {}, attempt, retryNote: note }) });
+        const raw = await res.text();
+        try { d = JSON.parse(raw); } catch { throw new Error('The server took too long to answer. Please try again.'); }
+        if (res.status === 402) { handleGate(d.code, d.balance); throw new Error(d.error); }
+        if (d.retry) { note = String(d.note ?? ''); continue; }
+        if (!res.ok || !d.success) throw new Error(d.error || 'Could not restyle this room');
+        break;
+      }
+      if (!d?.success) throw new Error('The picture changed the room view, so it was not kept. You were not charged. Please try again, or try another style.');
       if (typeof d.balance === 'number') onBalance(d.balance);
       update(r.id, { busy: null, step: 'result', afters: [...r.afters.filter(a => a.style !== r.style), { style: r.style!, id: d.id }] });
     } catch (e: any) { update(r.id, { busy: null, error: e?.message || 'Could not restyle this room' }); }
