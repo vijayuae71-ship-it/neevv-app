@@ -3,3 +3,9 @@
 @plugin "daisyui" {
   themes: false;
 }
+
+/* Brand type: a clean text face, and a characterful face for headlines. Self-hosted (no request to a font service). */
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+}

@@ -16,8 +16,8 @@ export default function WelcomeBanner() {
       <div className="mx-auto max-w-3xl flex items-center justify-between gap-2">
         <span><span className="hidden sm:inline">Welcome to neevv. </span>Sign in to claim <strong>50 free credits</strong><span className="hidden sm:inline">, enough for three layouts</span>.</span>
         <div className="flex gap-2">
-          <button className="btn btn-xs bg-white text-[#4f6f52] border-0" onClick={() => setOpen(o => !o)}>{open ? 'Close' : 'Sign in'}</button>
-          <button className="btn btn-xs btn-ghost text-white" onClick={later}>Later</button>
+          <button className="btn btn-sm min-h-9 bg-white text-[#4f6f52] border-0" onClick={() => setOpen(o => !o)}>{open ? 'Close' : 'Sign in'}</button>
+          <button className="btn btn-sm min-h-9 btn-ghost text-white" onClick={later}>Later</button>
         </div>
       </div>
       {open && (

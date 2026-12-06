@@ -21,3 +21,15 @@ export function getTitleBlockBrand(x: number, y: number, blockW: number): string
 
 /** The same logo as a static file (use for <img>; keeps the page HTML light). */
 export const BRAND_LOGO_URL = '/brand-logo.png';
+
+/**
+ * Business contact details shown in the footer and on the Privacy and Terms pages.
+ * Leave a field empty and it is simply not shown. Fill these in when the details are ready.
+ */
+export const CONTACT: { email: string; phone: string; address: string; legalName: string } = {
+  email: '',
+  phone: '',
+  address: '',
+  /** Legal name of the business, e.g. "neevv Technologies Pvt Ltd". Shown in the footer and legal pages when set. */
+  legalName: '',
+};

@@ -6,6 +6,8 @@ import {
   CheckCircle2, HardHat, Upload, Clock, Play,
 } from 'lucide-react';
 import { BRAND_LOGO_URL } from '@/utils/brand';
+import PlanRises from './PlanRises';
+import SiteFooter from './SiteFooter';
 
 /* Scroll-reveal */
 function useRevealOnScroll() {
@@ -163,7 +165,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               My Projects
             </button>
             {/* on phones the bottom bar carries the main action; keep the header to one line */}
-            <button onClick={onGetStarted} className="hidden sm:inline-flex whitespace-nowrap text-sm font-semibold px-5 py-2 rounded-lg text-white shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5" style={{ backgroundColor: ACCENT }}>
+            <button onClick={onGetStarted} className="hidden sm:inline-flex whitespace-nowrap text-sm font-semibold px-5 py-2 rounded-lg text-white shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5" style={{ backgroundColor: BRAND }}>
               Design my home — free
             </button>
           </div>
@@ -183,7 +185,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button onClick={() => { setMenuOpen(false); onDashboardClick(); }} className="block w-full text-left py-4 border-b border-gray-100">My Projects</button>
           </nav>
           <div className="p-5 border-t border-gray-100">
-            <button onClick={() => { setMenuOpen(false); onGetStarted(); }} className="w-full py-3.5 rounded-lg text-sm font-bold text-white" style={{ backgroundColor: ACCENT }}>Design my home — free</button>
+            <button onClick={() => { setMenuOpen(false); onGetStarted(); }} className="w-full py-3.5 rounded-lg text-sm font-bold text-white" style={{ backgroundColor: BRAND }}>Design my home — free</button>
           </div>
         </div>
       )}
@@ -217,7 +219,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </Reveal>
               <Reveal instant delay={160}>
                 <div className="mt-8 flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                  <button onClick={onGetStarted} className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg text-sm font-bold text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all" style={{ backgroundColor: ACCENT }}>
+                  <button onClick={onGetStarted} className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg text-sm font-bold text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all" style={{ backgroundColor: BRAND }}>
                     Design my home — free <ArrowRight className="w-4 h-4" />
                   </button>
                   <a href="#showcase" className="inline-flex items-center justify-center px-6 py-3.5 rounded-lg text-sm font-bold text-gray-800 border border-gray-800 hover:bg-gray-900 hover:text-white transition-colors">
@@ -235,6 +237,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </Reveal>
           </div>
         </section>
+
+        <PlanRises accent={BRAND} />
 
         {/* STATS STRIP */}
         <section className="py-8 md:py-10 bg-[#1a1a1a]">
@@ -375,7 +379,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </Reveal>
             <div className="mt-3 flex items-center justify-center gap-1.5">
               {[...showcaseItems.map(item => item.title), 'Interior Video'].map((label, i) => (
-                <button key={label} aria-label={`Go to ${label}`} onClick={() => scrollToIndex(i)} className="h-2 rounded-full transition-all" style={{ width: activeSlide === i ? '20px' : '8px', backgroundColor: activeSlide === i ? BRAND : '#d1d5db' }} />
+                <button key={label} aria-label={`Go to ${label}`} onClick={() => scrollToIndex(i)} className="h-2 rounded-full transition-all box-content border-y-[12px] border-x-[6px] border-transparent bg-clip-padding" style={{ width: activeSlide === i ? '20px' : '8px', backgroundColor: activeSlide === i ? BRAND : '#d1d5db' }} />
               ))}
             </div>
             <Reveal delay={120}><p className="mt-4 text-center text-[11px] text-gray-400">All drawings above are AI-generated samples • Actual project drawings include programmatic data overlays</p></Reveal>
@@ -474,7 +478,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </Reveal>
             <Reveal delay={350}>
               <div className="mt-8 flex flex-col items-center gap-3">
-                <button onClick={onGetStarted} className="inline-flex items-center gap-2 text-sm font-bold px-7 py-3.5 rounded-lg shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5 text-white" style={{ backgroundColor: ACCENT }}>
+                <button onClick={onGetStarted} className="inline-flex items-center gap-2 text-sm font-bold px-7 py-3.5 rounded-lg shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5 text-white" style={{ backgroundColor: BRAND }}>
                   Design Your Dream Home — Free <ArrowRight className="w-4 h-4" />
                 </button>
                 <p className="text-xs text-gray-400">Free while in beta • Sign in to save your work</p>
@@ -485,21 +489,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </main>
 
       {/* FOOTER */}
-      <footer className="py-8 border-t border-gray-200 bg-white">
-        <div className="max-w-6xl mx-auto px-5 md:px-10 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />
-            <span className="text-xs text-gray-300">|</span>
-            <span className="text-xs text-gray-400">Architecture • Structure • MEP • Interiors</span>
-          </div>
-          <p className="text-xs text-gray-400">© {new Date().getFullYear()} neevv. All rights reserved.</p>
-        </div>
-      </footer>
+      <SiteFooter />
 
       {/* STICKY MOBILE CTA */}
       <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden transition-transform duration-300" style={{ transform: heroVisible ? 'translateY(100%)' : 'translateY(0)' }}>
         <div className="backdrop-blur-md bg-white/90 border-t border-gray-200 px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
-          <button onClick={onGetStarted} className="w-full flex items-center justify-center gap-2 text-sm font-bold py-3 rounded-lg text-white shadow-sm" style={{ backgroundColor: ACCENT }}>
+          <button onClick={onGetStarted} className="w-full flex items-center justify-center gap-2 text-sm font-bold py-3 rounded-lg text-white shadow-sm" style={{ backgroundColor: BRAND }}>
             Design my home — free <ArrowRight className="w-4 h-4" />
           </button>
         </div>
