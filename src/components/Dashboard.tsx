@@ -313,13 +313,6 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
         {section === 'credits' && <CustomerAccount show="credits" />}
         {section === 'projects' && (<>
 
-        {/* Overview stats */}
-        <div style={styles.statsRow}>
-          <StatCard icon={<FolderOpen size={20} color={BRAND_GREEN} />} label="Total Projects" value={loading ? '…' : String(totalProjects)} />
-          <StatCard icon={<Layers size={20} color={BRAND_GREEN} />} label="Total Drawings Generated" value={loading ? '…' : String(totalDrawings)} />
-          <StatCard icon={<Clock size={20} color={BRAND_GREEN} />} label="Last Updated" value={loading ? '…' : lastUpdated ? formatRelativeDate(lastUpdated) : '—'} />
-        </div>
-
         {/* Error state */}
         {error && (
           <div style={styles.errorBox}>
@@ -660,11 +653,11 @@ function Overview({ firstName, projects, loading, totalDrawings, onOpenProject, 
             <h3 className="text-base font-semibold">Your latest restyled rooms</h3>
             <button onClick={() => goTo('restyles')} className="text-sm underline text-gray-600">See all</button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {acct.restyles.slice(0, 3).map(r => (
               <div key={r.id} className="overflow-hidden rounded-xl border border-gray-200 bg-white">
                 <div className="aspect-[4/3] bg-gray-100">{thumbs[r.imageId] && <img src={thumbs[r.imageId]} alt={`${r.roomName || 'Room'} after`} className="h-full w-full object-cover" />}</div>
-                <div className="p-2 text-xs font-medium">{r.roomName || 'Room'}</div>
+                <div className="p-1.5 sm:p-2 text-xs font-medium truncate">{r.roomName || 'Room'}</div>
               </div>
             ))}
           </div>

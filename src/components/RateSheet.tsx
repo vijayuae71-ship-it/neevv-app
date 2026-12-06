@@ -293,7 +293,30 @@ export const RateSheet: React.FC<Props> = ({ onSave, onSkip, initialRateSheet })
                   {MATERIAL_CATEGORIES[cat as MaterialRate['category']] || cat}
                 </h3>
               </div>
-              <div className="overflow-x-auto">
+              {/* phones: one row per item, the name on top and the rate box beside it, nothing cut off */}
+              <ul className="sm:hidden divide-y divide-gray-100">
+                {items.map((m) => {
+                  const isEdited = m.customRate !== undefined && m.customRate !== m.defaultRate;
+                  return (
+                    <li key={m.id} className={`flex items-center justify-between gap-3 px-4 py-2.5 ${isEdited ? 'bg-blue-50' : ''}`}>
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-gray-900">{m.name}</div>
+                        <div className="text-xs text-gray-500">{m.unit} · default ₹{m.defaultRate.toLocaleString('en-IN')}</div>
+                      </div>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        aria-label={`Your rate for ${m.name}`}
+                        placeholder={m.defaultRate.toString()}
+                        value={m.customRate ?? ''}
+                        onChange={(e) => handleMaterialRateChange(m.id, e.target.value)}
+                        className={`input input-bordered input-sm w-24 shrink-0 text-right tabular-nums bg-white text-gray-900 border-gray-300 ${isEdited ? 'border-blue-400 ring-1 ring-blue-200' : ''}`}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-gray-500 text-xs uppercase tracking-wide">
@@ -346,7 +369,30 @@ export const RateSheet: React.FC<Props> = ({ onSave, onSkip, initialRateSheet })
                   {LABOUR_CATEGORIES[cat as LabourRate['category']] || cat}
                 </h3>
               </div>
-              <div className="overflow-x-auto">
+              {/* phones: one row per item, the name on top and the rate box beside it, nothing cut off */}
+              <ul className="sm:hidden divide-y divide-gray-100">
+                {items.map((l) => {
+                  const isEdited = l.customRate !== undefined && l.customRate !== l.defaultRate;
+                  return (
+                    <li key={l.id} className={`flex items-center justify-between gap-3 px-4 py-2.5 ${isEdited ? 'bg-blue-50' : ''}`}>
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-gray-900">{l.trade}</div>
+                        <div className="text-xs text-gray-500">{l.unit} · default ₹{l.defaultRate.toLocaleString('en-IN')}</div>
+                      </div>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        aria-label={`Your rate for ${l.trade}`}
+                        placeholder={l.defaultRate.toString()}
+                        value={l.customRate ?? ''}
+                        onChange={(e) => handleLabourRateChange(l.id, e.target.value)}
+                        className={`input input-bordered input-sm w-24 shrink-0 text-right tabular-nums bg-white text-gray-900 border-gray-300 ${isEdited ? 'border-blue-400 ring-1 ring-blue-200' : ''}`}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-gray-500 text-xs uppercase tracking-wide">
