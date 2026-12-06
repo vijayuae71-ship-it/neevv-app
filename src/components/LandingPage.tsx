@@ -24,8 +24,10 @@ function useRevealOnScroll() {
   return { ref, visible };
 }
 
-const Reveal: React.FC<{ children: React.ReactNode; delay?: number; className?: string }> = ({ children, delay = 0, className = '' }) => {
+const Reveal: React.FC<{ children: React.ReactNode; delay?: number; className?: string; instant?: boolean }> = ({ children, delay = 0, className = '', instant = false }) => {
   const { ref, visible } = useRevealOnScroll();
+  // instant: the opening screen shows its words straight away, before any script has loaded
+  if (instant) return <div className={className}>{children}</div>;
   return (
     <div ref={ref} className={className} style={{ opacity: visible ? 1 : 0, transform: visible ? 'translateY(0)' : 'translateY(20px)', transition: `opacity 0.5s ease-out ${delay}ms, transform 0.5s ease-out ${delay}ms` }}>
       {children}
@@ -104,6 +106,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   const heroRef = useRef<HTMLDivElement>(null);
   const [heroVisible, setHeroVisible] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [activeSlide, setActiveSlide] = useState(0);
   const [activeTab, setActiveTab] = useState(0);
@@ -151,9 +154,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <a href="#showcase" className="hover:text-gray-900 transition-colors">Showcase</a>
               <a href="#how-it-works" className="hover:text-gray-900 transition-colors">How it works</a>
               <a href="#deliverables" className="hover:text-gray-900 transition-colors">What you get</a>
-              <a href="#deliverables" className="hover:text-gray-900 transition-colors">Pricing</a>
               <a href="/blog" className="hover:text-gray-900 transition-colors">Blog</a>
             </nav>
+            <button aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="md:hidden h-10 w-10 flex items-center justify-center rounded-lg border border-gray-200 text-gray-700">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+            </button>
             <button onClick={onDashboardClick} className="whitespace-nowrap text-sm font-semibold px-3 sm:px-4 py-2 rounded-lg border transition-all hover:-translate-y-0.5" style={{ borderColor: BRAND, color: BRAND, background: 'transparent' }}>
               My Projects
             </button>
@@ -164,6 +169,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </div>
       </header>
+
+      {menuOpen && (
+        <div className="fixed inset-0 z-[60] bg-white md:hidden flex flex-col" role="dialog" aria-label="Menu">
+          <div className="h-14 px-5 flex items-center justify-between border-b border-gray-100">
+            <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />
+            <button aria-label="Close menu" onClick={() => setMenuOpen(false)} className="h-10 w-10 flex items-center justify-center rounded-lg border border-gray-200 text-gray-700 text-xl leading-none">×</button>
+          </div>
+          <nav className="flex-1 overflow-y-auto px-5 py-4 text-lg font-medium text-gray-900">
+            {[['#showcase', 'Showcase'], ['#how-it-works', 'How it works'], ['#deliverables', 'What you get'], ['/blog', 'Blog']].map(([href, label]) => (
+              <a key={label} href={href} onClick={() => setMenuOpen(false)} className="block py-4 border-b border-gray-100">{label}</a>
+            ))}
+            <button onClick={() => { setMenuOpen(false); onDashboardClick(); }} className="block w-full text-left py-4 border-b border-gray-100">My Projects</button>
+          </nav>
+          <div className="p-5 border-t border-gray-100">
+            <button onClick={() => { setMenuOpen(false); onGetStarted(); }} className="w-full py-3.5 rounded-lg text-sm font-bold text-white" style={{ backgroundColor: ACCENT }}>Design my home — free</button>
+          </div>
+        </div>
+      )}
 
       <main className="flex-1">
         {/* HERO */}
@@ -179,20 +202,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <img src="/hero-poster.jpg" alt="A new two-storey home at dusk" className="md:hidden w-full h-56 object-cover object-center" />
           <div className="relative z-10 w-full max-w-7xl mx-auto px-5 md:px-10 py-8 md:py-24">
             <div className="max-w-2xl">
-              <Reveal>
+              <Reveal instant>
                 <p className="inline-block mb-3 md:mb-5 text-xs md:text-sm font-bold tracking-[0.18em] uppercase" style={{ color: ACCENT }}>FREE WHILE WE ARE IN BETA</p>
               </Reveal>
-              <Reveal delay={60}>
+              <Reveal instant delay={60}>
                 <h1 className="text-4xl md:text-6xl lg:text-7xl font-black text-gray-950 leading-[1.02] tracking-[-0.04em]">
                   See the home your family will live in. Today.
                 </h1>
               </Reveal>
-              <Reveal delay={110}>
+              <Reveal instant delay={110}>
                 <p className="mt-6 max-w-xl text-base md:text-lg text-gray-700 leading-relaxed">
                   Tell us your plot size and what you need. Preview your home in 3D, review the preliminary drawings with a licensed professional, and use the material list to discuss your builder’s quote.
                 </p>
               </Reveal>
-              <Reveal delay={160}>
+              <Reveal instant delay={160}>
                 <div className="mt-8 flex flex-col sm:flex-row items-start sm:items-center gap-3">
                   <button onClick={onGetStarted} className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg text-sm font-bold text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all" style={{ backgroundColor: ACCENT }}>
                     Design my home — free <ArrowRight className="w-4 h-4" />
@@ -204,7 +227,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <p className="mt-4 text-xs md:text-sm text-gray-500">About 15 minutes. No card. Works from anywhere for any plot in India.</p>
               </Reveal>
             </div>
-            <Reveal delay={260} className="hidden md:block absolute right-5 bottom-10 md:right-12 md:bottom-14">
+            <Reveal instant delay={260} className="hidden md:block absolute right-5 bottom-10 md:right-12 md:bottom-14">
               <div className="rotate-[-3deg] rounded-xl bg-white px-5 py-4 shadow-2xl border border-gray-100 max-w-[220px]">
                 <div className="text-3xl font-black text-gray-950">Today</div>
                 <p className="mt-1 text-xs leading-relaxed text-gray-500">Not four months, and not ₹2-5L of fees</p>
@@ -454,7 +477,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button onClick={onGetStarted} className="inline-flex items-center gap-2 text-sm font-bold px-7 py-3.5 rounded-lg shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5 text-white" style={{ backgroundColor: ACCENT }}>
                   Design Your Dream Home — Free <ArrowRight className="w-4 h-4" />
                 </button>
-                <p className="text-xs text-gray-400">No signup • No commitment • Just start</p>
+                <p className="text-xs text-gray-400">Free while in beta • Sign in to save your work</p>
               </div>
             </Reveal>
           </div>
