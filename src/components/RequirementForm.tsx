@@ -394,9 +394,11 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
         </div>
       )}
 
-      <button className="btn btn-primary w-full" onClick={handleSubmit} disabled={plotTooSmall || plotInvalid || fsiInvalid || setbacksInvalid}>
+      <div className="sticky bottom-0 z-20 -mx-4 px-4 py-3 bg-white/95 backdrop-blur border-t border-gray-100 sm:static sm:mx-0 sm:px-0 sm:py-0 sm:bg-transparent sm:border-0">
+        <button className="btn btn-primary w-full press" onClick={handleSubmit} disabled={plotTooSmall || plotInvalid || fsiInvalid || setbacksInvalid}>
         Generate Design Options →
       </button>
+      </div>
     </div>
   );
 };

@@ -54,6 +54,8 @@ export default function HomePage() {
   const { user, loading: authLoading, signInWithGoogle, signOut } = useAuth();
 
   const [mode, setModeRaw] = useState<AppMode>('landing');
+  const modeRef = useRef<AppMode>('landing');
+  modeRef.current = mode;
   const [interiorTab, setInteriorTab] = useState<InteriorTab>('moodboard'); // the Interior tab chosen in the left menu
 
   // Wrap setMode to push browser history — back button returns to landing
@@ -68,14 +70,13 @@ export default function HomePage() {
       'dashboard': '/',
     };
     const newPath = modePathMap[newMode] || '/';
-    setModeRaw(prevMode => {
-      if (newMode !== 'landing' && prevMode === 'landing') {
-        window.history.pushState({ mode: newMode }, '', newPath);
-      } else if (newMode === 'landing') {
-        window.history.replaceState({ mode: 'landing' }, '', '/');
-      }
-      return newMode;
-    });
+    // history is changed here, not inside the state updater (React may run an updater twice)
+    if (newMode !== 'landing' && modeRef.current === 'landing') {
+      window.history.pushState({ mode: newMode }, '', newPath);
+    } else if (newMode === 'landing') {
+      window.history.replaceState({ mode: 'landing' }, '', '/');
+    }
+    setModeRaw(newMode);
   }, []);
 
   // Read URL path on mount to support direct navigation (e.g., /interiors, /office)
@@ -217,11 +218,21 @@ export default function HomePage() {
     }
   }, []);
 
-  // Handle browser back button — return to landing page instead of leaving
+  // Browser Back / Forward: every step of the design is its own history entry, so Back goes to the step before, not out of the app.
+  const flowRef = useRef({ selectedLayout, layouts });
+  flowRef.current = { selectedLayout, layouts };
   useEffect(() => {
     const handlePopState = (event: PopStateEvent) => {
-      if (event.state?.mode) {
-        setModeRaw(event.state.mode);
+      const st = event.state;
+      if (st?.mode) {
+        setModeRaw(st.mode);
+        const f = flowRef.current;
+        if (st.step) {
+          // a step whose data is gone (page was reloaded) falls back to the first step instead of showing a blank screen
+          const needsLayout = st.step !== 'requirements' && st.step !== 'layouts';
+          setStep(needsLayout && !f.selectedLayout ? (f.layouts.length ? 'layouts' : 'requirements') : st.step);
+        }
+        if (st.officeStep) setOfficeStep(!f.selectedLayout && st.officeStep !== 'requirements' && st.officeStep !== 'layouts' ? 'requirements' : st.officeStep);
       } else {
         const pathModeMap: Record<string, AppMode> = {
           '/interiors': 'interior_only',
@@ -238,6 +249,17 @@ export default function HomePage() {
     if (window.location.pathname === '/' || !window.history.state?.mode) window.history.replaceState({ mode: 'landing' }, '', window.location.pathname);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  // Record each step the customer reaches, so Back returns to the previous step.
+  useEffect(() => {
+    if (mode === 'landing' || mode === 'dashboard') return;
+    const cur = window.history.state;
+    if (cur?.mode === mode && cur?.step === step && cur?.officeStep === officeStep) return;
+    const next = { mode, step, officeStep };
+    // the entry made when the flow was opened has no step yet: fill it in rather than adding a second entry
+    if (cur?.mode === mode && cur?.step === undefined) window.history.replaceState(next, '', window.location.pathname);
+    else window.history.pushState(next, '', window.location.pathname);
+  }, [mode, step, officeStep]);
 
   const canNavigate = (target: AppStep): boolean => {
     if (mode === 'interior_only') {

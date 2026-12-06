@@ -72,17 +72,41 @@ async function privateUrl(id: string): Promise<string | null> {
 
 const Before: React.FC<{ before: string; after: string; aspect?: string }> = ({ before, after, aspect }) => {
   const [pos, setPos] = useState(50);
+  const box = useRef<HTMLDivElement>(null);
   const ratio = aspect ? aspect.replace(':', ' / ') : '4 / 3';
+  const move = (clientX: number) => {
+    const r = box.current?.getBoundingClientRect(); if (!r) return;
+    setPos(Math.min(100, Math.max(0, ((clientX - r.left) / r.width) * 100)));
+  };
   return (
-    <div className="relative w-full overflow-hidden rounded-lg border border-base-300 select-none" style={{ aspectRatio: ratio }}>
-      <img src={before} alt="Before" className="absolute inset-0 w-full h-full object-cover" />
-      <img src={after} alt="After" className="absolute inset-0 w-full h-full object-cover" style={{ clipPath: `inset(0 0 0 ${pos}%)` }} />
-      <span className="absolute left-2 top-2 text-[11px] bg-black/60 text-white rounded px-2 py-0.5">Before</span>
-      <span className="absolute right-2 top-2 text-[11px] bg-black/60 text-white rounded px-2 py-0.5">After</span>
-      <input type="range" min={0} max={100} value={pos} onChange={e => setPos(Number(e.target.value))} className="absolute bottom-2 left-4 right-4 w-[calc(100%-2rem)]" aria-label="Compare before and after" />
+    <div
+      ref={box}
+      className="relative w-full overflow-hidden rounded-2xl border border-base-300 select-none touch-pan-y cursor-ew-resize"
+      style={{ aspectRatio: ratio }}
+      onPointerDown={e => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); move(e.clientX); }}
+      onPointerMove={e => { if (e.buttons || e.pointerType === 'touch') move(e.clientX); }}
+    >
+      <img src={before} alt="Before" draggable={false} className="absolute inset-0 w-full h-full object-cover" />
+      <img src={after} alt="After" draggable={false} className="absolute inset-0 w-full h-full object-cover" style={{ clipPath: `inset(0 0 0 ${pos}%)` }} />
+      <span className="absolute left-3 top-3 text-[11px] font-semibold bg-black/55 backdrop-blur text-white rounded-full px-2.5 py-1">Before</span>
+      <span className="absolute right-3 top-3 text-[11px] font-semibold bg-black/55 backdrop-blur text-white rounded-full px-2.5 py-1">After</span>
+      <div className="absolute inset-y-0 w-0.5 bg-white shadow-[0_0_8px_rgba(0,0,0,0.5)] pointer-events-none" style={{ left: `${pos}%` }}>
+        <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 left-1/2 h-9 w-9 rounded-full bg-white shadow-lg flex items-center justify-center text-gray-700 text-sm">⇆</div>
+      </div>
+      <input type="range" min={0} max={100} value={Math.round(pos)} onChange={e => setPos(Number(e.target.value))} className="sr-only" aria-label="Compare before and after" />
     </div>
   );
 };
+
+/** Shares the finished picture: the phone's share sheet (WhatsApp, Instagram...) where there is one, else a download. */
+async function sharePicture(url: string, name: string): Promise<void> {
+  const blob = await (await fetch(url)).blob();
+  const file = new File([blob], `${name || 'my-room'}-neevv.${blob.type.includes('png') ? 'png' : 'jpg'}`, { type: blob.type });
+  const text = 'My room, redesigned with neevv.in';
+  const nav: any = navigator;
+  if (nav.canShare?.({ files: [file] })) { try { await nav.share({ files: [file], title: 'My room on neevv', text }); return; } catch { return; } }
+  const a = document.createElement('a'); a.href = url; a.download = file.name; a.click();
+}
 
 /** Records a slow push-in and pan over the picture, in the browser (no AI call, no credits). 8 seconds, 16:9. */
 async function makeTourClip(picture: Blob, onProgress: (pct: number) => void): Promise<{ url: string; ext: string }> {
@@ -526,6 +550,7 @@ export const RoomRestyle: React.FC = () => {
                     <div key={a.id} className="space-y-2">
                       <p className="text-xs font-semibold">{STYLE_TEMPLATES[a.style].styleName}</p>
                       {urls[r.photoId!] && urls[a.id] ? <Before before={urls[r.photoId!]} after={urls[a.id]} aspect={r.aspect} /> : <p className="text-xs opacity-60">Loading…</p>}
+                      {urls[a.id] && <button className="btn btn-sm btn-outline press" onClick={() => sharePicture(urls[a.id], r.name)}>Share this picture</button>}
                       <Walkthrough pictureId={a.id} />
                       <AiWalkthrough pictureId={a.id} onGate={handleGate} onBalance={onBalance} />
                     </div>

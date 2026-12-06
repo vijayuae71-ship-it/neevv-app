@@ -76,3 +76,10 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   border-color: var(--color-primary);
 }
+
+/* === Type and motion === */
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+.press { transition: transform 0.15s ease, box-shadow 0.2s ease; }
+.press:active { transform: scale(0.97); }
