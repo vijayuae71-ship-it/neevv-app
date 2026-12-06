@@ -134,6 +134,14 @@ async function openaiEdit(original: Img, prompt: string, ratio: string | undefin
   } finally { clearTimeout(timer); }
 }
 
+/** Saves a kept picture to the customer's list of restyles. */
+async function saveRestyle(uid: string, name: string, f: { photoId: unknown; style: unknown; roomName: unknown; roomType: unknown; widthFt: unknown; depthFt: unknown }, ratio: string | undefined) {
+  await getAdminDb().collection('customers').doc(uid).collection('restyles').doc(name.replace(/\..*$/, '')).set({
+    photoId: String(f.photoId), style: String(f.style), roomName: String(f.roomName ?? '').slice(0, 40), roomType: String(f.roomType ?? '').slice(0, 30),
+    widthFt: String(f.widthFt ?? ''), depthFt: String(f.depthFt ?? ''), imageId: name, aspect: ratio ?? null, createdAt: new Date().toISOString(),
+  }, { merge: true });
+}
+
 /** Restyles one room from its customer photo. The room's shape, openings and camera stay as they are. */
 export async function POST(request: NextRequest) {
   const auth = await verifyAuth(request);
@@ -142,7 +150,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Too many requests. Please wait a minute.' }, { status: 429 });
   }
   try {
-    const { photoId, style, roomName, roomType, widthFt, depthFt, aspectRatio, parts: rawParts, attempt: rawAttempt, retryNote: rawNote, layout: rawLayout } = await request.json();
+    const { photoId, style, roomName, roomType, widthFt, depthFt, aspectRatio, parts: rawParts, attempt: rawAttempt, retryNote: rawNote, layout: rawLayout, keepDraft: rawKeep } = await request.json();
     // each request makes ONE try (Hosting cuts a request off near 60 s); the page asks again, up to MAX_TRIES, passing the last note back
     const attempt = Math.min(MAX_TRIES, Math.max(1, Math.floor(Number(rawAttempt)) || 1));
     const retryNote = String(rawNote ?? '').replace(/\s+/g, ' ').slice(0, 300);
@@ -169,6 +177,17 @@ Do not add windows, doors, openings, a room, or furniture and decor that the pho
     const key = requestKey({ model: `restyle2-${MODEL}`, prompt: basePrompt, images: [photo.data.toString('base64')], ratio });
     const hit = await privateCached(auth.userId, key);
     if (hit) return NextResponse.json({ success: true, id: hit, url: `/api/room-photo?id=${hit}`, cached: true });
+
+    // the customer chose to keep the closest picture from a rejected try: take the credits and save it
+    const keepId = String(rawKeep ?? '');
+    if (keepId) {
+      if (!/^[a-f0-9]{24}\.(png|jpg|webp)$/.test(keepId) || !(await readPrivate(auth.userId, keepId))) return NextResponse.json({ error: 'That picture is no longer available. Please try again.' }, { status: 404 });
+      const paid = await spend(auth.userId, 'restyle', key, !!auth.signedIn);
+      if (!paid.ok) return NextResponse.json({ error: `You need ${COSTS.restyle} credits for a new picture. You have ${paid.balance}.`, code: 'buy_credits', balance: paid.balance, cost: COSTS.restyle }, { status: 402 });
+      await setPrivateCache(auth.userId, key, keepId);
+      await saveRestyle(auth.userId, keepId, { photoId, style, roomName, roomType, widthFt, depthFt }, ratio);
+      return NextResponse.json({ success: true, id: keepId, url: `/api/room-photo?id=${keepId}`, cached: false, balance: paid.balance });
+    }
 
     // a new picture costs credits, but they are taken only when a picture is kept; a saved one (above) was free
     const balance = await getBalance(auth.userId, !!auth.signedIn);
@@ -213,7 +232,9 @@ Do not add windows, doors, openings, a room, or furniture and decor that the pho
     if (!check.ok) {
       console.error(`Restyle view changed (try ${attempt} of ${MAX_TRIES}):`, check.note, '| parts:', changes.join('; ') || 'none');
       if (attempt < MAX_TRIES) return NextResponse.json({ success: false, retry: true, attempt, layout, note: check.note || 'the view or furniture differed' });
-      return NextResponse.json({ error: 'The picture changed the room view, so it was not kept. You were not charged. Please try again, or try another style.' }, { status: 422 });
+      // last try: show the closest picture and let the customer decide; nothing is charged until they keep it
+      const draft = await storePrivate(auth.userId, Buffer.from(made.data, 'base64'), made.mime);
+      return NextResponse.json({ success: false, closest: true, id: draft, url: `/api/room-photo?id=${draft}`, note: check.note || 'the view or furniture differs from your photo' });
     }
     // the picture keeps the view: take the credits now
     const charge = await spend(auth.userId, 'restyle', key, !!auth.signedIn);
@@ -221,10 +242,7 @@ Do not add windows, doors, openings, a room, or furniture and decor that the pho
 
     const name = await storePrivate(auth.userId, Buffer.from(made.data, 'base64'), made.mime);
     await setPrivateCache(auth.userId, key, name);
-    await getAdminDb().collection('customers').doc(auth.userId).collection('restyles').doc(name.replace(/\..*$/, '')).set({
-      photoId: String(photoId), style: String(style), roomName: String(roomName ?? '').slice(0, 40), roomType: String(roomType ?? '').slice(0, 30),
-      widthFt: String(widthFt ?? ''), depthFt: String(depthFt ?? ''), imageId: name, aspect: ratio ?? null, createdAt: new Date().toISOString(),
-    }, { merge: true });
+    await saveRestyle(auth.userId, name, { photoId, style, roomName, roomType, widthFt, depthFt }, ratio);
     return NextResponse.json({ success: true, id: name, url: `/api/room-photo?id=${name}`, cached: false, balance: charge.balance });
   } catch (e: any) {
     console.error('Room restyle failed:', e?.message);
