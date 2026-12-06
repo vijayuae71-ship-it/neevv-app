@@ -19,6 +19,7 @@ const ROOM_TYPES = ['living', 'bedroom', 'master_bedroom', 'kitchen', 'dining', 
 const RATIOS = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
 const STEPS = ['Room', 'Photo', 'Style', 'Result'] as const;
 const COST = { restyle: 15, walkthrough: 30 };
+const MAX_PARTS = 5; // changes per picture: more than this keeps failing the view check
 
 type Step = 'details' | 'photo' | 'style' | 'result';
 const STEP_INDEX: Record<Step, number> = { details: 0, photo: 1, style: 2, result: 3 };
@@ -30,6 +31,8 @@ type Room = {
   style?: InteriorStyle; suggested?: { style: InteriorStyle; reason: string }[];
   afters: { style: InteriorStyle; id: string }[];
   busy?: string | null; error?: string | null;
+  /** the closest picture from a rejected try, shown for the customer to keep or discard (not charged until kept) */
+  draft?: { id: string; note: string } | null;
   /** the parts the customer chose to change (countertop, cabinets, drawers, backsplash, floor) */
   parts?: RestyleParts;
 };
@@ -201,7 +204,7 @@ export const RoomRestyle: React.FC = () => {
   /** load any private image that is on screen and not yet downloaded */
   useEffect(() => {
     const need: string[] = [];
-    for (const r of rooms) { if (r.photoId && !urls[r.photoId]) need.push(r.photoId); for (const a of r.afters) if (!urls[a.id]) need.push(a.id); }
+    for (const r of rooms) { if (r.photoId && !urls[r.photoId]) need.push(r.photoId); for (const a of r.afters) if (!urls[a.id]) need.push(a.id); if (r.draft && !urls[r.draft.id]) need.push(r.draft.id); }
     need.forEach(async id => { const u = await privateUrl(id); if (u) setUrls(prev => ({ ...prev, [id]: u })); });
   }, [rooms, urls]);
 
@@ -243,7 +246,7 @@ export const RoomRestyle: React.FC = () => {
   const restyle = async (r: Room) => {
     if (!r.photoId || !r.style) return;
     if (r.afters.filter(a => a.style !== r.style).length >= MAX_STYLES_PER_ROOM) { update(r.id, { error: `Beta limit: ${MAX_STYLES_PER_ROOM} styles per room.` }); return; }
-    update(r.id, { busy: 'Making the new look. This takes one to two minutes…', error: null });
+    update(r.id, { busy: 'Making the new look. This takes one to two minutes…', error: null, draft: null });
     try {
       // one try per request (the web host cuts a long request off); the server says "retry" with what was wrong
       const MAX_TRIES = 3;
@@ -258,6 +261,7 @@ export const RoomRestyle: React.FC = () => {
         try { d = JSON.parse(raw); } catch { throw new Error('The server took too long to answer. Please try again.'); }
         if (res.status === 402) { handleGate(d.code, d.balance); throw new Error(d.error); }
         if (d.retry) { note = String(d.note ?? ''); layout = String(d.layout ?? layout); continue; }
+        if (d.closest) { update(r.id, { busy: null, draft: { id: String(d.id), note: String(d.note ?? '') } }); return; }
         if (!res.ok || !d.success) throw new Error(d.error || 'Could not restyle this room');
         break;
       }
@@ -265,6 +269,21 @@ export const RoomRestyle: React.FC = () => {
       if (typeof d.balance === 'number') onBalance(d.balance);
       update(r.id, { busy: null, step: 'result', afters: [...r.afters.filter(a => a.style !== r.style), { style: r.style!, id: d.id }] });
     } catch (e: any) { update(r.id, { busy: null, error: e?.message || 'Could not restyle this room' }); }
+  };
+
+  /** the customer keeps the closest picture: this is when the credits are taken */
+  const keepDraft = async (r: Room) => {
+    if (!r.draft || !r.photoId || !r.style) return;
+    update(r.id, { busy: 'Saving the picture…', error: null });
+    try {
+      const res = await authFetch('/api/room-restyle', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photoId: r.photoId, style: r.style, roomName: r.name, roomType: r.type, widthFt: r.widthFt, depthFt: r.depthFt, aspectRatio: r.aspect, parts: partsForRoom(r.type, r.parts), keepDraft: r.draft.id }) });
+      const d = await res.json();
+      if (res.status === 402) { handleGate(d.code, d.balance); throw new Error(d.error); }
+      if (!res.ok || !d.success) throw new Error(d.error || 'Could not save the picture');
+      if (typeof d.balance === 'number') onBalance(d.balance);
+      update(r.id, { busy: null, draft: null, step: 'result', afters: [...r.afters.filter(a => a.style !== r.style), { style: r.style, id: d.id }] });
+    } catch (e: any) { update(r.id, { busy: null, error: e?.message || 'Could not save the picture' }); }
   };
 
   const StepBar: React.FC<{ step: Step }> = ({ step }) => (
@@ -406,12 +425,16 @@ export const RoomRestyle: React.FC = () => {
                   {r.style && !styleFull && (
                     <div className="space-y-2">
                       <p className="text-xs font-semibold">Change parts (optional)</p>
-                      <p className="text-xs opacity-70">Pick what to change. Anything left on &quot;Keep as in photo&quot; stays as it is.</p>
+                      <p className="text-xs opacity-70">Pick up to {MAX_PARTS} things to change ({Object.values(partsForRoom(r.type, r.parts)).length} chosen). Fewer changes keep your room's view more faithfully. Anything left on &quot;Keep as in photo&quot; stays as it is.</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {roomParts(r.type).map(k => ( // the options follow the room type
                           <label key={k} className="text-xs">{RESTYLE_PARTS[k].label}
                             <select className="select select-sm w-full" value={r.parts?.[k] ?? ''}
-                              onChange={e => update(r.id, { parts: { ...(r.parts ?? {}), [k]: e.target.value || undefined } })}>
+                              onChange={e => {
+                                const chosen = Object.keys(partsForRoom(r.type, r.parts)).filter(x => x !== k).length;
+                                if (e.target.value && chosen >= MAX_PARTS) { update(r.id, { error: `Choose up to ${MAX_PARTS} changes. Set one back to "Keep as in photo" first.` }); return; }
+                                update(r.id, { error: null, parts: { ...(r.parts ?? {}), [k]: e.target.value || undefined } });
+                              }}>
                               <option value="">Keep as in photo</option>
                               {RESTYLE_PARTS[k].options.map(o => <option key={o} value={o}>{o}</option>)}
                             </select>
@@ -431,6 +454,18 @@ export const RoomRestyle: React.FC = () => {
 
               {r.busy && <div className="flex items-center gap-2 text-sm"><Loader2 size={14} className="animate-spin" /> {r.busy}</div>}
               {r.error && <p className="text-sm text-red-700">{r.error}</p>}
+
+              {r.draft && r.photoId && (
+                <div className="space-y-2 rounded border border-amber-300 bg-amber-50 p-2">
+                  <p className="text-sm font-semibold">This is the closest picture we could make.</p>
+                  <p className="text-xs">It may differ from your photo: {r.draft.note}</p>
+                  {urls[r.photoId] && urls[r.draft.id] ? <Before before={urls[r.photoId]} after={urls[r.draft.id]} aspect={r.aspect} /> : <p className="text-xs opacity-60">Loading…</p>}
+                  <div className="flex flex-wrap gap-2">
+                    <button className="btn btn-sm btn-accent" disabled={!!r.busy} onClick={() => keepDraft(r)}>Keep it ({COST.restyle} credits)</button>
+                    <button className="btn btn-sm btn-ghost" disabled={!!r.busy} onClick={() => update(r.id, { draft: null })}>Not this one, try again (free)</button>
+                  </div>
+                </div>
+              )}
 
               {r.step === 'result' && r.photoId && (
                 <div className="space-y-4">
