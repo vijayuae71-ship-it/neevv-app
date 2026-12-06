@@ -157,6 +157,48 @@ const Walkthrough: React.FC<{ pictureId: string }> = ({ pictureId }) => {
   );
 };
 
+/** The AI walkthrough (Gemini Omni), shown only when the server has it switched on. Credits are returned if the clip fails. */
+const AiWalkthrough: React.FC<{ pictureId: string; onGate: (code: Gate, balance?: number) => void; onBalance: (b: number) => void }> = ({ pictureId, onGate, onBalance }) => {
+  const [on, setOn] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [clip, setClip] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    authFetch('/api/room-omni').then(r => r.json()).then(d => { if (live) setOn(!!d.enabled); }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+  if (!on) return null;
+  const run = async () => {
+    setClip(null); setBusy(true); setStatus('Starting the clip…');
+    try {
+      const res = await authFetch('/api/room-omni', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ photoId: pictureId }) });
+      const d = await res.json();
+      if (res.status === 402) { onGate(d.code, d.balance); throw new Error(d.error); }
+      if (!res.ok || !d.success) throw new Error(d.error || 'Could not start the clip');
+      if (d.cached) { const b = await privateBlob(d.id); if (!b) throw new Error('Could not load the clip'); setClip(URL.createObjectURL(b)); setStatus(null); return; }
+      if (typeof d.balance === 'number') onBalance(d.balance);
+      for (let i = 0; i < 40; i++) {
+        setStatus(`Making the AI walkthrough… (${i * 10}s)`);
+        await new Promise(r => setTimeout(r, 10000));
+        const pr = await authFetch(`/api/room-omni?id=${encodeURIComponent(d.operation)}`);
+        if ((pr.headers.get('content-type') || '').includes('video/mp4')) { setClip(URL.createObjectURL(await pr.blob())); setStatus(null); return; }
+        const pd = await pr.json();
+        if (pd.error) throw new Error(pd.error);
+      }
+      throw new Error('The clip is taking too long. Please check again later.');
+    } catch (e: any) { setStatus(e?.message || 'Could not make the clip'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="space-y-2">
+      <button className="btn btn-xs btn-outline" disabled={busy} onClick={run}>AI walkthrough ({COST.walkthrough} credits, beta)</button>
+      {status && <p className="text-xs opacity-70">{status}</p>}
+      {clip && <video src={clip} controls playsInline className="w-full rounded border border-base-300" />}
+    </div>
+  );
+};
+
 export const RoomRestyle: React.FC = () => {
   const { user, loading: authLoading } = useAuth();
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -475,6 +517,7 @@ export const RoomRestyle: React.FC = () => {
                       <p className="text-xs font-semibold">{STYLE_TEMPLATES[a.style].styleName}</p>
                       {urls[r.photoId!] && urls[a.id] ? <Before before={urls[r.photoId!]} after={urls[a.id]} aspect={r.aspect} /> : <p className="text-xs opacity-60">Loading…</p>}
                       <Walkthrough pictureId={a.id} />
+                      <AiWalkthrough pictureId={a.id} onGate={handleGate} onBalance={onBalance} />
                     </div>
                   ))}
                   <div className="flex flex-wrap gap-2">
