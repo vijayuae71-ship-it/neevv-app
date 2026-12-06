@@ -3,8 +3,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { authFetch } from '@/utils/authFetch';
 import CustomerAccount from './CustomerAccount';
+import AppNav, { type NavItem } from './AppNav';
+import { useAuth } from '@/hooks/useAuth';
 import { Layout, ProjectRequirements, BOQ } from '@/types';
-import { BRAND_LOGO_URL } from '@/utils/brand';
 import {
   Home,
   Building2,
@@ -217,6 +218,9 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [section, setSection] = useState<'overview' | 'projects' | 'restyles' | 'credits'>('overview');
+  const { user } = useAuth();
+  const firstName = (user && !user.isAnonymous && user.displayName ? user.displayName.trim().split(/\s+/)[0] : '') || '';
 
   const fetchProjects = useCallback(async () => {
     setLoading(true);
@@ -278,24 +282,36 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
     <div style={styles.page}>
       {/* Header */}
       <div style={styles.header}>
-        <div style={styles.headerLeft}>
-          <img src={BRAND_LOGO_URL} alt="neevv" style={styles.logo} />
-        </div>
         <div style={styles.headerCenter}>
           <LayoutDashboard size={22} color={BRAND_GREEN} />
-          <h1 style={styles.title}>My Projects</h1>
+          <h1 style={styles.title}>My dashboard</h1>
         </div>
-        <button style={styles.newProjectBtn} onClick={onNewProject}>
+        <button style={{ ...styles.newProjectBtn, whiteSpace: 'nowrap' }} onClick={onNewProject}>
           <Plus size={18} />
           New Project
         </button>
       </div>
 
+      <AppNav
+        items={DASH_SECTIONS.map(x => ({ id: x.id, label: x.label, state: x.id === section ? 'current' : 'open' } as NavItem))}
+        onSelect={(id) => setSection(id as typeof section)}
+        here={DASH_SECTIONS.find(x => x.id === section)?.label ?? 'Overview'}
+      >
       <div style={styles.content}>
-        {/* My credits, restyled rooms and clips */}
-        <div style={{ marginBottom: 24 }}>
-          <CustomerAccount />
-        </div>
+        {section === 'overview' && (
+          <Overview
+            firstName={firstName}
+            projects={projects}
+            loading={loading}
+            totalDrawings={totalDrawings}
+            onOpenProject={onOpenProject}
+            onNewProject={onNewProject}
+            goTo={setSection}
+          />
+        )}
+        {section === 'restyles' && <CustomerAccount show="restyles" />}
+        {section === 'credits' && <CustomerAccount show="credits" />}
+        {section === 'projects' && (<>
 
         {/* Overview stats */}
         <div style={styles.statsRow}>
@@ -539,12 +555,124 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
             })}
           </div>
         )}
+        </>)}
       </div>
+      </AppNav>
     </div>
   );
 }
 
 // ---------- subcomponents ----------
+
+const DASH_SECTIONS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'projects', label: 'My projects' },
+  { id: 'restyles', label: 'Restyled rooms' },
+  { id: 'credits', label: 'Credits and history' },
+] as const;
+
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+}
+
+/** The first thing a customer sees: a greeting, the numbers that matter, and the one thing to do next. */
+function Overview({ firstName, projects, loading, totalDrawings, onOpenProject, onNewProject, goTo }: {
+  firstName: string; projects: SavedProject[]; loading: boolean; totalDrawings: number;
+  onOpenProject: (p: SavedProject) => void; onNewProject: () => void; goTo: (s: 'projects' | 'restyles' | 'credits') => void;
+}) {
+  const [acct, setAcct] = useState<{ balance: number; signedIn: boolean; profileComplete: boolean; restyles: { id: string; photoId: string; imageId: string; roomName: string; style: string }[] } | null>(null);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  useEffect(() => { authFetch('/api/my-account').then(r => r.json()).then(d => { if (d?.success) setAcct(d); }).catch(() => undefined); }, []);
+  useEffect(() => {
+    (acct?.restyles ?? []).slice(0, 3).forEach(async r => {
+      if (thumbs[r.imageId]) return;
+      try { const res = await authFetch(`/api/room-photo?id=${encodeURIComponent(r.imageId)}`); if (res.ok) { const u = URL.createObjectURL(await res.blob()); setThumbs(prev => ({ ...prev, [r.imageId]: u })); } } catch { /* the picture is optional here */ }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [acct]);
+
+  const latest = [...projects].sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())[0];
+  const title = (p: SavedProject) => (p.name && !p.name.includes('[object') ? p.name : (p.requirements?.plotWidthFt && p.requirements?.plotDepthFt ? `${p.requirements.plotWidthFt}×${p.requirements.plotDepthFt} Home` : 'Untitled project'));
+  const picturesLeft = acct ? Math.floor(acct.balance / 15) : 0;
+  const tiles: { label: string; value: string; note: string; go: 'projects' | 'restyles' | 'credits' }[] = [
+    { label: 'Credits', value: acct ? String(acct.balance) : '…', note: acct ? `about ${picturesLeft} new room pictures` : '', go: 'credits' },
+    { label: 'Projects', value: loading ? '…' : String(projects.length), note: 'saved to your account', go: 'projects' },
+    { label: 'Restyled rooms', value: acct ? String(acct.restyles.length) : '…', note: 'before and after', go: 'restyles' },
+    { label: 'Drawings made', value: loading ? '…' : String(totalDrawings), note: 'across your projects', go: 'projects' },
+  ];
+
+  return (
+    <div className="space-y-6 text-gray-900">
+      <div>
+        <h2 className="text-2xl md:text-3xl font-bold tracking-tight">{greeting()}{firstName ? `, ${firstName}` : ''}</h2>
+        <p className="mt-1 text-sm text-gray-500">{projects.length > 0 ? 'Pick up where you left off, or start something new.' : 'Welcome to neevv. Start your first project and it will appear here.'}</p>
+      </div>
+
+      {acct?.signedIn && !acct.profileComplete && (
+        <button onClick={() => goTo('credits')} className="w-full text-left rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm">
+          <span className="font-semibold">Add your details to get 100 free beta credits</span>
+          <span className="block text-xs text-gray-600">It takes under a minute. Tap to add them.</span>
+        </button>
+      )}
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {tiles.map(t => (
+          <button key={t.label} onClick={() => goTo(t.go)} className="rounded-xl border border-gray-200 bg-white p-4 text-left hover:border-gray-300 hover:shadow-sm transition">
+            <div className="text-xs font-medium uppercase tracking-wide text-gray-500">{t.label}</div>
+            <div className="mt-1 text-2xl font-bold" style={{ color: BRAND_GREEN }}>{t.value}</div>
+            <div className="text-xs text-gray-500">{t.note}</div>
+          </button>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-5">
+        <div className="lg:col-span-3 rounded-xl border border-gray-200 bg-white p-5">
+          {latest ? (
+            <>
+              <div className="text-xs font-medium uppercase tracking-wide text-gray-500">Continue where you left off</div>
+              <div className="mt-2 text-lg font-semibold">{title(latest)}</div>
+              <div className="text-sm text-gray-500">{getProjectTypeLabel(latest.mode)} · updated {latest.updatedAt ? formatRelativeDate(latest.updatedAt) : 'recently'}</div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button onClick={() => onOpenProject(latest)} className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white" style={{ backgroundColor: BRAND_GREEN }}>Open project <ArrowRight size={16} /></button>
+                <button onClick={() => goTo('projects')} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">All projects</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-xs font-medium uppercase tracking-wide text-gray-500">Start here</div>
+              <div className="mt-2 text-lg font-semibold">Design your first home</div>
+              <div className="text-sm text-gray-500">Tell us your plot and what you need. It takes about 15 minutes.</div>
+              <button onClick={onNewProject} className="mt-4 inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white" style={{ backgroundColor: BRAND_ORANGE }}><Plus size={16} /> New project</button>
+            </>
+          )}
+        </div>
+        <div className="lg:col-span-2 rounded-xl border border-gray-200 bg-white p-5">
+          <div className="text-xs font-medium uppercase tracking-wide text-gray-500">Start something new</div>
+          <p className="mt-2 text-sm text-gray-600">A home, an interior, a single room or an office.</p>
+          <button onClick={onNewProject} className="mt-4 inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold" style={{ borderColor: BRAND_ORANGE, color: BRAND_ORANGE }}><Plus size={16} /> New project</button>
+        </div>
+      </div>
+
+      {acct && acct.restyles.length > 0 && (
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="text-base font-semibold">Your latest restyled rooms</h3>
+            <button onClick={() => goTo('restyles')} className="text-sm underline text-gray-600">See all</button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {acct.restyles.slice(0, 3).map(r => (
+              <div key={r.id} className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                <div className="aspect-[4/3] bg-gray-100">{thumbs[r.imageId] && <img src={thumbs[r.imageId]} alt={`${r.roomName || 'Room'} after`} className="h-full w-full object-cover" />}</div>
+                <div className="p-2 text-xs font-medium">{r.roomName || 'Room'}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (

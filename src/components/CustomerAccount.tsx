@@ -24,7 +24,7 @@ async function blobUrl(id: string): Promise<string | null> {
 }
 
 /** Everything the customer has made: credits, restyled rooms and clips. Saved to their account. */
-export default function CustomerAccount() {
+export default function CustomerAccount({ show = 'all' }: { show?: 'all' | 'credits' | 'restyles' }) {
   const [data, setData] = useState<Account | null>(null);
   const reload = () => authFetch('/api/my-account').then(async r => {
     const d = await r.json();
@@ -66,7 +66,7 @@ export default function CustomerAccount() {
   const picturesLeft = Math.floor(data.balance / 15);
   return (
     <section className="space-y-5">
-      {data.signedIn && !data.profileComplete && (
+      {show !== 'restyles' && data.signedIn && !data.profileComplete && (
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
           <div>
             <p className="font-semibold">Add your details to get 100 free beta credits</p>
@@ -83,8 +83,8 @@ export default function CustomerAccount() {
           )}
         </div>
       )}
-      {notice && <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded p-2">{notice}</p>}
-      <div className="rounded-xl border border-gray-200 bg-white p-4 space-y-2">
+      {show !== 'restyles' && notice && <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded p-2">{notice}</p>}
+      {show !== 'restyles' && <div className="rounded-xl border border-gray-200 bg-white p-4 space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold">My credits</h2>
           <span className="text-2xl font-bold text-green-700">{data.balance}</span>
@@ -108,9 +108,9 @@ export default function CustomerAccount() {
             </ul>
           </details>
         )}
-      </div>
+      </div>}
 
-      <div className="space-y-2">
+      {show !== 'credits' && <div className="space-y-2">
         <h2 className="text-lg font-semibold">My restyled rooms</h2>
         {data.restyles.length === 0 ? (
           <p className="text-sm text-gray-500">No restyled rooms yet. Use Restyle my rooms to make your first one.</p>
@@ -130,9 +130,9 @@ export default function CustomerAccount() {
             ))}
           </div>
         )}
-      </div>
+      </div>}
 
-      {data.clips.length > 0 && (
+      {show !== 'credits' && data.clips.length > 0 && (
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">My walkthrough clips</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

@@ -10,7 +10,7 @@ import type { InteriorStyle } from '@/types';
 import RazorpayPayment, { type Pack } from './RazorpayPayment';
 import LeadForm from './LeadForm';
 import SignInOptions from './SignInOptions';
-import { RESTYLE_PARTS, roomParts, partsForRoom, type RestylePartKey, type RestyleParts } from '@/utils/restyleParts';
+import { RESTYLE_PARTS, partGroups, partsForRoom, type RestylePartKey, type RestyleParts } from '@/utils/restyleParts';
 
 /** Beta limits. */
 const MAX_ROOMS = 4, MAX_STYLES_PER_ROOM = 2;
@@ -467,22 +467,32 @@ export const RoomRestyle: React.FC = () => {
                   {r.style && !styleFull && (
                     <div className="space-y-2">
                       <p className="text-xs font-semibold">Change parts (optional)</p>
-                      <p className="text-xs opacity-70">Pick up to {MAX_PARTS} things to change ({Object.values(partsForRoom(r.type, r.parts)).length} chosen). Fewer changes keep your room's view more faithfully. Anything left on &quot;Keep as in photo&quot; stays as it is.</p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {roomParts(r.type).map(k => ( // the options follow the room type
-                          <label key={k} className="text-xs">{RESTYLE_PARTS[k].label}
-                            <select className="select select-sm w-full" value={r.parts?.[k] ?? ''}
-                              onChange={e => {
-                                const chosen = Object.keys(partsForRoom(r.type, r.parts)).filter(x => x !== k).length;
-                                if (e.target.value && chosen >= MAX_PARTS) { update(r.id, { error: `Choose up to ${MAX_PARTS} changes. Set one back to "Keep as in photo" first.` }); return; }
-                                update(r.id, { error: null, parts: { ...(r.parts ?? {}), [k]: e.target.value || undefined } });
-                              }}>
-                              <option value="">Keep as in photo</option>
-                              {RESTYLE_PARTS[k].options.map(o => <option key={o} value={o}>{o}</option>)}
-                            </select>
-                          </label>
-                        ))}
-                      </div>
+                      <p className="text-xs opacity-70">Choose up to {MAX_PARTS} changes ({Object.values(partsForRoom(r.type, r.parts)).length} chosen). Fewer changes follow your photo more closely.</p>
+                      {partGroups(r.type).map(g => {
+                        const chosen = g.keys.filter(k => r.parts?.[k]).length;
+                        return (
+                          <details key={g.title} className="rounded border border-base-300 bg-base-100" open={chosen > 0}>
+                            <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium flex justify-between">
+                              <span>{g.title}</span><span className="text-xs opacity-60">{chosen ? `${chosen} chosen` : 'optional'}</span>
+                            </summary>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 pt-1">
+                              {g.keys.map(k => (
+                                <label key={k} className="text-xs">{RESTYLE_PARTS[k].label}
+                                  <select className="select select-sm w-full" value={r.parts?.[k] ?? ''}
+                                    onChange={e => {
+                                      const chosenNow = Object.keys(partsForRoom(r.type, r.parts)).filter(x => x !== k).length;
+                                      if (e.target.value && chosenNow >= MAX_PARTS) { update(r.id, { error: `Choose up to ${MAX_PARTS} changes. Set one back to "Keep as in photo" first.` }); return; }
+                                      update(r.id, { error: null, parts: { ...(r.parts ?? {}), [k]: e.target.value || undefined } });
+                                    }}>
+                                    <option value="">Keep as in photo</option>
+                                    {RESTYLE_PARTS[k].options.map(o => <option key={o} value={o}>{o}</option>)}
+                                  </select>
+                                </label>
+                              ))}
+                            </div>
+                          </details>
+                        );
+                      })}
                     </div>
                   )}
                   {r.style && !styleFull && (

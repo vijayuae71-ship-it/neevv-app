@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AppStep, ProjectRequirements, Layout, Column, BOQ, CustomRateSheet, OfficeRequirements } from '@/types';
-import { StepIndicator } from '@/components/StepIndicator';
+import { STEPS } from '@/components/StepIndicator';
+import AppNav, { type NavItem } from '@/components/AppNav';
 import { RequirementForm } from '@/components/RequirementForm';
 import { LayoutSelector } from '@/components/LayoutSelector';
 
@@ -10,7 +11,7 @@ import { IsometricView } from '@/components/IsometricView';
 import { setActiveProjectId } from '@/utils/activeProject';
 import { WorkingDrawings } from '@/components/WorkingDrawings';
 import { BOQReport } from '@/components/BOQReport';
-import { InteriorDesign } from '@/components/InteriorDesign';
+import { INTERIOR_TABS, type InteriorTab, InteriorDesign } from '@/components/InteriorDesign';
 import { VerificationReport } from '@/components/VerificationReport';
 import ApartmentForm from '@/components/ApartmentForm';
 import { generateLayoutsDetailed, requirementsForLayout } from '@/utils/layoutGenerator';
@@ -53,6 +54,7 @@ export default function HomePage() {
   const { user, loading: authLoading, signInWithGoogle, signOut } = useAuth();
 
   const [mode, setModeRaw] = useState<AppMode>('landing');
+  const [interiorTab, setInteriorTab] = useState<InteriorTab>('moodboard'); // the Interior tab chosen in the left menu
 
   // Wrap setMode to push browser history — back button returns to landing
   const setMode = useCallback((newMode: AppMode) => {
@@ -692,14 +694,18 @@ const BRAND_GREEN = '#4f6f52';
       return (
         <div className="flex flex-col h-screen bg-white">
           <Navbar showBack />
-          <div className="bg-gray-50 border-b border-gray-200 px-4 py-1.5 text-center">
-            <span className="text-xs text-gray-500">
-              🎨 {roomDesignType.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} Design • {roomDesignWidth}×{roomDesignDepth} ft
-            </span>
-          </div>
+          <AppNav
+            items={[
+              { id: 'room', label: 'Room and size', state: 'done' },
+              { id: 'design', label: 'Design your room', state: 'current', children: INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) },
+            ]}
+            onSelect={(id, childId) => { if (childId) setInteriorTab(childId as InteriorTab); if (id === 'room') setStep('requirements'); }}
+            here={`Step 2 of 2 · ${INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? 'Design'}`}
+          >
           <div className="flex-1 overflow-y-auto">
-            <InteriorDesign layout={selectedLayout} requirements={requirements} />
+            <InteriorDesign tab={interiorTab} onTabChange={setInteriorTab} layout={selectedLayout} requirements={requirements} roomLabel={`${roomDesignType.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} Design • ${roomDesignWidth}×${roomDesignDepth} ft`} />
           </div>
+          </AppNav>
         </div>
       );
     }
@@ -833,35 +839,23 @@ const BRAND_GREEN = '#4f6f52';
       boq: '💰 BOQ',
     };
 
+    /* the left menu, the same as in a home design */
+    const officeIdx = officeSteps.indexOf(officeStep);
+    const officeNavItems: NavItem[] = officeSteps.map((x, i) => ({
+      id: x,
+      label: officeStepLabels[x].replace(/^\S+\s/, ''),
+      state: x === officeStep ? 'current' : i > officeIdx + 1 ? 'locked' : i < officeIdx ? 'done' : 'open',
+      children: x === 'interior' ? INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
+    }));
+    const handleOfficeNav = (id: string, childId?: string) => {
+      if (childId) setInteriorTab(childId as InteriorTab);
+      if (officeSteps.indexOf(id as typeof officeSteps[number]) <= officeIdx + 1) setOfficeStep(id as typeof officeSteps[number]);
+    };
+    const officeHere = `Step ${officeIdx + 1} of ${officeSteps.length} · ${officeStepLabels[officeStep].replace(/^\S+\s/, '')}${officeStep === 'interior' ? ` · ${INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? ''}` : ''}`;
+
     return (
       <div className="flex flex-col h-screen bg-white">
         <Navbar showBack />
-
-        {/* Office Step Indicator */}
-        <div className="bg-white border-b border-gray-200 px-4 py-2 flex items-center justify-center gap-2 overflow-x-auto">
-          {officeSteps.map((s, i) => (
-            <React.Fragment key={s}>
-              {i > 0 && <span className="text-gray-300 text-xs">→</span>}
-              <button
-                className={`text-xs px-3 py-1.5 rounded-full font-medium transition-all ${
-                  officeStep === s
-                    ? 'bg-blue-600 text-white'
-                    : officeSteps.indexOf(officeStep) > i
-                    ? 'bg-blue-50 text-blue-600 hover:bg-blue-100'
-                    : 'bg-gray-100 text-gray-400'
-                }`}
-                onClick={() => {
-                  const idx = officeSteps.indexOf(s);
-                  const currentIdx = officeSteps.indexOf(officeStep);
-                  if (idx <= currentIdx + 1) setOfficeStep(s);
-                }}
-                disabled={officeSteps.indexOf(s) > officeSteps.indexOf(officeStep) + 1}
-              >
-                {officeStepLabels[s]}
-              </button>
-            </React.Fragment>
-          ))}
-        </div>
 
         {/* Office Project Context Bar */}
         {officeRequirements && officeStep !== 'requirements' && (
@@ -872,6 +866,7 @@ const BRAND_GREEN = '#4f6f52';
           </div>
         )}
 
+        <AppNav items={officeNavItems} onSelect={handleOfficeNav} here={officeHere}>
         <div className="flex-1 overflow-y-auto">
           {officeStep === 'requirements' && (
             <OfficeRequirementForm
@@ -924,7 +919,7 @@ const BRAND_GREEN = '#4f6f52';
           )}
 
           {officeStep === 'interior' && selectedLayout && officeRequirements && (
-            <InteriorDesign layout={selectedLayout} requirements={officeAsProject(officeRequirements)} />
+            <InteriorDesign layout={selectedLayout} requirements={officeAsProject(officeRequirements)} tab={interiorTab} onTabChange={setInteriorTab} />
           )}
 
           {officeStep === 'boq' && selectedLayout && officeRequirements && (
@@ -938,19 +933,29 @@ const BRAND_GREEN = '#4f6f52';
             </div>
           )}
         </div>
+        </AppNav>
       </div>
     );
   }
+
+  /* the left menu: one entry per step, with the Interior tabs under Interior */
+  const stepIndex = Math.max(0, STEPS.findIndex(x => x.id === step));
+  const navItems: NavItem[] = STEPS.map((x, i) => ({
+    id: x.id,
+    label: x.label,
+    state: x.id === step ? 'current' : !canNavigate(x.id) ? 'locked' : i < stepIndex ? 'done' : 'open',
+    children: x.id === 'interior' ? INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
+  }));
+  const handleNavSelect = (id: string, childId?: string) => {
+    if (childId) setInteriorTab(childId as InteriorTab);
+    if (canNavigate(id as AppStep) || id === step) setStep(id as AppStep);
+  };
+  const navHere = `Step ${stepIndex + 1} of ${STEPS.length} · ${STEPS[stepIndex]?.label ?? ''}${step === 'interior' ? ` · ${INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? ''}` : ''}`;
 
   /* ============ MAIN APP ============ */
   return (
     <div className="flex flex-col h-screen bg-white">
       <Navbar showBack />
-
-      {/* Step indicator - only for new_build mode */}
-      {mode === 'new_build' && (
-        <StepIndicator current={step} onNavigate={setStep} canNavigate={canNavigate} />
-      )}
 
       {mode === 'new_build' && requirements && (
         <div className="bg-gray-50 border-b border-gray-200 px-4 py-1.5 text-center">
@@ -960,6 +965,8 @@ const BRAND_GREEN = '#4f6f52';
         </div>
       )}
 
+      {/* Steps: a left panel on laptops, a menu on phones (new build only) */}
+      <AppNav enabled={mode === 'new_build'} items={navItems} onSelect={handleNavSelect} here={navHere}>
       <div className="flex-1 overflow-y-auto">
         {/* NEW BUILD MODE */}
         {mode === 'new_build' && (
@@ -1013,7 +1020,7 @@ const BRAND_GREEN = '#4f6f52';
               <VerificationReport layout={selectedLayout} requirements={requirements} boq={boq} generatedDrawingTypes={generatedDrawingTypes} onValidationResult={handleValidationResult} />
             )}
             {step === 'interior' && selectedLayout && requirements && (
-              <InteriorDesign layout={selectedLayout} requirements={requirements} />
+              <InteriorDesign layout={selectedLayout} requirements={requirements} tab={interiorTab} onTabChange={setInteriorTab} />
             )}
           </>
         )}
@@ -1026,6 +1033,7 @@ const BRAND_GREEN = '#4f6f52';
           <InteriorDesign layout={selectedLayout} requirements={requirements} />
         )}
       </div>
+      </AppNav>
     </div>
   );
 }
