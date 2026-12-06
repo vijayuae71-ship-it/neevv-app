@@ -938,6 +938,8 @@ const BRAND_GREEN = '#4f6f52';
     );
   }
 
+  const projectLine = requirements ? (<>{requirements.plotWidthFt}×{requirements.plotDepthFt} ft • {requirements.facing}-Facing • {selectedLayout || requirements.floorsPreference === undefined ? (requirements.floors.length === 1 ? 'Single storey' : `G+${requirements.floors.length - 1}`) : requirements.floorsPreference === 'auto' ? 'Floors: recommended' : requirements.floorsPreference === 1 ? 'Single storey' : 'G+1'} • {requirements.bedroomsTotal ?? (requirements.floors.reduce((s: number, f: any) => s + (f.bedrooms || 0), 0) || 2)} BHK</>) : null;
+  const projectLineText = requirements ? `${requirements.plotWidthFt}×${requirements.plotDepthFt} ft • ${requirements.facing}-Facing • ${requirements.bedroomsTotal ?? (requirements.floors.reduce((s: number, f: any) => s + (f.bedrooms || 0), 0) || 2)} BHK` : undefined;
   /* the left menu: one entry per step, with the Interior tabs under Interior */
   const stepIndex = Math.max(0, STEPS.findIndex(x => x.id === step));
   const navItems: NavItem[] = STEPS.map((x, i) => ({
@@ -957,16 +959,12 @@ const BRAND_GREEN = '#4f6f52';
     <div className="flex flex-col h-screen bg-white">
       <Navbar showBack />
 
-      {mode === 'new_build' && requirements && (
-        <div className="bg-gray-50 border-b border-gray-200 px-4 py-1.5 text-center">
-          <span className="text-xs text-gray-500">
-            {requirements.plotWidthFt}×{requirements.plotDepthFt} ft • {requirements.facing}-Facing • {selectedLayout || requirements.floorsPreference === undefined ? (requirements.floors.length === 1 ? 'Single storey' : `G+${requirements.floors.length - 1}`) : requirements.floorsPreference === 'auto' ? 'Floors: recommended' : requirements.floorsPreference === 1 ? 'Single storey' : 'G+1'} • {requirements.bedroomsTotal ?? (requirements.floors.reduce((s: number, f: any) => s + (f.bedrooms || 0), 0) || 2)} BHK
-          </span>
-        </div>
-      )}
 
       {/* Steps: a left panel on laptops, a menu on phones (new build only) */}
-      <AppNav enabled={mode === 'new_build'} items={navItems} onSelect={handleNavSelect} here={navHere}>
+      <AppNav enabled={mode === 'new_build'} items={navItems} onSelect={handleNavSelect} here={navHere} context={projectLineText}>
+        {mode === 'new_build' && projectLine && (
+          <div className="hidden md:block bg-gray-50 border-b border-gray-200 px-4 py-1.5 text-center"><span className="text-xs text-gray-500">{projectLine}</span></div>
+        )}
       <div className="flex-1 overflow-y-auto">
         {/* NEW BUILD MODE */}
         {mode === 'new_build' && (

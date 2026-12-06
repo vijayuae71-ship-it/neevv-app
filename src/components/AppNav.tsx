@@ -20,6 +20,8 @@ interface Props {
   onSelect: (id: string, childId?: string) => void;
   /** the phone bar's text, e.g. "Step 3 of 8 · 3D View" */
   here: string;
+  /** a short line under it on phones (e.g. the plot size), replacing a separate bar */
+  context?: string;
   children: React.ReactNode;
 }
 
@@ -68,7 +70,7 @@ function NavList({ items, onSelect, after }: { items: NavItem[]; onSelect: Props
   );
 }
 
-export default function AppNav({ enabled = true, items, onSelect, here, children }: Props) {
+export default function AppNav({ enabled = true, items, onSelect, here, context, children }: Props) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -87,7 +89,7 @@ export default function AppNav({ enabled = true, items, onSelect, here, children
       <div className="flex-1 min-w-0 flex flex-col min-h-0">
         <div className="md:hidden flex items-center gap-2 border-b border-gray-200 bg-gray-50 px-2 py-1.5 shrink-0">
           <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-200" aria-label="Open the steps menu" aria-expanded={open}>
-            <Menu size={20} /> <span className="truncate">{here}</span>
+            <Menu size={20} className="shrink-0" /> <span className="min-w-0 text-left"><span className="block truncate">{here}</span>{context && <span className="block truncate text-[11px] font-normal text-gray-500">{context}</span>}</span>
           </button>
         </div>
         {children}
