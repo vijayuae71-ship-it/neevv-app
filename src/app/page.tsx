@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AppStep, ProjectRequirements, Layout, Column, BOQ, CustomRateSheet, OfficeRequirements } from '@/types';
-import { StepIndicator } from '@/components/StepIndicator';
+import { STEPS } from '@/components/StepIndicator';
+import AppNav, { type NavItem } from '@/components/AppNav';
 import { RequirementForm } from '@/components/RequirementForm';
 import { LayoutSelector } from '@/components/LayoutSelector';
 
@@ -10,7 +11,7 @@ import { IsometricView } from '@/components/IsometricView';
 import { setActiveProjectId } from '@/utils/activeProject';
 import { WorkingDrawings } from '@/components/WorkingDrawings';
 import { BOQReport } from '@/components/BOQReport';
-import { InteriorDesign } from '@/components/InteriorDesign';
+import { INTERIOR_TABS, type InteriorTab, InteriorDesign } from '@/components/InteriorDesign';
 import { VerificationReport } from '@/components/VerificationReport';
 import ApartmentForm from '@/components/ApartmentForm';
 import { generateLayoutsDetailed, requirementsForLayout } from '@/utils/layoutGenerator';
@@ -53,6 +54,7 @@ export default function HomePage() {
   const { user, loading: authLoading, signInWithGoogle, signOut } = useAuth();
 
   const [mode, setModeRaw] = useState<AppMode>('landing');
+  const [interiorTab, setInteriorTab] = useState<InteriorTab>('moodboard'); // the Interior tab chosen in the left menu
 
   // Wrap setMode to push browser history — back button returns to landing
   const setMode = useCallback((newMode: AppMode) => {
@@ -937,15 +939,24 @@ const BRAND_GREEN = '#4f6f52';
     );
   }
 
+  /* the left menu: one entry per step, with the Interior tabs under Interior */
+  const stepIndex = Math.max(0, STEPS.findIndex(x => x.id === step));
+  const navItems: NavItem[] = STEPS.map((x, i) => ({
+    id: x.id,
+    label: x.label,
+    state: x.id === step ? 'current' : !canNavigate(x.id) ? 'locked' : i < stepIndex ? 'done' : 'open',
+    children: x.id === 'interior' ? INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
+  }));
+  const handleNavSelect = (id: string, childId?: string) => {
+    if (childId) setInteriorTab(childId as InteriorTab);
+    if (canNavigate(id as AppStep) || id === step) setStep(id as AppStep);
+  };
+  const navHere = `Step ${stepIndex + 1} of ${STEPS.length} · ${STEPS[stepIndex]?.label ?? ''}${step === 'interior' ? ` · ${INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? ''}` : ''}`;
+
   /* ============ MAIN APP ============ */
   return (
     <div className="flex flex-col h-screen bg-white">
       <Navbar showBack />
-
-      {/* Step indicator - only for new_build mode */}
-      {mode === 'new_build' && (
-        <StepIndicator current={step} onNavigate={setStep} canNavigate={canNavigate} />
-      )}
 
       {mode === 'new_build' && requirements && (
         <div className="bg-gray-50 border-b border-gray-200 px-4 py-1.5 text-center">
@@ -955,6 +966,8 @@ const BRAND_GREEN = '#4f6f52';
         </div>
       )}
 
+      {/* Steps: a left panel on laptops, a menu on phones (new build only) */}
+      <AppNav enabled={mode === 'new_build'} items={navItems} onSelect={handleNavSelect} here={navHere}>
       <div className="flex-1 overflow-y-auto">
         {/* NEW BUILD MODE */}
         {mode === 'new_build' && (
@@ -1008,7 +1021,7 @@ const BRAND_GREEN = '#4f6f52';
               <VerificationReport layout={selectedLayout} requirements={requirements} boq={boq} generatedDrawingTypes={generatedDrawingTypes} onValidationResult={handleValidationResult} />
             )}
             {step === 'interior' && selectedLayout && requirements && (
-              <InteriorDesign layout={selectedLayout} requirements={requirements} />
+              <InteriorDesign layout={selectedLayout} requirements={requirements} tab={interiorTab} onTabChange={setInteriorTab} />
             )}
           </>
         )}
@@ -1021,6 +1034,7 @@ const BRAND_GREEN = '#4f6f52';
           <InteriorDesign layout={selectedLayout} requirements={requirements} />
         )}
       </div>
+      </AppNav>
     </div>
   );
 }

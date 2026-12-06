@@ -19,13 +19,28 @@ interface Props {
   requirements: ProjectRequirements;
   /** e.g. "Kitchen Design • 10×8 ft"; shown above the cost summary */
   roomLabel?: string;
+  /** when the page's left menu shows the tabs, it controls the tab and the phone tab row is hidden */
+  tab?: InteriorTab;
+  onTabChange?: (t: InteriorTab) => void;
 }
 
-type InteriorTab = 'moodboard' | 'drawings' | 'ai_renders' | 'restyle' | 'timeline' | 'cost';
+export type InteriorTab = 'moodboard' | 'drawings' | 'ai_renders' | 'restyle' | 'timeline' | 'cost';
 
-export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabel }) => {
+/** the tabs, in order (the page's left menu lists the same ones) */
+export const INTERIOR_TABS: { id: InteriorTab; label: string }[] = [
+  { id: 'moodboard', label: 'Mood Board' },
+  { id: 'drawings', label: 'Interior Drawings' },
+  { id: 'ai_renders', label: 'Renders' },
+  { id: 'restyle', label: 'Restyle My Rooms' },
+  { id: 'timeline', label: 'Execution Plan' },
+  { id: 'cost', label: 'Cost Estimation' },
+];
+
+export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabel, tab, onTabChange }) => {
   const [rooms, setRooms] = useState<RoomInterior[] | null>(null);
-  const [activeTab, setActiveTab] = useState<InteriorTab>('moodboard');
+  const [localTab, setLocalTab] = useState<InteriorTab>('moodboard');
+  const activeTab = tab ?? localTab;
+  const setActiveTab = (t: InteriorTab) => { setLocalTab(t); onTabChange?.(t); };
 
   const clearDims = useMemo(() => roomClearM(layout, requirements), [layout, requirements]);
   const interiorData = useMemo<InteriorDesignData | null>(() => {
@@ -115,7 +130,7 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabe
       )}
 
       {/* Tab navigation — scrollable on mobile */}
-      <div className="relative shrink-0 border-b border-gray-200">
+      <div className={`relative shrink-0 border-b border-gray-200 ${onTabChange ? 'hidden md:block' : ''}`}>
       <div className="pointer-events-none absolute right-0 top-0 h-full w-8 bg-gradient-to-l from-white to-transparent z-10 sm:hidden" aria-hidden="true" />
       <div
         className="scrollbar-hide overflow-x-auto"

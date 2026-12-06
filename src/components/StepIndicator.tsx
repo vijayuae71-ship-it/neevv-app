@@ -11,7 +11,7 @@ interface Props {
 }
 
 /** label on tablets / desktop, short label on phones (icons alone were not understood) */
-const STEPS: { id: AppStep; label: string; short: string; icon: React.ReactNode }[] = [
+export const STEPS: { id: AppStep; label: string; short: string; icon: React.ReactNode }[] = [
   { id: 'requirements', label: 'Requirements', short: 'Brief', icon: <ClipboardList size={14} /> },
   { id: 'layouts', label: 'Layouts', short: 'Plans', icon: <LayoutGrid size={14} /> },
   { id: 'isometric', label: '3D View', short: '3D', icon: <Box size={14} /> },
