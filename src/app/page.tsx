@@ -694,9 +694,18 @@ const BRAND_GREEN = '#4f6f52';
       return (
         <div className="flex flex-col h-screen bg-white">
           <Navbar showBack />
+          <AppNav
+            items={[
+              { id: 'room', label: 'Room and size', state: 'done' },
+              { id: 'design', label: 'Design your room', state: 'current', children: INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) },
+            ]}
+            onSelect={(id, childId) => { if (childId) setInteriorTab(childId as InteriorTab); if (id === 'room') setStep('requirements'); }}
+            here={`Step 2 of 2 · ${INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? 'Design'}`}
+          >
           <div className="flex-1 overflow-y-auto">
-            <InteriorDesign layout={selectedLayout} requirements={requirements} roomLabel={`${roomDesignType.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} Design • ${roomDesignWidth}×${roomDesignDepth} ft`} />
+            <InteriorDesign tab={interiorTab} onTabChange={setInteriorTab} layout={selectedLayout} requirements={requirements} roomLabel={`${roomDesignType.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} Design • ${roomDesignWidth}×${roomDesignDepth} ft`} />
           </div>
+          </AppNav>
         </div>
       );
     }
@@ -830,35 +839,23 @@ const BRAND_GREEN = '#4f6f52';
       boq: '💰 BOQ',
     };
 
+    /* the left menu, the same as in a home design */
+    const officeIdx = officeSteps.indexOf(officeStep);
+    const officeNavItems: NavItem[] = officeSteps.map((x, i) => ({
+      id: x,
+      label: officeStepLabels[x].replace(/^\S+\s/, ''),
+      state: x === officeStep ? 'current' : i > officeIdx + 1 ? 'locked' : i < officeIdx ? 'done' : 'open',
+      children: x === 'interior' ? INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
+    }));
+    const handleOfficeNav = (id: string, childId?: string) => {
+      if (childId) setInteriorTab(childId as InteriorTab);
+      if (officeSteps.indexOf(id as typeof officeSteps[number]) <= officeIdx + 1) setOfficeStep(id as typeof officeSteps[number]);
+    };
+    const officeHere = `Step ${officeIdx + 1} of ${officeSteps.length} · ${officeStepLabels[officeStep].replace(/^\S+\s/, '')}${officeStep === 'interior' ? ` · ${INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? ''}` : ''}`;
+
     return (
       <div className="flex flex-col h-screen bg-white">
         <Navbar showBack />
-
-        {/* Office Step Indicator */}
-        <div className="bg-white border-b border-gray-200 px-4 py-2 flex items-center justify-center gap-2 overflow-x-auto">
-          {officeSteps.map((s, i) => (
-            <React.Fragment key={s}>
-              {i > 0 && <span className="text-gray-300 text-xs">→</span>}
-              <button
-                className={`text-xs px-3 py-1.5 rounded-full font-medium transition-all ${
-                  officeStep === s
-                    ? 'bg-blue-600 text-white'
-                    : officeSteps.indexOf(officeStep) > i
-                    ? 'bg-blue-50 text-blue-600 hover:bg-blue-100'
-                    : 'bg-gray-100 text-gray-400'
-                }`}
-                onClick={() => {
-                  const idx = officeSteps.indexOf(s);
-                  const currentIdx = officeSteps.indexOf(officeStep);
-                  if (idx <= currentIdx + 1) setOfficeStep(s);
-                }}
-                disabled={officeSteps.indexOf(s) > officeSteps.indexOf(officeStep) + 1}
-              >
-                {officeStepLabels[s]}
-              </button>
-            </React.Fragment>
-          ))}
-        </div>
 
         {/* Office Project Context Bar */}
         {officeRequirements && officeStep !== 'requirements' && (
@@ -869,6 +866,7 @@ const BRAND_GREEN = '#4f6f52';
           </div>
         )}
 
+        <AppNav items={officeNavItems} onSelect={handleOfficeNav} here={officeHere}>
         <div className="flex-1 overflow-y-auto">
           {officeStep === 'requirements' && (
             <OfficeRequirementForm
@@ -921,7 +919,7 @@ const BRAND_GREEN = '#4f6f52';
           )}
 
           {officeStep === 'interior' && selectedLayout && officeRequirements && (
-            <InteriorDesign layout={selectedLayout} requirements={officeAsProject(officeRequirements)} />
+            <InteriorDesign layout={selectedLayout} requirements={officeAsProject(officeRequirements)} tab={interiorTab} onTabChange={setInteriorTab} />
           )}
 
           {officeStep === 'boq' && selectedLayout && officeRequirements && (
@@ -935,6 +933,7 @@ const BRAND_GREEN = '#4f6f52';
             </div>
           )}
         </div>
+        </AppNav>
       </div>
     );
   }
