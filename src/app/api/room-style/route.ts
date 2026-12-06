@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { verifyAuthOptional } from '@/lib/auth-middleware';
+import { logCost } from '@/utils/costLog';
 import { rateLimit, getRateLimitKey } from '@/utils/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -61,6 +62,7 @@ export async function POST(request: NextRequest) {
         { type: 'text', text: 'Suggest the best interior styles for this room.' },
       ] }],
     });
+    await logCost({ userId: auth.userId, action: 'room-style', step: 'suggest', provider: 'anthropic', model: 'claude-opus-5-5', usage: { inTok: msg.usage?.input_tokens, outTok: msg.usage?.output_tokens } });
     if (msg.stop_reason === 'refusal') return NextResponse.json({ error: 'This photo could not be read. Please try another photo of the room.' }, { status: 422 });
     const text = msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
     const data = JSON.parse(text);

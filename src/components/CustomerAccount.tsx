@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { authFetch } from '@/utils/authFetch';
 import SignInOptions from './SignInOptions';
 import LeadForm from './LeadForm';
+import AdminCosts from './AdminCosts';
 
 type Restyle = { id: string; photoId: string; imageId: string; style: string; roomName: string; roomType: string; createdAt: string; aspect?: string | null };
 type Clip = { id: string; photoId: string; clipId: string; doneAt?: string };
@@ -119,6 +120,8 @@ export default function CustomerAccount({ show = 'all' }: { show?: 'all' | 'cred
           </details>
         )}
       </div>}
+
+      {show !== 'restyles' && data.isAdmin && <AdminCosts />}
 
       {show !== 'credits' && <div className="space-y-2">
         <h2 className="text-lg font-semibold">My restyled rooms</h2>

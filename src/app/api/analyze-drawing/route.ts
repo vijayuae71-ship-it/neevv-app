@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { verifyAuthOptional } from '@/lib/auth-middleware';
+import { logCost } from '@/utils/costLog';
 import { rateLimit, getRateLimitKey } from '@/utils/rateLimit';
 import { checkAndIncrementUsage } from '@/utils/usageTracker';
 import { ROOM_TYPES } from '@/utils/uploadedPlan';
@@ -136,6 +137,7 @@ async function analyze(request: NextRequest): Promise<NextResponse> {
       messages: [{ role: 'user', content: [drawing, { type: 'text', text: 'Read this drawing into the plan data.' }] }],
     }).finalMessage();
 
+    await logCost({ userId: auth.userId, action: 'plan-read', step: 'read-plan', provider: 'anthropic', model: 'claude-opus-5-5', usage: { inTok: message.usage?.input_tokens, outTok: message.usage?.output_tokens } });
     if (message.stop_reason === 'refusal') {
       return NextResponse.json({ error: 'This file could not be read as a floor plan. Please upload a clear plan drawing.' }, { status: 422 });
     }

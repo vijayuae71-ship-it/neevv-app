@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import Anthropic from '@anthropic-ai/sdk';
 import { verifyAuth, isAuthError } from '@/lib/auth-middleware';
+import { logCost } from '@/utils/costLog';
 import { rateLimit, getRateLimitKey } from '@/utils/rateLimit';
 import { spend, getBalance, COSTS } from '@/utils/credits';
 import { getProfile } from '@/utils/customerProfile';
@@ -46,7 +47,7 @@ type Img = { data: string; mime: string };
 const MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
 /** True when the restyled picture keeps the original camera view and openings. Errors count as a pass (logged). */
-async function viewKept(original: Img, restyled: Img): Promise<{ ok: boolean; note: string }> {
+async function viewKept(uid: string, original: Img, restyled: Img): Promise<{ ok: boolean; note: string }> {
   if (!process.env.ANTHROPIC_API_KEY || !MIMES.includes(original.mime as any) || !MIMES.includes(restyled.mime as any)) return { ok: true, note: '' };
   try {
     const client = new Anthropic();
@@ -63,6 +64,7 @@ async function viewKept(original: Img, restyled: Img): Promise<{ ok: boolean; no
         { type: 'text', text: 'Does the restyled picture keep the original camera view, openings and furniture positions?' },
       ] }],
     });
+    await logCost({ userId: uid, action: 'restyle', step: 'view-check', provider: 'anthropic', model: 'claude-opus-5-5', usage: { inTok: msg.usage?.input_tokens, outTok: msg.usage?.output_tokens } });
     if (msg.stop_reason === 'refusal') return { ok: true, note: '' };
     if (msg.stop_reason === 'max_tokens') { console.error('Restyle view check ran out of tokens before answering'); return { ok: true, note: '' }; }
     const text = msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
@@ -82,7 +84,7 @@ const LAYOUT_SYSTEM = `You describe the fixed layout of a room photo, so that so
 Facts only. No style opinions, no suggestions.`;
 
 /** A short written description of the photo's fixed layout, added to the prompt. Errors give an empty description. */
-async function describeLayout(original: Img): Promise<string> {
+async function describeLayout(uid: string, original: Img): Promise<string> {
   if (!process.env.ANTHROPIC_API_KEY || !MIMES.includes(original.mime as any)) return '';
   try {
     const client = new Anthropic();
@@ -95,6 +97,7 @@ async function describeLayout(original: Img): Promise<string> {
         { type: 'text', text: 'Describe the fixed layout of this room.' },
       ] }],
     });
+    await logCost({ userId: uid, action: 'restyle', step: 'layout', provider: 'anthropic', model: 'claude-haiku-5-5', usage: { inTok: msg.usage?.input_tokens, outTok: msg.usage?.output_tokens } });
     if (msg.stop_reason === 'refusal') return '';
     return msg.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);
   } catch (e: any) {
@@ -106,7 +109,7 @@ async function describeLayout(original: Img): Promise<string> {
 const OPENAI_MODEL = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-1';
 
 /** Edits the photo with OpenAI's image edit (high input fidelity keeps the original's details). Returns null if it cannot, so Gemini can try. */
-async function openaiEdit(original: Img, prompt: string, ratio: string | undefined): Promise<Img | null> {
+async function openaiEdit(uid: string, original: Img, prompt: string, ratio: string | undefined): Promise<Img | null> {
   const key = process.env.OPENAI_API_KEY;
   if (!key) return null;
   const [rw, rh] = (ratio ?? '').split(':').map(Number);
@@ -125,6 +128,8 @@ async function openaiEdit(original: Img, prompt: string, ratio: string | undefin
   try {
     const res = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: ctl.signal });
     const body: any = await res.json().catch(() => ({}));
+    const u = body?.usage;
+    if (res.ok) await logCost({ userId: uid, action: 'restyle', step: 'image', provider: 'openai', model: OPENAI_MODEL, usage: { textInTok: u?.input_tokens_details?.text_tokens, imageInTok: u?.input_tokens_details?.image_tokens, outTok: u?.output_tokens }, ok: !!body?.data?.[0]?.b64_json });
     if (!res.ok) { console.error('OpenAI image edit failed:', res.status, JSON.stringify(body?.error ?? body).slice(0, 400)); return null; }
     const b64 = body?.data?.[0]?.b64_json;
     return b64 ? { data: b64, mime: 'image/png' } : null;
@@ -212,23 +217,24 @@ Do not add windows, doors, openings, a room, or furniture and decor that the pho
       });
       const parts = response.candidates?.[0]?.content?.parts ?? [];
       const img = parts.find((p: any) => p.inlineData?.data);
+      await logCost({ userId: auth.userId, action: 'restyle', step: 'image', provider: 'google', model: MODEL, usage: { inTok: response.usageMetadata?.promptTokenCount, images: img ? 1 : 0 }, ok: !!img });
       if (!img?.inlineData) return null;
       return { data: img.inlineData.data as string, mime: img.inlineData.mimeType || 'image/png' };
     };
 
     // the written layout (made once, passed back on retries) pins down the camera, openings and what is open or closed
-    const layout = priorLayout || await describeLayout(original);
+    const layout = priorLayout || await describeLayout(auth.userId, original);
     const withLayout = layout ? `${basePrompt}\nThis is the room's fixed layout in the photo. Reproduce it exactly, with the same camera view, and add nothing that it does not list:\n${layout}` : basePrompt;
     const prompt = attempt === 1 || !retryNote ? withLayout
       : `${withLayout}\nThe previous attempt was rejected: ${retryNote}. Match the original photo's camera view, openings and furniture structure exactly.`;
     const t0 = Date.now();
-    let made = await openaiEdit(original, prompt, ratio);
+    let made = await openaiEdit(auth.userId, original, prompt, ratio);
     if (!made && Date.now() - t0 < 12_000) made = await generate(prompt); // OpenAI missing or refused quickly: Gemini has time to try
     if (!made) {
       if (attempt < MAX_TRIES) return NextResponse.json({ success: false, retry: true, attempt, layout, note: 'the picture did not finish' });
       return NextResponse.json({ error: 'No image was made. Please try another photo or style.' }, { status: 502 });
     }
-    const check = await viewKept(original, made);
+    const check = await viewKept(auth.userId, original, made);
     if (!check.ok) {
       console.error(`Restyle view changed (try ${attempt} of ${MAX_TRIES}):`, check.note, '| parts:', changes.join('; ') || 'none');
       if (attempt < MAX_TRIES) return NextResponse.json({ success: false, retry: true, attempt, layout, note: check.note || 'the view or furniture differed' });
