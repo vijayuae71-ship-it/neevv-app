@@ -3,6 +3,7 @@ import { GoogleGenAI } from '@google/genai';
 import { cleanAsset, tagAssets, validProjectId } from '@/utils/projectAssets';
 import { cachedRender, parseRenderRef, readRender, renderUrl, requestKey, storeRender } from '@/utils/renderStore';
 import { verifyAuthOptional } from '@/lib/auth-middleware';
+import { logCost } from '@/utils/costLog';
 import { rateLimit, getRateLimitKey } from '@/utils/rateLimit';
 import { checkAndIncrementUsage } from '@/utils/usageTracker';
 
@@ -115,6 +116,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    await logCost({ userId: auth.userId, action: 'render', step: 'image', provider: 'google', model: MODEL, usage: { inTok: response.usageMetadata?.promptTokenCount, images: response.candidates?.[0]?.content?.parts?.some((p: any) => p.inlineData) ? 1 : 0 } });
     if (!response.candidates?.[0]?.content?.parts) {
       return NextResponse.json({ success: false, error: 'No response from AI' }, { status: 500 });
     }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuth, isAuthError } from '@/lib/auth-middleware';
+import { logCost } from '@/utils/costLog';
 import { rateLimit, getRateLimitKey } from '@/utils/rateLimit';
 import { readPrivate, requestKey, privateCached, setPrivateCache, storePrivate } from '@/utils/renderStore';
 import { spend, refund, COSTS } from '@/utils/credits';
@@ -73,6 +74,7 @@ export async function GET(request: NextRequest) {
       if (claimed) await refund(auth.userId, 'walkthrough', j.cacheKey);
       return NextResponse.json({ success: true, done: true, error: 'The clip could not be made. Your credits have been returned.' });
     }
+    await logCost({ userId: auth.userId, action: 'walkthrough', step: 'clip', provider: 'google', model: MODEL, usage: { clips: 1 } });
     const clipId = await storePrivate(auth.userId, bytes, 'video/mp4');
     await setPrivateCache(auth.userId, j.cacheKey, clipId);
     await ref.set({ status: 'done', clipId, doneAt: new Date().toISOString() }, { merge: true });

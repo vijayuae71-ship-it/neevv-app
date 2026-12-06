@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { verifyAuthOptional } from '@/lib/auth-middleware';
+import { logCost } from '@/utils/costLog';
 import { rateLimit, getRateLimitKey } from '@/utils/rateLimit';
 import { checkAndIncrementUsage } from '@/utils/usageTracker';
 
@@ -53,6 +54,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    await logCost({ userId: auth.userId, action: 'drawing', step: 'image', provider: 'google', model: 'gemini-3.1-flash-image', usage: { inTok: response.usageMetadata?.promptTokenCount, images: response.candidates?.[0]?.content?.parts?.some((p: any) => p.inlineData) ? 1 : 0 } });
     if (!response.candidates?.[0]?.content?.parts) {
       return NextResponse.json({ success: false, error: 'No response from AI' }, { status: 500 });
     }
