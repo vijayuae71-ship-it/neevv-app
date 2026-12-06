@@ -95,6 +95,19 @@ export async function grantBetaTopup(userId: string, signedIn: boolean): Promise
   });
 }
 
+/** Admin only (the caller checks): adds test credits to the owner's own wallet and records it in the history. */
+export async function grantAdmin(userId: string, amount: number): Promise<number> {
+  const db = getAdminDb();
+  const wallet = db.collection('credits').doc(userId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(wallet);
+    const next = Number(snap.data()?.balance ?? 0) + amount;
+    tx.set(wallet, { balance: next, userId, updatedAt: new Date().toISOString() }, { merge: true });
+    tx.set(db.collection('credit_ledger').doc(), { userId, delta: amount, reason: 'admin-grant', balanceAfter: next, at: new Date().toISOString() });
+    return next;
+  });
+}
+
 /** Adds credits for a verified payment. Runs once per order id. */
 export async function grantPurchase(userId: string, orderId: string, paymentId: string, packId: string): Promise<{ balance: number; credits: number }> {
   const pack = PACKS[packId];

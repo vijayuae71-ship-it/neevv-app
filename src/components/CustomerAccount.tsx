@@ -8,12 +8,12 @@ import LeadForm from './LeadForm';
 type Restyle = { id: string; photoId: string; imageId: string; style: string; roomName: string; roomType: string; createdAt: string; aspect?: string | null };
 type Clip = { id: string; photoId: string; clipId: string; doneAt?: string };
 type Entry = { delta: number; reason: string; balanceAfter: number; at: string };
-type Account = { signedIn: boolean; balance: number; profileComplete: boolean; restyles: Restyle[]; clips: Clip[]; ledger: Entry[] };
+type Account = { isAdmin?: boolean; signedIn: boolean; balance: number; profileComplete: boolean; restyles: Restyle[]; clips: Clip[]; ledger: Entry[] };
 
 const STYLE_LABEL: Record<string, string> = {
   modern_minimalist: 'Modern minimalist', contemporary_indian: 'Contemporary Indian', traditional: 'Traditional', industrial: 'Industrial', scandinavian: 'Scandinavian',
 };
-const REASON: Record<string, string> = { welcome: 'Welcome credits', restyle: 'Room picture', walkthrough: 'Walkthrough clip' };
+const REASON: Record<string, string> = { 'admin-grant': 'Admin test credits', 'beta-topup': 'Beta top-up', welcome: 'Welcome credits', restyle: 'Room picture', walkthrough: 'Walkthrough clip' };
 const label = (reason: string) => REASON[reason] ?? (reason.startsWith('purchase') ? 'Credits bought' : reason.startsWith('refund') ? 'Refund' : reason);
 
 async function blobUrl(id: string): Promise<string | null> {
@@ -37,6 +37,15 @@ export default function CustomerAccount({ show = 'all' }: { show?: 'all' | 'cred
   const [clipUrls, setClipUrls] = useState<Record<string, string>>({});
   const [showForm, setShowForm] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const addTestCredits = async () => {
+    try {
+      const res = await authFetch('/api/admin-credits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: 100 }) });
+      const d = await res.json();
+      if (!res.ok || !d.success) throw new Error(d.error || 'Could not add credits');
+      setNotice(`Added 100 test credits. Balance: ${d.balance}.`);
+      reload();
+    } catch (e: any) { setError(e?.message || 'Could not add credits'); }
+  };
 
   useEffect(() => { reload(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -94,6 +103,7 @@ export default function CustomerAccount({ show = 'all' }: { show?: 'all' | 'cred
             <SignInOptions onSignedIn={signedInNow} />
           </div>
         )}
+        {data.isAdmin && <button className="rounded-lg border border-dashed border-gray-400 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50" onClick={addTestCredits}>Admin: add 100 test credits</button>}
         <p className="text-xs text-gray-500">About {picturesLeft} new room pictures left. A walkthrough clip costs 30 credits. Saved pictures and clips never cost credits again.</p>
         {data.ledger.length > 0 && (
           <details className="text-xs">

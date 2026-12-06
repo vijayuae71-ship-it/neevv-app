@@ -3,6 +3,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuth, isAuthError } from '@/lib/auth-middleware';
 import { ensureWallet } from '@/utils/credits';
 import { getProfile } from '@/utils/customerProfile';
+import { isAdmin } from '@/utils/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,6 +25,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       signedIn: !!auth.signedIn,
+      isAdmin: isAdmin(auth),
       balance: wallet.balance,
       profileComplete: !!profile,
       restyles: restyles.docs.map(d => ({ id: d.id, ...d.data() })),
