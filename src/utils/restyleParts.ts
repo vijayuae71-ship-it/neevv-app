@@ -65,3 +65,13 @@ export function partsForRoom(type: string, parts: RestyleParts | undefined): Res
   for (const k of roomParts(type)) if (parts?.[k]) out[k] = parts[k];
   return out;
 }
+
+/** The parts shown in two folded groups, so the screen stays short: this room's own items, then floor, walls and lighting. */
+export function partGroups(type: string): { title: string; keys: RestylePartKey[] }[] {
+  const all = roomParts(type);
+  const common = new Set<RestylePartKey>(['floor', 'floorColour', 'wall', 'wallColour', 'lighting', 'tiles']);
+  const own = all.filter(k => !common.has(k) || (k === 'tiles'));
+  const rest = all.filter(k => common.has(k) && k !== 'tiles');
+  const title = type === 'kitchen' ? 'Kitchen units and counter' : type === 'bathroom' ? 'Tiles, vanity and fittings' : 'Furniture and soft furnishings';
+  return [...(own.length ? [{ title, keys: own }] : []), { title: 'Floor, walls and lighting', keys: rest }];
+}

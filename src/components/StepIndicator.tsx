@@ -61,6 +61,9 @@ export const StepIndicator: React.FC<Props> = ({ current, onNavigate, canNavigat
           );
         })}
       </div>
+      <div className="h-0.5 bg-gray-200 shrink-0" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={currentIndex + 1} aria-label={`Step ${currentIndex + 1} of ${STEPS.length}`}>
+        <div className="h-full bg-blue-600 transition-all duration-300" style={{ width: `${((currentIndex + 1) / STEPS.length) * 100}%` }} />
+      </div>
       <style>{`.scrollbar-hide::-webkit-scrollbar { display: none; }`}</style>
     </>
   );

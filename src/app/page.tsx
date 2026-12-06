@@ -692,13 +692,8 @@ const BRAND_GREEN = '#4f6f52';
       return (
         <div className="flex flex-col h-screen bg-white">
           <Navbar showBack />
-          <div className="bg-gray-50 border-b border-gray-200 px-4 py-1.5 text-center">
-            <span className="text-xs text-gray-500">
-              🎨 {roomDesignType.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} Design • {roomDesignWidth}×{roomDesignDepth} ft
-            </span>
-          </div>
           <div className="flex-1 overflow-y-auto">
-            <InteriorDesign layout={selectedLayout} requirements={requirements} />
+            <InteriorDesign layout={selectedLayout} requirements={requirements} roomLabel={`${roomDesignType.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} Design • ${roomDesignWidth}×${roomDesignDepth} ft`} />
           </div>
         </div>
       );

@@ -17,11 +17,13 @@ import { fetchProjectSamples, saveProjectSamples } from '@/utils/projectSamplesC
 interface Props {
   layout: Layout;
   requirements: ProjectRequirements;
+  /** e.g. "Kitchen Design • 10×8 ft"; shown above the cost summary */
+  roomLabel?: string;
 }
 
 type InteriorTab = 'moodboard' | 'drawings' | 'ai_renders' | 'restyle' | 'timeline' | 'cost';
 
-export const InteriorDesign: React.FC<Props> = ({ layout, requirements }) => {
+export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabel }) => {
   const [rooms, setRooms] = useState<RoomInterior[] | null>(null);
   const [activeTab, setActiveTab] = useState<InteriorTab>('moodboard');
 
@@ -92,9 +94,10 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements }) => {
 
   return (
     <div className="relative flex flex-col h-full">
-      {/* Summary bar */}
-      {interiorData && (
+      {/* Summary bar: not on the Restyle tab, which is about the customer's own photos, not this project */}
+      {interiorData && activeTab !== 'restyle' && (
         <div className="bg-gray-100 px-4 py-2 flex flex-wrap items-center gap-4 text-sm border-b border-gray-200 shrink-0">
+          {roomLabel && <span className="text-xs text-gray-500 w-full sm:w-auto">🎨 {roomLabel}</span>}
           <span className="font-semibold text-blue-600">{rooms.length} Rooms Configured</span>
           <span className="text-gray-700">|</span>
           <span>Estimated Cost: <span className="font-bold text-green-600">{fmt(Math.round(interiorData.totalCost * 0.9))} – {fmt(Math.round(interiorData.totalCost * 1.1))}</span> <span className="text-[10px] text-gray-400">(±10%, current market prices)</span></span>
@@ -112,8 +115,10 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements }) => {
       )}
 
       {/* Tab navigation — scrollable on mobile */}
+      <div className="relative shrink-0 border-b border-gray-200">
+      <div className="pointer-events-none absolute right-0 top-0 h-full w-8 bg-gradient-to-l from-white to-transparent z-10 sm:hidden" aria-hidden="true" />
       <div
-        className="scrollbar-hide overflow-x-auto shrink-0 border-b border-gray-200"
+        className="scrollbar-hide overflow-x-auto"
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
       >
         <div className="flex min-w-max px-2 py-2 gap-1">
@@ -134,6 +139,7 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements }) => {
             </button>
           ))}
         </div>
+      </div>
       </div>
       <style>{`.scrollbar-hide::-webkit-scrollbar { display: none; }`}</style>
 
