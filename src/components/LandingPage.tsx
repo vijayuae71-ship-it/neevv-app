@@ -116,11 +116,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   /* Total carousel items = showcase images + 1 interior video */
   const totalSlides = showcaseItems.length + 1;
 
+  // The bottom bar hides while the hero or any in-page "Design my home" button is on screen, so two identical buttons never stack.
   useEffect(() => {
-    const el = heroRef.current;
-    if (!el) return;
-    const obs = new IntersectionObserver((entries) => setHeroVisible(entries[0].isIntersecting), { threshold: 0 });
-    obs.observe(el);
+    const seen = new Set<Element>();
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach(e => { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); });
+      setHeroVisible(seen.size > 0);
+    }, { threshold: 0 });
+    if (heroRef.current) obs.observe(heroRef.current);
+    document.querySelectorAll('[data-cta]').forEach(el => obs.observe(el));
     return () => obs.disconnect();
   }, []);
 
@@ -219,7 +223,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </Reveal>
               <Reveal instant delay={160}>
                 <div className="mt-8 flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                  <button onClick={onGetStarted} className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg text-sm font-bold text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all" style={{ backgroundColor: BRAND }}>
+                  <button data-cta onClick={onGetStarted} className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg text-sm font-bold text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all" style={{ backgroundColor: BRAND }}>
                     Design my home — free <ArrowRight className="w-4 h-4" />
                   </button>
                   <a href="#showcase" className="inline-flex items-center justify-center px-6 py-3.5 rounded-lg text-sm font-bold text-gray-800 border border-gray-800 hover:bg-gray-900 hover:text-white transition-colors">
@@ -338,7 +342,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* SHOWCASE */}
-        <section id="showcase" className="py-14 md:py-18 bg-white">
+        <section id="showcase" className="scroll-mt-16 py-14 md:py-18 bg-white">
           <div className="max-w-6xl mx-auto px-5 md:px-10">
             <Reveal>
               <div className="text-center mb-8">
@@ -387,7 +391,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* HOW IT WORKS */}
-        <section id="how-it-works" className="py-14 md:py-18" style={{ backgroundColor: '#f9faf9' }}>
+        <section id="how-it-works" className="scroll-mt-16 py-14 md:py-18" style={{ backgroundColor: '#f9faf9' }}>
           <div className="max-w-5xl mx-auto px-5 md:px-10">
             <Reveal><div className="text-center mb-10"><h2 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">How it works</h2><p className="mt-2 text-gray-500 text-sm md:text-base">Four simple steps. That&apos;s it.</p></div></Reveal>
             <div className="hidden md:grid grid-cols-4 gap-3">
@@ -417,7 +421,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
             <Reveal delay={350}>
               <div className="mt-8 flex justify-center">
-                <button onClick={onGetStarted} className="inline-flex items-center gap-2 text-sm font-semibold px-6 py-3 rounded-lg text-white shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5" style={{ backgroundColor: BRAND }}>
+                <button data-cta onClick={onGetStarted} className="inline-flex items-center gap-2 text-sm font-semibold px-6 py-3 rounded-lg text-white shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5" style={{ backgroundColor: BRAND }}>
                   Design my home — free <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -426,7 +430,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* DELIVERABLES */}
-        <section id="deliverables" className="py-14 md:py-18 bg-white">
+        <section id="deliverables" className="scroll-mt-16 py-14 md:py-18 bg-white">
           <div className="max-w-4xl mx-auto px-5 md:px-10">
             <Reveal><div className="text-center mb-8"><h2 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">Preliminary documents for professional review</h2><p className="mt-2 text-gray-500 text-sm md:text-base">21+ coordinated drawings from one locked layout</p></div></Reveal>
             <Reveal delay={60}>
@@ -478,7 +482,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </Reveal>
             <Reveal delay={350}>
               <div className="mt-8 flex flex-col items-center gap-3">
-                <button onClick={onGetStarted} className="inline-flex items-center gap-2 text-sm font-bold px-7 py-3.5 rounded-lg shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5 text-white" style={{ backgroundColor: BRAND }}>
+                <button data-cta onClick={onGetStarted} className="inline-flex items-center gap-2 text-sm font-bold px-7 py-3.5 rounded-lg shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5 text-white" style={{ backgroundColor: BRAND }}>
                   Design Your Dream Home — Free <ArrowRight className="w-4 h-4" />
                 </button>
                 <p className="text-xs text-gray-400">Free while in beta • Sign in to save your work</p>
