@@ -37,7 +37,8 @@ export interface Brief {
   bedrooms: number;                       // total incl. master (1–5)
   masterBath: 'attached' | 'separate';
   pooja: boolean; study: boolean;
-  parking: 'Open' | 'Stilt' | 'None';
+  /** 'Side': car in a side yard beside the house, so the house keeps the full plot depth (planner-internal) */
+  parking: 'Open' | 'Stilt' | 'None' | 'Side';
   vastu: boolean;
   fsi?: number;                           // assumed 1.0
   setbacks?: { front: number; rear: number; left: number; right: number }; // metres; assumed defaults
@@ -49,6 +50,7 @@ export interface Brief {
 export const DEFAULT_SETBACKS = { front: 1.5, rear: 1.5, left: 1.0, right: 1.0 };
 export const MIN_PLOT = { widthFt: 30, depthFt: 40, areaSqft: 1200 };
 const CAR_FRONT_M = 5.0; // open depth in front of the building for one car
+const SIDE_CAR_LANE_M = 2.6; // width of a side yard lane for one car (about 2.5 m + clearance)
 
 // ───────── Size table (centre-line metres) by plot band — architect's incremental sizes ─────────
 type Band = 0 | 1 | 2 | 3;
@@ -75,13 +77,15 @@ export interface SiteEnvelope {
 }
 export function siteEnvelope(b: Brief): SiteEnvelope {
   const pw = b.plotWidthFt * FT, pd = b.plotDepthFt * FT, sb = b.setbacks ?? DEFAULT_SETBACKS;
-  const envW = snapDown(pw - sb.left - sb.right), envD = snapDown(pd - sb.front - sb.rear);
+  // a side car bay takes a lane beside the house (width, not depth)
+  const sbEff = b.parking === 'Side' ? { ...sb, left: r2(sb.left + SIDE_CAR_LANE_M) } : sb;
+  const envW = snapDown(pw - sbEff.left - sbEff.right), envD = snapDown(pd - sbEff.front - sbEff.rear);
   const fsi = b.fsi ?? 1.0;
   const carInFront = b.parking === 'Open' && b.plotWidthFt >= 40 && b.plotDepthFt >= 50;
   return {
     plotWm: r2(pw), plotDm: r2(pd), plotSqm: r2(pw * pd), band: bandOf(pw * pd), bandName: BAND_NAME[bandOf(pw * pd)],
-    setbacks: sb, setbackSource: b.setbacks ? 'customer' : 'assumed', envW, envD, fsi, fsiSource: b.fsi !== undefined ? 'customer' : 'assumed',
-    fsiCapSqm: r2(pw * pd * fsi), carInFront, maxDepthWithCar: snapDown(pd - sb.rear - CAR_FRONT_M),
+    setbacks: sbEff, setbackSource: b.setbacks ? 'customer' : 'assumed', envW, envD, fsi, fsiSource: b.fsi !== undefined ? 'customer' : 'assumed',
+    fsiCapSqm: r2(pw * pd * fsi), carInFront, maxDepthWithCar: snapDown(pd - sbEff.rear - CAR_FRONT_M),
   };
 }
 
@@ -595,11 +599,11 @@ function buildCourt(b: Brief, env: SiteEnvelope, v: Variant): Built {
   if (W - xr0 >= 1.0) cells.push({ name: 'Store', kind: 'store', x0: xr0, x1: W, y0: yR, y1: D });
   else cells[cells.length - 1].x1 = W;
   // verandah: full-width front and rear strips, side strips between the columns
-  cells.push({ name: 'Verandah', kind: 'lobby', x0: 0, x1: W, y0: Fd, y1: yc0 });
-  cells.push({ name: 'Verandah', kind: 'lobby', x0: 0, x1: W, y0: yc1, y1: r2(Fd + H) });
-  cells.push({ name: 'Verandah', kind: 'lobby', x0: Lw, x1: r2(Lw + V), y0: yc0, y1: yc1 });
-  cells.push({ name: 'Verandah', kind: 'lobby', x0: r2(W - Lw - V), x1: r2(W - Lw), y0: yc0, y1: yc1 });
-  cells.push({ name: 'Court (open to sky)', kind: 'balcony', x0: r2(Lw + V), x1: r2(W - Lw - V), y0: yc0, y1: yc1 });
+  cells.push({ name: 'Verandah', kind: 'lobby', x0: 0, x1: W, y0: Fd, y1: yc0, open: ['F', 'R'] });
+  cells.push({ name: 'Verandah', kind: 'lobby', x0: 0, x1: W, y0: yc1, y1: r2(Fd + H), open: ['F', 'R'] });
+  cells.push({ name: 'Verandah', kind: 'lobby', x0: Lw, x1: r2(Lw + V), y0: yc0, y1: yc1, open: ['S', 'N', 'F', 'R'] });
+  cells.push({ name: 'Verandah', kind: 'lobby', x0: r2(W - Lw - V), x1: r2(W - Lw), y0: yc0, y1: yc1, open: ['S', 'N', 'F', 'R'] });
+  cells.push({ name: 'Court (open to sky)', kind: 'balcony', x0: r2(Lw + V), x1: r2(W - Lw - V), y0: yc0, y1: yc1, open: ['S', 'N', 'F', 'R'] });
   cells.push(...(leftCol as Cell[]), ...(rightCol as Cell[]));
   // number the bedrooms front to back
   let n = 2;
@@ -861,7 +865,7 @@ export function isSupportedPlot(b: Pick<Brief, 'plotWidthFt' | 'plotDepthFt'>) {
   return b.plotWidthFt >= MIN_PLOT.widthFt && b.plotDepthFt >= MIN_PLOT.depthFt && b.plotWidthFt * b.plotDepthFt >= MIN_PLOT.areaSqft;
 }
 
-export function planHome(b: Brief, opts: { alternatives?: boolean } = {}): PlanResult {
+function planHomeCore(b: Brief, opts: { alternatives?: boolean } = {}): PlanResult {
   const env = siteEnvelope(b);
   const base = { version: ARCHITECT_PLANNER_VERSION, envelope: env };
   if (!isSupportedPlot(b)) {
@@ -988,7 +992,8 @@ export function planHome(b: Brief, opts: { alternatives?: boolean } = {}): PlanR
     const floors = toApp(c.bt, c.v.serviceSide);
     const open = c.bt.floors.flatMap((f) => f.cells.filter((x) => x.kind === 'balcony')).reduce((s, x) => s + (x.x1 - x.x0) * (x.y1 - x.y0), 0);
     const bua = r2(c.bt.W * c.bt.D * c.v.storeys - open);
-    const parkingNote = b.parking === 'None' ? `No car parking requested (${c.bt.frontOpen} m open in front)`
+    const parkingNote = b.parking === 'Side' ? `Car parked in a ${SIDE_CAR_LANE_M} m side yard beside the house; the house keeps the full plot depth`
+      : b.parking === 'None' ? `No car parking requested (${c.bt.frontOpen} m open in front)`
       : env.carInFront && c.bt.frontOpen >= CAR_FRONT_M - 1e-6 ? `Car + two-wheeler in front (${c.bt.frontOpen} m open)`
       : `Two-wheeler only in front (${c.bt.frontOpen} m open) — a car needs a plot at least 40 ft wide and 50 ft deep, or stilt parking with higher FSI`;
     return {
@@ -1032,6 +1037,17 @@ export function planHome(b: Brief, opts: { alternatives?: boolean } = {}): PlanR
   }
   return { ...base, status: 'INFEASIBLE', options: [], checks: [], reasons, alternatives,
     verdict: `Your ${b.bedrooms}BHK does not fit this plot under the current assumptions. Nothing has been removed — please choose one of the options below.` };
+}
+
+/** Plans the home. A car bay in front takes house depth, so when the car can sit in a side yard instead, that arrangement is offered. The front-bay plan is the fallback. */
+export function planHome(b: Brief, opts: { alternatives?: boolean } = {}): PlanResult {
+  const main = planHomeCore(b, opts);
+  if (b.parking !== 'Open' || !siteEnvelope(b).carInFront) return main;
+  const side = planHomeCore({ ...b, parking: 'Side' }, { alternatives: false });
+  if (side.status !== 'OK') return main;
+    // the car stays out of the house: the side-yard arrangement is offered whenever it passes every check
+  const note = 'Car parking is in a side yard beside the house, so the house keeps its full depth.';
+  return { ...side, verdict: side.verdict ? `${side.verdict} ${note}` : note };
 }
 
 /** @internal test hook */

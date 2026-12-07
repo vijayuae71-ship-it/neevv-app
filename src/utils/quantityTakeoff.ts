@@ -81,7 +81,10 @@ export function computeTakeoff(layout: Layout, opts: { floorHeightM?: number; be
         { side: 'y0', len: r.width, onBoundary: isOn(r.y, 0) },
         { side: 'y1', len: r.width, onBoundary: isOn(r.y + r.depth, D) },
       ];
+      // an edge the room is open across (verandah to court, living to verandah) is not a wall
+      const faceOf: Record<string, string> = { x0: 'left', x1: 'right', y0: 'front', y1: 'rear' };
       for (const e of edges) {
+        if (r.openTo?.includes(faceOf[e.side] as any)) continue;
         if (e.onBoundary) { if (r.type === 'balcony') balc += e.len; else ext += e.len; continue; }
         const sh = Math.min(e.len, sharedLength(r, rooms, e.side));
         intShared += sh;

@@ -225,7 +225,9 @@ export function calculateBOQ(
 
   // ────── FINISHING ──────
   const paintArea = Math.round(takeoff.internalPlasterSqM + takeoff.ceilingSqM);
-  const flooringArea = Math.round(takeoff.floorFinish.vitrifiedSqM);
+  // courtyard verandah: a covered walkway, finished in Kota stone rather than vitrified tile
+  const verandahArea = +allRooms.filter(r => /^Verandah$/.test(r.name)).reduce((s2, r) => s2 + r.width * r.depth, 0).toFixed(1);
+  const flooringArea = Math.max(0, Math.round(takeoff.floorFinish.vitrifiedSqM - verandahArea));
 
   // ────── WET AREAS ──────
   const toilets = allRooms.filter(r => r.type === 'toilet');
@@ -368,12 +370,13 @@ export function calculateBOQ(
 
   // E. FLOORING & TILING
   add('Vitrified Tile Flooring (600×600)', flooringArea, 'm²', 1150, 'finishing', 'Rooms excl. wet areas, stair & balcony');
+  if (verandahArea > 0) add('Kota Stone Flooring (verandah)', verandahArea, 'm²', 950, 'finishing', 'Covered courtyard verandah, 1200 mm wide, round the court');
   add('Anti-Skid Tiles – Bath & Utility Floor', takeoff.floorFinish.antiSkidSqM, 'm²', 900, 'finishing', 'Matt 300×300');
   add(`Bath Wall Tiles (up to ${ctx?.bathTileHeightM ?? 2.1} m)`, takeoff.bathWallTileSqM, 'm²', 900, 'finishing', 'Bath perimeters × tile height, less door');
   add('Kitchen Dado Tiles (600mm above counter)', takeoff.kitchenDadoSqM, 'm²', 900, 'finishing', 'Along counter length');
   add('Kitchen Counter Granite Slab', takeoff.kitchenCounterRmt, 'Rmt', 4000, 'finishing', '20mm, 600mm deep, polished');
   add('Staircase Treads & Risers – Granite', takeoff.floorFinish.stairTreads, 'nos', 2200, 'finishing', 'Polished granite, 1.0 m wide');
-  add('Balcony / Sit-out – Rustic Tiles', takeoff.floorFinish.balconySqM, 'm²', 900, 'finishing', 'Anti-skid rustic');
+  add('Balcony / Sit-out / Court – Rustic Tiles', takeoff.floorFinish.balconySqM, 'm²', 900, 'finishing', 'Anti-skid rustic (courtyard paving is counted here)');
   add('Threshold & Door Frame Grouting', doorCount, 'nos', 600, 'finishing', 'Granite threshold');
 
   // F. PAINTING
