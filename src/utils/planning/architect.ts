@@ -99,7 +99,9 @@ export interface Variant { storeys: 1 | 2; serviceSide: 'left' | 'right'; compac
   /** narrow or deep plots: ladder of rooms down a central passage (see buildLong) */
   long?: boolean;
   /** long plan without an internal stair (terrace reached by an external stair) */
-  noStair?: boolean }
+  noStair?: boolean;
+  /** single storey with rooms round an open court and a covered verandah (see buildCourt) */
+  courtyard?: boolean }
 
 const KIND_TO_TYPE: Record<Kind, RoomType> = {
   kitchen: 'kitchen', utility: 'utility', stair: 'staircase', living: 'hall', dining: 'dining', hall: 'hall', lobby: 'passage',
@@ -158,6 +160,7 @@ function placeFront(env: SiteEnvelope, D: number): number {
 
 function build(b: Brief, env: SiteEnvelope, v: Variant): Built {
   if (v.long) return buildLong(b, env, v);
+  if (v.courtyard) return buildCourt(b, env, v);
   const k = env.band, B = b.bedrooms, notes: string[] = [];
   const fail = (m: string): Built => ({ W: 0, D: 0, floors: [], notes, failures: [m], frontOpen: 0 });
   const two = v.storeys === 2;
@@ -511,6 +514,101 @@ function buildLong(b: Brief, env: SiteEnvelope, v: Variant): Built {
   return { W, D, floors, notes, failures: [], frontOpen: placeFront(env, D) };
 }
 
+// ───────── Courtyard plan (single storey, wider plots) ─────────
+// Rooms ring an open-to-sky court. A covered verandah (lobby) runs round the court: full-width strips at the front and rear
+// and side strips between the columns. Every room opens onto the verandah, so no corridor is needed.
+// Front band: living + dining. Rear band: master suite, attached bath, common bath, store.
+// Side columns: bedrooms on the right; kitchen, common bath(s) and any remaining bedrooms on the left.
+const VERANDAH_M = 1.2;
+const COURT_MIN_M = 3.0;
+function buildCourt(b: Brief, env: SiteEnvelope, v: Variant): Built {
+  const k = env.band, B = b.bedrooms, notes: string[] = [];
+  const fail = (m: string): Built => ({ W: 0, D: 0, floors: [], notes, failures: [m], frontOpen: 0 });
+  if (v.storeys !== 1) return fail('Courtyard plan is single storey for now');
+  if (B < 2) return fail('Courtyard plan is for two or more bedrooms');
+  const V = VERANDAH_M;
+  const W = snapDown(env.envW);
+  if (W < 11.4 - 1e-6) return fail(`Courtyard plan needs ${11.4} m buildable width; only ${env.envW} m is buildable`);
+  if (W > 18.5 + 1e-6) return fail("Courtyard plan is designed for plots up to about 18 m buildable width");
+  // side columns wide enough for a bedroom; the court keeps at least COURT_MIN_M
+  const Lw = snap(Math.max(3.0, Math.min(4.2, (W - 2 * V - COURT_MIN_M) / 2)));
+  const Cw = r2(W - 2 * Lw - 2 * V);
+  if (Cw < COURT_MIN_M - 1e-6) return fail(`Court of ${Cw} m is too narrow; the plot needs a wider frontage`);
+  const Fd = SZ.livingD[k], Rd = [3.6, 3.7, 3.9, 4.2][k];
+  const Dcap = env.carInFront ? Math.min(env.envD, env.maxDepthWithCar) : env.envD;
+  const H = snapDown(Dcap - Fd - Rd);              // front verandah, columns + court, rear verandah
+  const Hc = r2(H - 2 * V);                        // the court and side columns
+  if (Hc < COURT_MIN_M - 1e-6) return fail(`Court of ${r2(Hc)} m deep is too short; the plot needs more depth`);
+  const D = r2(Fd + H + Rd);
+  if (W * D - Cw * Hc > env.fsiCapSqm + 0.05) return fail(`FSI ${env.fsi}: the courtyard plan needs ${r2(W * D - Cw * Hc)} m² built-up; FSI allows ${r2(env.fsiCapSqm)} m²`);
+
+  // ── What goes where ──
+  const nb = B - 1;                                  // bedrooms besides the master
+  const cb = Math.max(1, Math.ceil(nb / 2));         // common baths (the master has its own)
+  const Mw = snap(Math.min(W - 2.0, 5.6)), MB = 2.0, CB = 2.0;
+  const cbRear = W - Mw - MB >= CB + 1.0 - 1e-6 ? 1 : 0;   // one common bath in the rear band when it fits
+  const cbSide = cb - cbRear;
+  const bedMin = SZ.min.bedW, bedT = 3.5, kd = SZ.kitchenD[k];
+  const nbRight = Math.min(nb, Math.floor(Hc / bedT + 1e-6));
+  const nbLeft = nb - nbRight;
+  if (kd + cbSide * 2.4 + nbLeft * bedMin > Hc + 1e-6) return fail(`The side columns need ${r2(kd + cbSide * 2.4 + nbLeft * bedMin)} m depth; only ${r2(Hc)} m is available`);
+  type Sl = { name: string; kind: Kind; min: number; target: number; cap: number; weight: number };
+  const bedSl = (): Sl => ({ name: 'Bedroom', kind: 'bedroom', min: bedMin, target: bedT, cap: 4.4, weight: 1 });
+  const leftSlots: Sl[] = [{ name: 'Kitchen', kind: 'kitchen', min: 2.4, target: kd, cap: Math.max(kd + 0.4, 5.0), weight: 1 }];
+  for (let i = 0; i < cbSide; i++) leftSlots.push({ name: 'Common bath', kind: 'bath', min: 2.4, target: 2.4, cap: 2.6, weight: 0.1 });
+  for (let i = 0; i < nbLeft; i++) leftSlots.push(bedSl());
+  const rightSlots: Sl[] = Array.from({ length: nbRight }, bedSl);
+
+  const yc0 = r2(Fd + V), yc1 = r2(Fd + H - V);    // the columns and court run between the two verandah strips
+  const column = (slots: Sl[], x0: number, x1: number): Cell[] | string => {
+    const out: Cell[] = [];
+    const sl: Sl[] = [...slots, { name: 'Store', kind: 'store', min: 0, target: 0, cap: 99, weight: 0.01 }];
+    const d = distribute(Hc, sl);
+    if (!d) return 'A side column of the courtyard plan does not fit';
+    let y = yc0;
+    sl.forEach((s, i) => {
+      const y1 = i === sl.length - 1 ? yc1 : r2(y + d[i]);
+      if (y1 - y < 0.05) return;
+      if (s.kind === 'store' && y1 - y < 1.0 && out.length) { out[out.length - 1].y1 = y1; }
+      else out.push({ name: s.name, kind: s.kind, x0, x1, y0: r2(y), y1 });
+      y = y1;
+    });
+    if (out.length) out[out.length - 1].y1 = yc1;      // the column ends exactly on the verandah line
+    return out;
+  };
+  const leftCol = column(leftSlots, 0, Lw), rightCol = column(rightSlots, r2(W - Lw), W);
+  if (typeof leftCol === 'string') return fail(leftCol);
+  if (typeof rightCol === 'string') return fail(rightCol);
+
+  const cells: Cell[] = [];
+  // front band
+  const Lf = snap(Math.min(W - 2.6, Math.max(4.0, W * 0.55)));
+  cells.push({ name: 'Living', kind: 'living', x0: 0, x1: Lf, y0: 0, y1: Fd });
+  cells.push({ name: 'Dining', kind: 'dining', x0: Lf, x1: W, y0: 0, y1: Fd });
+  if (b.pooja) cells.push({ name: 'Pooja niche', kind: 'pooja_niche', x0: r2(Lf - 0.8), x1: Lf, y0: 0, y1: 0.8 });
+  // rear band
+  const yR = r2(Fd + H);
+  cells.push({ name: 'Master bedroom', kind: 'master', x0: 0, x1: Mw, y0: yR, y1: D });
+  cells.push({ name: 'Master bath', kind: 'mbath', x0: Mw, x1: r2(Mw + MB), y0: yR, y1: D });
+  let xr0 = r2(Mw + MB);
+  if (cbRear) { cells.push({ name: 'Common bath', kind: 'bath', x0: xr0, x1: r2(xr0 + CB), y0: yR, y1: D }); xr0 = r2(xr0 + CB); }
+  if (W - xr0 >= 1.0) cells.push({ name: 'Store', kind: 'store', x0: xr0, x1: W, y0: yR, y1: D });
+  else cells[cells.length - 1].x1 = W;
+  // verandah: full-width front and rear strips, side strips between the columns
+  cells.push({ name: 'Verandah', kind: 'lobby', x0: 0, x1: W, y0: Fd, y1: yc0 });
+  cells.push({ name: 'Verandah', kind: 'lobby', x0: 0, x1: W, y0: yc1, y1: r2(Fd + H) });
+  cells.push({ name: 'Verandah', kind: 'lobby', x0: Lw, x1: r2(Lw + V), y0: yc0, y1: yc1 });
+  cells.push({ name: 'Verandah', kind: 'lobby', x0: r2(W - Lw - V), x1: r2(W - Lw), y0: yc0, y1: yc1 });
+  cells.push({ name: 'Court (open to sky)', kind: 'balcony', x0: r2(Lw + V), x1: r2(W - Lw - V), y0: yc0, y1: yc1 });
+  cells.push(...(leftCol as Cell[]), ...(rightCol as Cell[]));
+  // number the bedrooms front to back
+  let n = 2;
+  for (const c of cells.filter((x) => x.kind === 'bedroom').sort((a, c) => a.y0 - c.y0 || a.x0 - c.x0)) c.name = `Bedroom ${n++}`;
+  notes.push(`Courtyard plan: rooms ring an open court of about ${r2(Cw)} × ${r2(Hc)} m. A ${V} m covered verandah runs round it and every room opens onto it, so there are no corridors and every room has light from the court.`);
+  notes.push('Single storey. The court gives daylight and air to the centre of the house and keeps the Brahmasthan open (Vastu).');
+  return { W, D, floors: [{ label: 'GROUND FLOOR', cells }], notes, failures: [], frontOpen: placeFront(env, D) };
+}
+
 // ───────── Checks (computer) ─────────
 function clearOf(c: Cell, W: number, D: number) {
   const ded = (side: 'S' | 'N' | 'F' | 'R', edge: boolean) => (c.kind === 'balcony' ? 0 : edge ? EXT : c.open?.includes(side) ? 0 : INT);
@@ -794,6 +892,22 @@ export function planHome(b: Brief, opts: { alternatives?: boolean } = {}): PlanR
       cands.push({ bt, v, checks, vastu, sig, geo: geo.slice(geo.indexOf('|') + 1) });
     }
   }
+  // Courtyard house: offered alongside the zoned plans on wider plots (it does not replace them)
+  if (storeyList.includes(1)) {
+    const v: Variant = { storeys: 1, serviceSide: 'left', courtyard: true };
+    const bt = build(b, env, v);
+    if (bt.failures.length) fails.push(`Courtyard: ${bt.failures[0]}`);
+    else {
+      const checks = checkPlan(bt, env, b);
+      const err = checks.find((c) => c.status === 'ERROR');
+      if (err) fails.push(`Courtyard: ${err.item} (${err.detail})`);
+      else {
+        const rooms = toApp(bt, 'left').flatMap((f) => f.rooms);
+        const vastu = b.vastu ? calculateVastuScore(rooms, bt.W, bt.D, b.facing).score : 0;
+        cands.push({ bt, v, checks, vastu, sig: '1|Y|C|P', geo: `court|${bt.W}x${bt.D}` });
+      }
+    }
+  }
   // Nothing in the regular schemes fits (typically a narrow or deep plot): try the long-plot ladder plan
   if (!cands.length) {
     for (const storeys of storeyList) for (const noStair of (storeys === 1 ? [false, true] : [false])) for (const serviceSide of ['left', 'right'] as const) {
@@ -865,8 +979,8 @@ export function planHome(b: Brief, opts: { alternatives?: boolean } = {}): PlanR
   const sigCount = (sig: string) => chosen.filter((c) => c.sig === sig).length;
   // serviceSide 'left' = kitchen at x = 0 in the app frame (seen from inside, facing the road) → on the RIGHT seen from the road
   const sideNote = (v: Variant) => `kitchen & stair on the ${v.serviceSide === 'left' ? 'right' : 'left'} (seen from the road)`;
-  const schemeName = (v: Variant) => v.long ? `Long-plot plan${v.noStair ? ' · external terrace stair' : ''}` : [v.compact ? 'Compact hall plan' : 'Zoned plan', v.openHall && !v.compact ? 'open living-dining' : '', v.bedsUp ? 'all bedrooms upstairs' : (v.storeys === 2 ? 'parents\u2019 room on ground floor' : '')].filter(Boolean).join(' · ');
-  const schemeNote = (v: Variant) => v.long ? 'Long-plot plan: for narrow or deep plots. Kitchen and living at the front, a central passage with bedrooms on both sides, the master suite across the rear.' : (v.compact ? 'Compact hall plan: no middle band — the stair sits behind the kitchen and the hall leads straight to the bedrooms (least circulation).'
+  const schemeName = (v: Variant) => v.courtyard ? 'Courtyard plan' : v.long ? `Long-plot plan${v.noStair ? ' · external terrace stair' : ''}` : [v.compact ? 'Compact hall plan' : 'Zoned plan', v.openHall && !v.compact ? 'open living-dining' : '', v.bedsUp ? 'all bedrooms upstairs' : (v.storeys === 2 ? 'parents\u2019 room on ground floor' : '')].filter(Boolean).join(' · ');
+  const schemeNote = (v: Variant) => v.courtyard ? 'Courtyard plan: rooms ring an open court with a covered verandah on all sides, so every room has light and air from the court and no corridor is needed.' : v.long ? 'Long-plot plan: for narrow or deep plots. Kitchen and living at the front, a central passage with bedrooms on both sides, the master suite across the rear.' : (v.compact ? 'Compact hall plan: no middle band — the stair sits behind the kitchen and the hall leads straight to the bedrooms (least circulation).'
     : v.openHall ? 'Zoned plan with one open living-dining hall instead of separate living and dining rooms.'
     : 'Zoned plan: living and dining at the front, stair and lobby in the middle, bedrooms at the rear.')
     + (v.bedsUp ? ' All bedrooms are on the upper floor; the ground floor keeps a guest room / study.' : '');
@@ -878,7 +992,7 @@ export function planHome(b: Brief, opts: { alternatives?: boolean } = {}): PlanR
       : env.carInFront && c.bt.frontOpen >= CAR_FRONT_M - 1e-6 ? `Car + two-wheeler in front (${c.bt.frontOpen} m open)`
       : `Two-wheeler only in front (${c.bt.frontOpen} m open) — a car needs a plot at least 40 ft wide and 50 ft deep, or stilt parking with higher FSI`;
     return {
-      id: `${c.v.storeys === 1 ? 'G' : 'G1'}-${c.v.long ? (c.v.noStair ? 'long-nostair' : 'long') : c.v.compact ? 'compact' : c.v.bedsUp ? 'bedsup' : c.v.openHall ? 'openhall' : 'zoned'}-${c.v.serviceSide}`,
+      id: `${c.v.storeys === 1 ? 'G' : 'G1'}-${c.v.courtyard ? 'courtyard' : c.v.long ? (c.v.noStair ? 'long-nostair' : 'long') : c.v.compact ? 'compact' : c.v.bedsUp ? 'bedsup' : c.v.openHall ? 'openhall' : 'zoned'}-${c.v.serviceSide}`,
       title: `${c.v.storeys === 1 ? 'Single storey' : 'G+1'} · ${schemeName(c.v)}${sigCount(c.sig) > 1 ? ` · ${sideNote(c.v)}` : ''}`,
       storeys: c.v.storeys, serviceSide: c.v.serviceSide, widthM: c.bt.W, depthM: c.bt.D, floors,
       builtUpSqm: bua, builtUpSqft: Math.round(bua * SQFT), fsiUsed: r2(bua / env.plotSqm), frontOpenM: c.bt.frontOpen, parkingNote,
