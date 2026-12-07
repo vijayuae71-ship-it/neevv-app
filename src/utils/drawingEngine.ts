@@ -2412,7 +2412,13 @@ function sitePlan(k: Context): void {
   label(c, `MAIN GATE ${gateW / 1000} m`, g1 + 8, P.y + 16, 12, 'left', COLORS.text, true);
   // driveway / parking in the front open space
   const frontOpen = g.setbacks.front;
-  if (frontOpen >= 1200) {
+  // Side-yard car: a 2.6 m lane beside the house (left, as planned), car bay about 4.5 m long from the front building line.
+  if (L.parkingMode === 'Side') {
+    const lane = 2600, carLen = 4500;
+    const bay = box(k, { x: b.x - lane, y: b.y, w: lane, h: Math.min(carLen, b.h) });
+    drawRect(c, bay.x, bay.y, bay.w, bay.h, { fill: '#f3efe6', stroke: COLORS.grid, weight: 1, dash: [6, 4] });
+    label(c, 'CAR', bay.x + bay.w / 2, bay.y + bay.h / 2, 11, 'center', COLORS.dim, true);
+  } else if (frontOpen >= 1200) {
     const dw = Math.min(gateW, 3000), dx = clamp(gateC - dw / 2, fp.x + cw, fp.x + fp.w - cw - dw);
     const d = box(k, { x: dx, y: fp.y + cw, w: dw, h: Math.max(0, b.y - fp.y - cw) });
     drawRect(c, d.x, d.y, d.w, d.h, { fill: '#f3efe6', stroke: COLORS.grid, weight: 1, dash: [6, 4] });

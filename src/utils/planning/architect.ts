@@ -710,7 +710,7 @@ export function briefAreaSqm(b: Brief, env: SiteEnvelope, storeys: number): numb
 export interface PlanOption {
   id: string; title: string; storeys: 1 | 2; serviceSide: 'left' | 'right';
   widthM: number; depthM: number; floors: { floor: number; label: string; rooms: Room[] }[];
-  builtUpSqm: number; builtUpSqft: number; fsiUsed: number; frontOpenM: number; parkingNote: string;
+  builtUpSqm: number; builtUpSqft: number; fsiUsed: number; frontOpenM: number; parkingNote: string; parkingMode: Brief['parking'];
   vastuScore: number; checks: PlanCheck[]; notes: string[]; recommended: boolean;
   openings: PlanOpening[]; structuralGrid: { xs: number[]; ys: number[] };
 }
@@ -1000,7 +1000,7 @@ function planHomeCore(b: Brief, opts: { alternatives?: boolean } = {}): PlanResu
       id: `${c.v.storeys === 1 ? 'G' : 'G1'}-${c.v.courtyard ? 'courtyard' : c.v.long ? (c.v.noStair ? 'long-nostair' : 'long') : c.v.compact ? 'compact' : c.v.bedsUp ? 'bedsup' : c.v.openHall ? 'openhall' : 'zoned'}-${c.v.serviceSide}`,
       title: `${c.v.storeys === 1 ? 'Single storey' : 'G+1'} · ${schemeName(c.v)}${sigCount(c.sig) > 1 ? ` · ${sideNote(c.v)}` : ''}`,
       storeys: c.v.storeys, serviceSide: c.v.serviceSide, widthM: c.bt.W, depthM: c.bt.D, floors,
-      builtUpSqm: bua, builtUpSqft: Math.round(bua * SQFT), fsiUsed: r2(bua / env.plotSqm), frontOpenM: c.bt.frontOpen, parkingNote,
+      builtUpSqm: bua, builtUpSqft: Math.round(bua * SQFT), fsiUsed: r2(bua / env.plotSqm), frontOpenM: c.bt.frontOpen, parkingNote, parkingMode: b.parking,
       vastuScore: b.vastu ? c.vastu : -1, checks: c.checks, notes: [schemeNote(c.v), ...(sigCount(c.sig) > 1 ? [`Orientation: ${sideNote(c.v)}.`] : []), ...c.bt.notes], recommended: i === 0,
       ...appOpeningsAndGrid(c.bt, c.v.serviceSide, floors),
     };
