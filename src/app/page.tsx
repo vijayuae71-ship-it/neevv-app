@@ -1003,7 +1003,7 @@ const BRAND_GREEN = '#4f6f52';
               <IsometricView layout={selectedLayout} requirements={requirements} structuralResult={structuralResult} />
             )}
             {step === 'working' && selectedLayout && requirements && (
-              <WorkingDrawings layout={selectedLayout} requirements={requirements} boq={boq} onDrawingGenerated={handleDrawingGenerated} structuralResult={structuralResult} bbsResult={bbsResult} statusBadge={statusBadge} />
+              <WorkingDrawings layout={selectedLayout} requirements={requirements} boq={boq} onDrawingGenerated={handleDrawingGenerated} structuralResult={structuralResult} bbsResult={bbsResult} statusBadge={statusBadge} onLookChange={(seed) => setSelectedLayout((l) => (l ? { ...l, designSeed: seed } : l))} />
             )}
             {step === 'rates' && selectedLayout && requirements && (
               <RateSheet

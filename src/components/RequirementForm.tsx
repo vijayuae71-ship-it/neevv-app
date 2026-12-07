@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { supportedBedrooms, MAX_BEDROOMS } from '../utils/layoutGenerator';
 import { ProjectRequirements, FloorProgram, Facing, ParkingType, BudgetRange, ArchitecturalStyle } from '../types';
 import { MapPin, Ruler, Home, Compass, Car, Star, IndianRupee, Palette } from 'lucide-react';
 import { BUILDING_TYPES, COUNTRIES, DESIGN_STYLES, REGIONS, type BuildingType, type DesignStyleId, type Region } from '../utils/designStyles';
@@ -51,7 +52,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
   const [fsi, setFsi] = useState(initialValues?.fsi ?? 1.0);
   const [parking, setParking] = useState<ParkingType>(initialValues?.parkingType ?? 'Open');
   const initialBeds = initialValues?.bedroomsTotal ?? ((initialValues?.floors ?? []).reduce((s, f) => s + (f.bedrooms || 0), 0) || 2);
-  const [bedrooms, setBedrooms] = useState<number>(Math.max(1, Math.min(4, initialBeds)));
+  const [bedrooms, setBedrooms] = useState<number>(Math.max(1, Math.min(MAX_BEDROOMS, initialBeds)));
   const [masterBath, setMasterBath] = useState<'attached' | 'separate'>(initialValues?.masterBath ?? 'attached');
   const [pooja, setPooja] = useState<boolean>(initialValues?.wantsPuja ?? true);
   const [study, setStudy] = useState<boolean>(initialValues?.wantsStudy ?? false);
@@ -66,6 +67,17 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
   const setbacksInvalid = Object.values(setbacks).some((v) => !(v >= 0 && v <= 10));
   const plotInvalid = !(plotW > 0 && plotD > 0 && plotW <= 300 && plotD <= 300);
   const setbacksCustom = (Object.keys(SETBACK_DEFAULTS) as (keyof typeof SETBACK_DEFAULTS)[]).some((k) => Math.abs(setbacks[k] - SETBACK_DEFAULTS[k]) > 1e-9);
+  const supported = useMemo(() => {
+    if (plotTooSmall || plotInvalid) return [1, 2, 3, 4, 5, 6];
+    try {
+      return supportedBedrooms({ city, state, plotWidthFt: plotW, plotDepthFt: plotD, facing, vastuCompliance: vastu, parkingType: parking, fsi, masterBath, wantsPuja: pooja, wantsStudy: study,
+        floorsPreference: floorsPref, setbacks: setbacksCustom ? setbacks : undefined, buildingType: buildingType === 'independent' ? undefined : buildingType, floors: [], country: 'IN' } as any);
+    } catch { return [1, 2, 3, 4, 5, 6]; }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plotW, plotD, facing, vastu, parking, fsi, masterBath, pooja, study, floorsPref, setbacks, buildingType, plotTooSmall, plotInvalid]);
+  useEffect(() => {
+    if (supported.length && !supported.includes(bedrooms)) setBedrooms([...supported].reverse().find((n) => n <= bedrooms) ?? supported[0]);
+  }, [supported, bedrooms]);
 
   const handleSubmit = () => {
     if (plotInvalid || fsiInvalid || setbacksInvalid || plotTooSmall) return;
@@ -319,12 +331,16 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
           <div>
             <label className="text-xs text-gray-600 mb-1 block">Bedrooms (total, including master)</label>
             <div className="flex gap-2">
-              {[1, 2, 3, 4].map((n) => (
-                <button key={n} className={`btn btn-sm flex-1 ${bedrooms === n ? 'btn-primary' : 'btn-outline'}`} onClick={() => setBedrooms(n)}>
+              {Array.from({ length: MAX_BEDROOMS }, (_, i) => i + 1).map((n) => (
+                <button key={n} disabled={!plotTooSmall && !plotInvalid && !supported.includes(n)} title={!supported.includes(n) ? 'Not possible on this plot size yet' : undefined}
+                  className={`btn btn-sm flex-1 px-1 ${bedrooms === n ? 'btn-primary' : 'btn-outline'}`} onClick={() => setBedrooms(n)}>
                   {n} BHK
                 </button>
               ))}
             </div>
+            {!plotTooSmall && !plotInvalid && supported.length > 0 && supported.length < MAX_BEDROOMS && (
+              <p className="mt-1 text-[11px] text-gray-500">This plot fits up to {Math.max(...supported)} bedrooms. Greyed options need a bigger or wider plot.</p>
+            )}
           </div>
           <div>
             <label className="text-xs text-gray-600 mb-1 block">Master bedroom bathroom</label>

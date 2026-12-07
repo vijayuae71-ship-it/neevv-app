@@ -12,7 +12,8 @@ import { applyTextOverlay, OVERLAY_DRAWING_TYPES } from '../utils/textOverlay';
 import { toOverlayData, type StructuralOverlayData } from '../utils/textOverlay';
 import { authFetch } from '@/utils/authFetch';
 import { getCachedDrawing, setCachedDrawing, getAllCachedDrawings, clearCachedDrawings, migrateFromLocalStorage } from '../utils/drawingCache';
-import { buildDrawingPrompt, DrawingType as ApiDrawingType, StructuralPromptData } from '../utils/drawingPrompts';
+import { buildDrawingPrompt, DrawingType as ApiDrawingType, StructuralPromptData, type DesignSeed } from '../utils/drawingPrompts';
+import ElevationLookPicker from './ElevationLookPicker';
 import { generateProgrammaticDrawing, PROGRAMMATIC_TYPES, sheetNumber } from '../utils/drawingEngine';
 import { tagToProject } from '@/utils/projectAssetsClient';
 import { useActiveProjectId } from '@/utils/activeProject';
@@ -27,6 +28,8 @@ interface Props {
   structuralResult?: any;
   bbsResult?: any;
   statusBadge?: React.ReactNode;
+  /** Called when the customer picks a different elevation look; the parent stores it on the layout. */
+  onLookChange?: (seed: DesignSeed) => void;
 }
 
 type DrawingType =
@@ -96,7 +99,7 @@ const FLOOR_SPECIFIC: DrawingType[] = ['workingPlan', 'electrical', 'plumbing', 
 /** Shown only for office buildings. */
 const OFFICE_ONLY: DrawingType[] = ['officeFurniture', 'hvac', 'fireSafety'];
 
-export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, onDrawingGenerated, structuralResult, bbsResult, statusBadge }) => {
+export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, onDrawingGenerated, structuralResult, bbsResult, statusBadge, onLookChange }) => {
   const structuralOverlay = useMemo(() => {
     if (!structuralResult) return undefined;
     try {
@@ -164,6 +167,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
   /* Load cached drawings for this project on mount */
   useEffect(() => {
     const loadCache = async () => {
+      setAiImages({}); // a different look is a different set of drawings
       // One-time migration from localStorage to IndexedDB
       await migrateFromLocalStorage('neevv-drawings-');
       try {
@@ -502,6 +506,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
           {generatedCount}/{totalDrawings} generated
         </span>
         {statusBadge}
+        {onLookChange && !office && <ElevationLookPicker seed={layout.designSeed} onChange={onLookChange} />}
         <div className="w-20 shrink-0 bg-gray-200 rounded-full h-1.5">
           <div className="bg-green-500 h-1.5 rounded-full transition-all" style={{ width: `${(generatedCount / totalDrawings) * 100}%` }} />
         </div>

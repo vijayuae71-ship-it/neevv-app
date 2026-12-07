@@ -11,12 +11,13 @@ import { calculateVastuScore } from './vastuEngine';
 import { applyBuildingType } from './designStyles';
 
 const SQFT = 10.7639;
+export const MAX_BEDROOMS = 6;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export function briefFromRequirements(req0: ProjectRequirements): Brief {
   const req = applyBuildingType(req0);
   const fromFloors = (req.floors ?? []).reduce((s, f) => s + (f.bedrooms || 0), 0);
-  const bedrooms = Math.max(1, Math.min(4, Math.round(req.bedroomsTotal ?? (fromFloors || 2))));
+  const bedrooms = Math.max(1, Math.min(MAX_BEDROOMS, Math.round(req.bedroomsTotal ?? (fromFloors || 2))));
   return {
     plotWidthFt: req.plotWidthFt, plotDepthFt: req.plotDepthFt, facing: req.facing, bedrooms,
     masterBath: req.masterBath ?? 'attached',
@@ -102,4 +103,13 @@ export function requirementsForLayout(req: ProjectRequirements, layout: Layout):
   }));
   const bedroomsTotal = floors.reduce((s, f) => s + f.bedrooms, 0);
   return { ...req, floors, bedroomsTotal };
+}
+
+/** Which bedroom counts (1 to MAX_BEDROOMS) the planner can design for this plot and brief. */
+export function supportedBedrooms(req: ProjectRequirements): number[] {
+  const out: number[] = [];
+  for (let n = 1; n <= MAX_BEDROOMS; n++) {
+    try { if (generateLayouts({ ...req, bedroomsTotal: n }).length > 0) out.push(n); } catch { /* unsupported */ }
+  }
+  return out;
 }
