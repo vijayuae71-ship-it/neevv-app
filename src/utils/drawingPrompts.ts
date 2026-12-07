@@ -197,6 +197,32 @@ export function generateDesignSeed(): DesignSeed {
   };
 }
 
+/** Named elevation looks a customer can pick. Each fully fixes the "design DNA", so the same pick gives the same brief every time. */
+export const LOOK_PRESETS: { id: string; name: string; blurb: string; seed: Omit<DesignSeed, 'seedId'> }[] = [
+  { id: 'warm', name: 'Warm contemporary', blurb: 'Cream walls, terracotta and wood, flat roof',
+    seed: { palette: 'Warm Earth: cream walls, terracotta accents, wooden brown frames, burnt sienna highlights', facade: 'Asymmetric: larger window grouping on left, cantilevered box element on right, recessed entrance', windows: 'Large fixed panes with slim operable side lights, minimal mullions', landscape: 'Tropical lush: palm trees, flowering shrubs, paved driveway with grass pavers, compound wall with creeper', roof: 'Flat roof with concealed parapet, clean horizontal skyline, parapet coping detail' } },
+  { id: 'nordic', name: 'Nordic minimal', blurb: 'White, charcoal trim and oak, clean lines',
+    seed: { palette: 'Nordic Minimal: pure white walls, charcoal trim, natural oak wood, matte black metal accents', facade: 'Horizontal Bands: continuous window bands with solid spandrel panels between floors, floating slab look', windows: 'Floor-to-ceiling sliding doors at living, punched square windows elsewhere', landscape: 'Japanese minimal: gravel path, single feature tree, stepping stones, bamboo screening', roof: 'Mono-pitch sloped roof (5°) with visible edge, modern asymmetric look' } },
+  { id: 'coastal', name: 'Coastal modern', blurb: 'Off-white, slate blue and teak, airy openings',
+    seed: { palette: 'Cool Coastal: off-white walls, sea-grey stone cladding, teak window frames, slate blue accents', facade: 'Stacked Volumes: ground floor recessed, first floor projected creating covered porch, vertical emphasis', windows: 'Juliet balcony french doors at bedrooms, triple pane at living, clerestory at staircase', landscape: 'Canopy garden: large shade tree at entrance, flowering ground cover, natural stone path', roof: 'Combination: flat main roof with pitched element over staircase/entrance canopy' } },
+  { id: 'classic', name: 'Classic formal', blurb: 'Symmetric, ivory and brass, traditional windows',
+    seed: { palette: 'Desert Sand: sandstone beige walls, dark brown wood, brass metal accents, ivory trim', facade: 'Symmetric Classical: centered entrance with flanking windows, balanced facade, crown moulding at parapet', windows: 'Traditional proportioned windows with visible frames, operable casements', landscape: 'Formal garden: symmetrical planting, low box hedges, paved walkway, gate with pillars', roof: 'Hip roof with modern proportions, low pitch 15°, wide fascia board' } },
+  { id: 'urban', name: 'Urban grey', blurb: 'Concrete texture, steel and glass, strong volumes',
+    seed: { palette: 'Urban Grey: light grey walls, anthracite frames, brushed steel accents, white concrete texture', facade: 'Double Height Feature: one double-height glazed element (staircase/living), rest standard openings', windows: 'Deep-set recessed windows with 300mm reveal creating shadow lines', landscape: 'Contemporary: ornamental grasses, cor-ten steel planters, polished concrete pathway', roof: 'Flat roof with pergola structure over terrace area, partial shade design' } },
+  { id: 'mediterranean', name: 'Mediterranean', blurb: 'Ivory stucco, cobalt accents, clay tile roof',
+    seed: { palette: 'Mediterranean: ivory stucco walls, cobalt blue accents, wrought iron details, clay tile roof', facade: 'Courtyard Reveal: recessed central bay creating shadow play, side wings project forward', windows: 'Arched top windows at ground floor, rectangular at first floor', landscape: 'Courtyard focus: internal open-to-sky space, potted plants, water feature, stone flooring', roof: 'Hip roof with modern proportions, low pitch 15°, wide fascia board' } },
+];
+
+export function designSeedFromPreset(id: string): DesignSeed | null {
+  const p = LOOK_PRESETS.find((x) => x.id === id);
+  return p ? { ...p.seed, seedId: 'LOOK-' + p.id.toUpperCase() } : null;
+}
+
+/** The preset a seed came from, or null for a random "surprise" seed. */
+export function presetOfSeed(seed?: DesignSeed | null) {
+  return seed?.seedId?.startsWith('LOOK-') ? LOOK_PRESETS.find((x) => 'LOOK-' + x.id.toUpperCase() === seed.seedId) ?? null : null;
+}
+
 function formatRoomList(rooms: any[]): string {
   if (!rooms || rooms.length === 0) return 'Standard residential rooms';
   return rooms.map((room: any) => {

@@ -18,7 +18,7 @@ const { buildScene } = require(pathMod.join(OUT, 'utils/sceneBuilder.js'));
 const facings = ['North', 'East', 'South', 'West'];
 let n = 0, bad = {}, examples = {};
 const fail = (k, msg) => { bad[k] = (bad[k] || 0) + 1; (examples[k] ??= []).length < 3 && examples[k].push(msg); };
-for (const w of [20, 25, 30, 40, 50, 60]) for (const d of [30, 40, 50, 60, 80]) for (const f of facings) for (const beds of [1, 2, 3, 4]) for (const extra of [0, 1]) {
+for (const w of [20, 25, 30, 40, 50, 60, 80]) for (const d of [30, 40, 50, 60, 80, 100]) for (const f of facings) for (const beds of [1, 2, 3, 4, 5, 6]) for (const extra of [0, 1]) {
   const req = { city: 'Hyderabad', state: 'Telangana', plotWidthFt: w, plotDepthFt: d, facing: f, vastuCompliance: true, parkingType: 'Open', budget: 'Standard', architecturalStyle: 'Modern', floors: [{ floorLabel: 'Ground Floor', bedrooms: beds, halls: 1, kitchens: 1, hasDining: true, hasPuja: !!extra }], bedroomsTotal: beds, wantsPuja: !!extra, wantsStudy: !!extra, floorsPreference: 'auto', country: 'IN' };
   let out; try { out = generateLayoutsDetailed(req); } catch (e) { fail('generator-crash', `${w}x${d} ${f} ${beds}: ${e.message}`); continue; }
   if (!out.layouts.length) { fail('no-layout', `${w}x${d} ${f} ${beds}`); continue; }
