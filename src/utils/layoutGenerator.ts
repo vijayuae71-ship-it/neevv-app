@@ -75,7 +75,7 @@ export function optionToLayout(opt: PlanOption, result: PlanResult, req: Project
     ].join(' '),
     openingsSchedule: openingsSchedule(opt, req.buildingType === 'townhouse'),
     plannerVersion: result.version, requiredSetbacks: env.setbacks, setbackSource: env.setbackSource, fsiSource: env.fsiSource,
-    fsiUsed: opt.fsiUsed, parkingNote: opt.parkingNote, plannerNotes: opt.notes, plannerChecks: opt.checks, structuralGridM: opt.structuralGrid,
+    fsiUsed: opt.fsiUsed, parkingNote: opt.parkingNote, parkingMode: opt.parkingMode, plannerNotes: opt.notes, plannerChecks: opt.checks, structuralGridM: opt.structuralGrid,
     revision: 1,
   };
 }

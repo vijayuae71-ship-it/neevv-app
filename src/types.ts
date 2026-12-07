@@ -179,6 +179,8 @@ export interface Layout {
   fsiSource?: 'assumed' | 'customer';
   fsiUsed?: number;
   parkingNote?: string;
+  /** Where the car goes: 'Side' = side yard beside the house; 'Open' = front bay. */
+  parkingMode?: 'Open' | 'Stilt' | 'None' | 'Side';
   plannerNotes?: string[];
   plannerChecks?: { item: string; status: 'PASS' | 'WARNING' | 'ERROR' | 'INFEASIBLE' | 'UNVERIFIED'; detail: string }[];
   /** Column lines (m, building-relative) chosen on wall lines; used by the structural engine. */
