@@ -439,6 +439,10 @@ export function buildScene(
   const buildMaxX = plotW - setbacks.right;
   const buildMinZ = setbacks.front;
   const buildMaxZ = plotD - setbacks.rear;
+  // A courtyard is an interior balcony cell open to the sky: the floor and roof slabs leave it out, and it has no walls.
+  const courtOf = (rooms: Room[]) => rooms.find((r) => r.type === 'balcony' && r.x > 0.01 && r.y > 0.01
+    && r.x + r.width < layout.buildableWidthM - 0.01 && r.y + r.depth < layout.buildableDepthM - 0.01);
+  const hasCourt = layout.floors.some((f) => !!courtOf(f.rooms));
   const bldgCenterX = (buildMinX + buildMaxX) / 2;
 
   addPottedPlant(bldgCenterX - 0.8, buildMinZ - 0.3);
@@ -833,6 +837,17 @@ export function buildScene(
   const placed = placeOpenings(layout);
 
   // ── Building floors ──
+  /** A slab over the whole footprint, with the courtyard (if any) left open. */
+  function slabWithCourt(y: number, court: Room | undefined, mat: any) {
+    const bW2 = layout.buildableWidthM, bD2 = layout.buildableDepthM;
+    if (!court) { addBox(buildMinX, y, buildMinZ, bW2, SLAB_THICKNESS, bD2, mat); return; }
+    const hx0 = buildMinX + court.x, hx1 = hx0 + court.width, hz0 = buildMinZ + court.y, hz1 = hz0 + court.depth;
+    if (hz0 > buildMinZ + 1e-6) addBox(buildMinX, y, buildMinZ, bW2, SLAB_THICKNESS, hz0 - buildMinZ, mat);
+    if (hz1 < buildMaxZ - 1e-6) addBox(buildMinX, y, hz1, bW2, SLAB_THICKNESS, buildMaxZ - hz1, mat);
+    if (hx0 > buildMinX + 1e-6) addBox(buildMinX, y, hz0, hx0 - buildMinX, SLAB_THICKNESS, hz1 - hz0, mat);
+    if (hx1 < buildMaxX - 1e-6) addBox(hx1, y, hz0, buildMaxX - hx1, SLAB_THICKNESS, hz1 - hz0, mat);
+  }
+
   layout.floors.forEach((fl) => {
     if (options.showFloor !== 'all' && fl.floor !== options.showFloor) return;
 
@@ -842,7 +857,7 @@ export function buildScene(
     // Floor slab
     const bW = layout.buildableWidthM;
     const bD = layout.buildableDepthM;
-    addBox(buildMinX, floorY, buildMinZ, bW, SLAB_THICKNESS, bD, slabMat);
+    slabWithCourt(floorY, courtOf(fl.rooms), slabMat);
 
     fl.rooms.forEach((room) => {
       const rx = room.x + setbacks.left;
@@ -1168,7 +1183,7 @@ export function buildScene(
   const topFloorNum = Math.max(...layout.floors.map(f => f.floor));
   const roofY = PLINTH + (topFloorNum + 1) * FLOOR_HEIGHT - SLAB_THICKNESS;
   // roof, parapet, stair head room and tanks only in the whole-building view; a single-floor view is open from above
-  if (options.showFloor === 'all' && pitched && ds) {
+  if (options.showFloor === 'all' && pitched && ds && !hasCourt) {
     // Top slab, then the pitched roof of the chosen style over it (same geometry as the elevations)
     addBox(buildMinX, roofY, buildMinZ, bW, SLAB_THICKNESS, bD, slabMat);
     const faces = roofFaces3D(ds, bW, bD);
@@ -1198,8 +1213,8 @@ export function buildScene(
       if (bW >= bD) addBox(buildMaxX - 1.2, baseY, buildMinZ + bD / 2 - 0.35, 0.7, ridgeH + 0.9, 0.7, chMat); else addBox(buildMinX + bW / 2 - 0.35, baseY, buildMaxZ - 1.2, 0.7, ridgeH + 0.9, 0.7, chMat);
     }
   } else if (options.showFloor === 'all') {
-    // Top slab
-    addBox(buildMinX, roofY, buildMinZ, bW, SLAB_THICKNESS, bD, slabMat);
+    // Top slab (open over any courtyard)
+    slabWithCourt(roofY, courtOf(layout.floors.find((f) => f.floor === topFloorNum)?.rooms ?? []), slabMat);
 
     // Parapet: 115 mm brick, PARAPET_HEIGHT_MM high on all four sides, with coping (as elevations, section, BOQ)
     const pH = PARAPET_HEIGHT_MM / 1000, pT = 0.115;

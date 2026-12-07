@@ -599,11 +599,11 @@ function buildCourt(b: Brief, env: SiteEnvelope, v: Variant): Built {
   if (W - xr0 >= 1.0) cells.push({ name: 'Store', kind: 'store', x0: xr0, x1: W, y0: yR, y1: D });
   else cells[cells.length - 1].x1 = W;
   // verandah: full-width front and rear strips, side strips between the columns
-  cells.push({ name: 'Verandah', kind: 'lobby', x0: 0, x1: W, y0: Fd, y1: yc0 });
-  cells.push({ name: 'Verandah', kind: 'lobby', x0: 0, x1: W, y0: yc1, y1: r2(Fd + H) });
-  cells.push({ name: 'Verandah', kind: 'lobby', x0: Lw, x1: r2(Lw + V), y0: yc0, y1: yc1 });
-  cells.push({ name: 'Verandah', kind: 'lobby', x0: r2(W - Lw - V), x1: r2(W - Lw), y0: yc0, y1: yc1 });
-  cells.push({ name: 'Court (open to sky)', kind: 'balcony', x0: r2(Lw + V), x1: r2(W - Lw - V), y0: yc0, y1: yc1 });
+  cells.push({ name: 'Verandah', kind: 'lobby', x0: 0, x1: W, y0: Fd, y1: yc0, open: ['F', 'R'] });
+  cells.push({ name: 'Verandah', kind: 'lobby', x0: 0, x1: W, y0: yc1, y1: r2(Fd + H), open: ['F', 'R'] });
+  cells.push({ name: 'Verandah', kind: 'lobby', x0: Lw, x1: r2(Lw + V), y0: yc0, y1: yc1, open: ['S', 'N', 'F', 'R'] });
+  cells.push({ name: 'Verandah', kind: 'lobby', x0: r2(W - Lw - V), x1: r2(W - Lw), y0: yc0, y1: yc1, open: ['S', 'N', 'F', 'R'] });
+  cells.push({ name: 'Court (open to sky)', kind: 'balcony', x0: r2(Lw + V), x1: r2(W - Lw - V), y0: yc0, y1: yc1, open: ['S', 'N', 'F', 'R'] });
   cells.push(...(leftCol as Cell[]), ...(rightCol as Cell[]));
   // number the bedrooms front to back
   let n = 2;
