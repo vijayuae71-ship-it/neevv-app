@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { authFetch } from '@/utils/authFetch';
 import CustomerAccount from './CustomerAccount';
+import ProBusiness from './ProBusiness';
+import ShareDialog from './ShareDialog';
 import AppNav, { type NavItem } from './AppNav';
 import { useAuth } from '@/hooks/useAuth';
 import { Layout, ProjectRequirements, BOQ } from '@/types';
@@ -218,7 +220,8 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [section, setSection] = useState<'overview' | 'projects' | 'restyles' | 'credits'>('overview');
+  const [section, setSection] = useState<'overview' | 'projects' | 'restyles' | 'credits' | 'business'>('overview');
+  const [shareFor, setShareFor] = useState<{ id: string; name: string } | null>(null);
   const { user } = useAuth();
   const firstName = (user && !user.isAnonymous && user.displayName ? user.displayName.trim().split(/\s+/)[0] : '') || '';
 
@@ -311,6 +314,7 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
         )}
         {section === 'restyles' && <CustomerAccount show="restyles" />}
         {section === 'credits' && <CustomerAccount show="credits" />}
+        {section === 'business' && <ProBusiness />}
         {section === 'projects' && (<>
 
         {/* Error state */}
@@ -401,6 +405,12 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
                     <Clock size={14} color="#888" />
                     <span style={styles.cardMetaText}>{`Updated ${formatRelativeDate(project.updatedAt || project.createdAt)}`}</span>
                   </div>
+
+                  {project.selectedLayout && (
+                    <button style={styles.detailsToggleBtn} onClick={() => setShareFor({ id: project.id, name: project.name && !project.name.includes('[object') ? project.name : 'Untitled Project' })}>
+                      Share with client
+                    </button>
+                  )}
 
                   {/* View Details toggle */}
                   {hasDetails && (
@@ -551,6 +561,7 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
         </>)}
       </div>
       </AppNav>
+      {shareFor && <ShareDialog projectId={shareFor.id} projectName={shareFor.name} onClose={() => setShareFor(null)} />}
     </div>
   );
 }
@@ -562,6 +573,7 @@ const DASH_SECTIONS = [
   { id: 'projects', label: 'My projects' },
   { id: 'restyles', label: 'Restyled rooms' },
   { id: 'credits', label: 'Credits and history' },
+  { id: 'business', label: 'My business' },
 ] as const;
 
 function greeting(): string {
