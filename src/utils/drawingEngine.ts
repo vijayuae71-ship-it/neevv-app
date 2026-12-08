@@ -2422,7 +2422,7 @@ function sitePlan(k: Context): void {
     const dw = Math.min(gateW, 3000), dx = clamp(gateC - dw / 2, fp.x + cw, fp.x + fp.w - cw - dw);
     const d = box(k, { x: dx, y: fp.y + cw, w: dw, h: Math.max(0, b.y - fp.y - cw) });
     drawRect(c, d.x, d.y, d.w, d.h, { fill: '#f3efe6', stroke: COLORS.grid, weight: 1, dash: [6, 4] });
-    { const t = frontOpen >= 5000 ? 'CAR PARKING' : 'TWO-WHEELER / PAVED', w = textWidth(c, t, 12, true); soft(w, 14, ringCands(d.x + d.w / 2, d.y + d.h / 2, 0, Math.max(14, d.h / 4), 2).filter((_, i) => i < 3 || i === 0), (x, y) => label(c, t, x, y, 12, 'center', COLORS.dim, true)); }
+    if (L.parkingMode !== 'None') { const t = frontOpen >= 5000 ? 'CAR PARKING' : 'TWO-WHEELER / PAVED', w = textWidth(c, t, 12, true); soft(w, 14, ringCands(d.x + d.w / 2, d.y + d.h / 2, 0, Math.max(14, d.h / 4), 2).filter((_, i) => i < 3 || i === 0), (x, y) => label(c, t, x, y, 12, 'center', COLORS.dim, true)); }
   }
   // building footprint with ground-floor rooms (light) and main entry
   const B = box(k, b);
