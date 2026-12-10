@@ -19,15 +19,20 @@ export function loadKeyHashes(raw: string | undefined): string[] {
   return hashes;
 }
 
-export function isAuthorized(authorization: string | undefined, hashes: string[]): boolean {
-  if (!authorization || hashes.length === 0) return false;
+/** The stored hash of the key the client sent, or null if it is missing or wrong. */
+export function matchKey(authorization: string | undefined, hashes: string[]): string | null {
+  if (!authorization || hashes.length === 0) return null;
   const m = /^Bearer\s+(\S+)$/.exec(authorization.trim());
-  if (!m) return false;
+  if (!m) return null;
   const candidate = Buffer.from(hashKey(m[1]), 'hex');
-  let ok = false;
+  let matched: string | null = null;
   for (const h of hashes) {
     // compare every entry, so the time does not show which one matched
-    if (timingSafeEqual(candidate, Buffer.from(h, 'hex'))) ok = true;
+    if (timingSafeEqual(candidate, Buffer.from(h, 'hex'))) matched = h;
   }
-  return ok;
+  return matched;
+}
+
+export function isAuthorized(authorization: string | undefined, hashes: string[]): boolean {
+  return matchKey(authorization, hashes) !== null;
 }

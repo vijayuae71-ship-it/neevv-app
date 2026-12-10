@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'http';
 import { handleMessage } from './neevvMcp';
-import { isAuthorized } from './auth';
+import { matchKey } from './auth';
+import { KeyRateLimiter } from './rateLimit';
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -29,15 +30,21 @@ function readBody(req: IncomingMessage): Promise<{ tooLarge: boolean; text: stri
 }
 
 /** HTTP front end: POST /mcp with one JSON-RPC message, GET /healthz without auth. */
-export function createMcpHttpServer(hashes: string[]) {
+export function createMcpHttpServer(hashes: string[], limiter: KeyRateLimiter = new KeyRateLimiter(60)) {
   return createServer(async (req, res) => {
     const path = (req.url ?? '').split('?')[0];
     if (req.method === 'GET' && path === '/healthz') return send(res, 200, { ok: true });
     if (path !== '/mcp') return send(res, 404, { error: 'not found' });
     if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
-    if (!isAuthorized(req.headers.authorization, hashes)) {
+    const key = matchKey(req.headers.authorization, hashes);
+    if (key === null) {
       res.setHeader('WWW-Authenticate', 'Bearer');
       return send(res, 401, { error: 'unauthorized' });
+    }
+    const wait = limiter.check(key);
+    if (wait !== null) {
+      res.setHeader('Retry-After', String(wait));
+      return send(res, 429, { error: 'rate limit reached for this key', retryAfterSeconds: wait });
     }
     let body: { tooLarge: boolean; text: string };
     try {
