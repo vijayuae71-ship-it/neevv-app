@@ -17,8 +17,8 @@ const DimensionPanel: React.FC<{ layout: Layout; requirements: ProjectRequiremen
   const buildW = layout.buildableWidthM;
   const buildD = layout.buildableDepthM;
   const numFloors = requirements?.floors?.length || 1;
-  const builtUpPerFloor = layout.effectivePerFloorSqFt || Math.round((layout.builtUpAreaSqM / numFloors) * 10.764);
-  const totalBuiltUp = layout.totalBuiltUpSqFt || Math.round(layout.builtUpAreaSqM * 10.764);
+  const builtUpPerFloor = Math.round(layout.effectivePerFloorSqFt || (layout.builtUpAreaSqM / numFloors) * 10.764);
+  const totalBuiltUp = Math.round(layout.totalBuiltUpSqFt || layout.builtUpAreaSqM * 10.764);
   const totalHeight = numFloors * 3;
   const slabThicknessMm = structuralResult?.slabs?.[0]?.thicknessMm ?? 150;
   const concreteGrade = structuralResult?.parameters?.concreteGrade ?? 'M25';
