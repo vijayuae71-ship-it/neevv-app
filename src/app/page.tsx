@@ -36,6 +36,7 @@ import { analytics } from '@/utils/analytics';
 import { designStructure, type StructuralDesignResult } from '@/utils/structuralEngine';
 import { generateBBS, type BBSResult } from '@/utils/bbsGenerator';
 import { getDefaultCityData } from '@/utils/indianCityData';
+import { layoutToIfc } from '@/utils/ifcExport';
 
 type AppMode = 'landing' | 'new_build' | 'interior_only' | 'upload_drawing' | 'office_design' | 'room_design' | 'dashboard';
 
@@ -568,6 +569,26 @@ export default function HomePage() {
               className="text-xs sm:text-sm bg-green-100 text-green-700 px-3 py-1.5 rounded-lg hover:bg-green-200 transition-colors"
             >
               📄 <span className="sm:hidden">PDF</span><span className="hidden sm:inline">Export Summary</span>
+            </button>
+          )}
+          {selectedLayout && (
+            <button
+              onClick={() => {
+                const { ifc } = layoutToIfc(selectedLayout, { name: selectedLayout.name });
+                const blob = new Blob([ifc], { type: 'application/x-step' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${(selectedLayout.name || 'neevv-layout').replace(/[^A-Za-z0-9_-]+/g, '-')}.ifc`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+              }}
+              className="text-xs sm:text-sm bg-green-100 text-green-700 px-3 py-1.5 rounded-lg hover:bg-green-200 transition-colors"
+              title="Download the layout as an IFC4 file for an architect's BIM tool"
+            >
+              🧱 <span className="sm:hidden">IFC</span><span className="hidden sm:inline">Export IFC</span>
             </button>
           )}
           {user && (
