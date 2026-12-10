@@ -9,16 +9,21 @@ function send(res: ServerResponse, status: number, body?: unknown): void {
   res.end(body === undefined ? undefined : JSON.stringify(body));
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
+/**
+ * Reads the request body up to MAX_BODY_BYTES. Over the limit, it keeps reading and discarding the
+ * rest, so the client gets a clean 413 instead of a dropped connection.
+ */
+function readBody(req: IncomingMessage): Promise<{ tooLarge: boolean; text: string }> {
   return new Promise((resolve, reject) => {
     let size = 0;
+    let tooLarge = false;
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => {
       size += c.length;
-      if (size > MAX_BODY_BYTES) { reject(Object.assign(new Error('body too large'), { status: 413 })); req.destroy(); return; }
-      chunks.push(c);
+      if (size > MAX_BODY_BYTES) { tooLarge = true; chunks.length = 0; return; }
+      if (!tooLarge) chunks.push(c);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => resolve({ tooLarge, text: Buffer.concat(chunks).toString('utf8') }));
     req.on('error', reject);
   });
 }
@@ -34,12 +39,17 @@ export function createMcpHttpServer(hashes: string[]) {
       res.setHeader('WWW-Authenticate', 'Bearer');
       return send(res, 401, { error: 'unauthorized' });
     }
-    let raw: string;
+    let body: { tooLarge: boolean; text: string };
     try {
-      raw = await readBody(req);
-    } catch (e) {
-      return send(res, (e as { status?: number }).status ?? 400, { error: (e as Error).message });
+      body = await readBody(req);
+    } catch {
+      return send(res, 400, { error: 'could not read the request body' });
     }
+    if (body.tooLarge) {
+      res.setHeader('Connection', 'close');
+      return send(res, 413, { error: `request body larger than ${MAX_BODY_BYTES} bytes` });
+    }
+    const raw = body.text;
     let msg: Record<string, unknown>;
     try {
       msg = JSON.parse(raw) as Record<string, unknown>;
