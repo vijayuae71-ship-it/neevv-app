@@ -32,6 +32,8 @@ import { computeTakeoff } from './quantityTakeoff';
  * ========================================================================== */
 
 export type IssueSeverity = 'PASS' | 'WARNING' | 'ERROR' | 'BLOCKED';
+/** A group is PASS only if it ran at least one check and every check passed; otherwise NOT_RUN. */
+export type CategoryStatus = IssueSeverity | 'NOT_RUN';
 export type ProjectStatus = 'DRAFT' | 'VERIFIED_INTERNALLY' | 'REVIEW_REQUIRED' | 'BLOCKED';
 
 export type VerificationCategory =
@@ -64,13 +66,15 @@ export interface CategoryResult {
   category: VerificationCategory;
   label: string;
   description: string;
-  status: IssueSeverity;
+  status: CategoryStatus;
   issues: VerificationIssue[];
   checksPerformed: number;
   passCount: number;
   warningCount: number;
   errorCount: number;
   blockedCount: number;
+  /** Why checks in this group did not run (for example, drawings not generated yet). */
+  notRunReasons: string[];
 }
 
 export interface RevisionInfo {
@@ -283,6 +287,7 @@ class CategoryBuilder {
   private readonly issues: VerificationIssue[] = [];
   private checksPerformed = 0;
   private passCount = 0;
+  private readonly notRunReasons: string[] = [];
 
   constructor(
     private readonly category: VerificationCategory,
@@ -326,12 +331,22 @@ class CategoryBuilder {
     });
   }
 
+  /** Records a check that could not run because its inputs do not exist yet. */
+  notRun(reason: string): void {
+    this.notRunReasons.push(reason);
+  }
+
   build(): CategoryResult {
     const warningCount = this.issues.filter(i => i.severity === 'WARNING').length;
     const errorCount = this.issues.filter(i => i.severity === 'ERROR').length;
     const blockedCount = this.issues.filter(i => i.severity === 'BLOCKED').length;
-    const status: IssueSeverity =
-      blockedCount > 0 ? 'BLOCKED' : errorCount > 0 ? 'ERROR' : warningCount > 0 ? 'WARNING' : 'PASS';
+    // Real findings always show first. Otherwise PASS needs at least one check and no skipped checks.
+    const status: CategoryStatus =
+      blockedCount > 0 ? 'BLOCKED'
+        : errorCount > 0 ? 'ERROR'
+          : warningCount > 0 ? 'WARNING'
+            : this.notRunReasons.length > 0 || this.checksPerformed === 0 ? 'NOT_RUN'
+              : 'PASS';
     return {
       category: this.category,
       label: this.label,
@@ -343,6 +358,7 @@ class CategoryBuilder {
       warningCount,
       errorCount,
       blockedCount,
+      notRunReasons: [...this.notRunReasons],
     };
   }
 }
@@ -1450,14 +1466,8 @@ function validateBOQ(ctx: Ctx, idGen: () => string): CategoryResult {
         'Generate the BOQ for this project.',
       );
     } else {
-      b.fail(
-        'WARNING', 'BOQ not yet generated',
-        'No drawings or BOQ have been generated yet for this project.',
-        'BOQ', 'BOQ Presence',
-        'BOQ generated once drawings are produced',
-        'BOQ missing (project still in draft)',
-        'Generate drawings and the BOQ to proceed with verification.',
-      );
+      // Nothing to check yet: the group is NOT RUN, not PASS and not a finding.
+      b.notRun('No drawings or BOQ have been generated yet. Generate drawings and the BOQ to run these checks.');
     }
     return b.build();
   }
@@ -1733,6 +1743,12 @@ function validateCrossDiscipline(ctx: Ctx, idGen: () => string): CategoryResult 
     idGen,
   );
   const { layout, boq, requirements, allRooms, generatedDrawingTypes } = ctx;
+
+  // Coordination compares drawings with each other and with the BOQ. Without them there is nothing to compare.
+  if (generatedDrawingTypes.length === 0 || !boq) {
+    b.notRun('Drawings and BOQ must be generated before coordination can be checked.');
+    return b.build();
+  }
 
   // 0. CRITICAL: Bedroom count consistency across ALL disciplines
   const totalRequestedBedroomsXD = requirements.floors.reduce((s, f) => s + f.bedrooms, 0);
@@ -2131,12 +2147,57 @@ function buildSummary(
   };
   const worstCategories = categories.filter(c => c.status === 'ERROR' || c.status === 'BLOCKED').map(c => c.label);
   const worstLine = worstCategories.length > 0 ? ` Categories with errors: ${worstCategories.join(', ')}.` : '';
-  return `${statusText[status]} ${pass}/${total} checks passed (${warn} warning(s), ${err} error(s), ${blocked} blocked).${worstLine}`;
+  const notRunCount = categories.filter(c => c.status === 'NOT_RUN').length;
+  const notRunLine = notRunCount > 0 ? ` ${notRunCount} check group(s) not run yet.` : '';
+  return `${statusText[status]} ${pass}/${total} checks passed (${warn} warning(s), ${err} error(s), ${blocked} blocked).${worstLine}${notRunLine}`;
+}
+
+/** Note on the report card, built only from the counts the card shows beside it. */
+function buildInternalNote(
+  categories: CategoryResult[],
+  total: number,
+  pass: number,
+  err: number,
+  blocked: number,
+): string {
+  const notRun = categories.filter(c => c.status === 'NOT_RUN').length;
+  const parts = [`${pass} of ${total} checks passed`, `${err + blocked} error(s) or blocked item(s)`];
+  if (notRun > 0) parts.push(`${notRun} group(s) not run yet`);
+  return `Internal checks: ${parts.join(', ')}. Each group shows what it checked.`;
 }
 
 /* =============================================================================
  * MAIN ENTRY POINT
  * ========================================================================== */
+
+/** A group whose inputs do not exist yet. It has no checks and is never PASS. */
+function notRunGroup(category: VerificationCategory, label: string, reason: string): CategoryResult {
+  return {
+    category, label, description: '', status: 'NOT_RUN', issues: [], checksPerformed: 0,
+    passCount: 0, warningCount: 0, errorCount: 0, blockedCount: 0, notRunReasons: [reason],
+  };
+}
+
+/** A group that threw while running. It reports a failure, not a silent pass. */
+function failedGroup(category: VerificationCategory, label: string, idGen: () => string): CategoryResult {
+  const issue: VerificationIssue = {
+    id: idGen(),
+    title: 'This check could not run',
+    severity: 'ERROR',
+    explanation: 'An internal error stopped this group, so its results are not reliable.',
+    affectedDrawing: label,
+    affectedObject: label,
+    expectedValue: 'Group completes',
+    generatedValue: 'Group stopped with an error',
+    suggestedCorrection: 'Regenerate the drawings and run verification again. If it repeats, report it.',
+    suggestion: 'Regenerate the drawings and run verification again. If it repeats, report it.',
+    category,
+  };
+  return {
+    category, label, description: '', status: 'ERROR', issues: [issue], checksPerformed: 1,
+    passCount: 0, warningCount: 0, errorCount: 1, blockedCount: 0, notRunReasons: [],
+  };
+}
 
 export function runVerification(
   layout: Layout,
@@ -2147,16 +2208,34 @@ export function runVerification(
   const idGen = createIdGenerator();
   const ctx = buildContext(layout, requirements, boq, generatedDrawingTypes);
 
+  const noDrawings = generatedDrawingTypes.length === 0;
+  const NO_DRAWINGS = 'Drawings have not been generated yet. Generate drawings to run these checks.';
+  // A group that cannot run never shows PASS. An exception inside a group is a FAIL, never a silent PASS.
+  const guarded = (
+    category: VerificationCategory,
+    label: string,
+    run: () => CategoryResult,
+    skipReason: string | null,
+  ): CategoryResult => {
+    if (skipReason) return notRunGroup(category, label, skipReason);
+    try {
+      return run();
+    } catch (err) {
+      console.error(`Validation group ${category} failed:`, err);
+      return failedGroup(category, label, idGen);
+    }
+  };
+
   const categories: CategoryResult[] = [
-    validateLockedDesign(ctx, idGen),
-    validateArchitectural(ctx, idGen),
-    validateStructural(ctx, idGen),
-    validateElectrical(ctx, idGen),
-    validatePlumbing(ctx, idGen),
-    validateElevationSection(ctx, idGen),
-    validateBOQ(ctx, idGen),
-    validateCrossDiscipline(ctx, idGen),
-    validateVisualQA(ctx, idGen),
+    guarded('locked_design_validation', 'Locked Design Validation', () => validateLockedDesign(ctx, idGen), null),
+    guarded('architectural_validation', 'Architectural Drawing Validation', () => validateArchitectural(ctx, idGen), noDrawings ? NO_DRAWINGS : null),
+    guarded('structural_validation', 'Structural Drawing Validation', () => validateStructural(ctx, idGen), noDrawings ? NO_DRAWINGS : null),
+    guarded('electrical_validation', 'Electrical Drawing Validation', () => validateElectrical(ctx, idGen), noDrawings ? NO_DRAWINGS : null),
+    guarded('plumbing_validation', 'Plumbing Drawing Validation', () => validatePlumbing(ctx, idGen), noDrawings ? NO_DRAWINGS : null),
+    guarded('elevation_section_validation', 'Elevation & Section Validation', () => validateElevationSection(ctx, idGen), noDrawings ? NO_DRAWINGS : null),
+    guarded('boq_validation', 'BOQ & Quantity Validation', () => validateBOQ(ctx, idGen), null),
+    guarded('cross_discipline_coordination', 'Cross-Discipline Coordination', () => validateCrossDiscipline(ctx, idGen), null),
+    guarded('visual_qa', 'Visual QA & Export Readiness', () => validateVisualQA(ctx, idGen), noDrawings ? NO_DRAWINGS : null),
   ];
 
   const totalChecks = categories.reduce((s, c) => s + c.checksPerformed, 0);
@@ -2200,7 +2279,7 @@ export function runVerification(
     blockedCount,
     summary,
     disclaimer: 'AUTOMATED VERIFICATION ONLY — This report verifies data consistency against the locked design. It does not replace review by licensed architects, structural engineers, MEP engineers, or statutory authorities. All drawings remain preliminary until professionally reviewed and approved.',
-    internalVerificationNote: 'Internally verified against the locked design — all generated data cross-checked for consistency, completeness, and coordination.',
+    internalVerificationNote: buildInternalNote(categories, totalChecks, passCount, errorCount, blockedCount),
     professionalReviewNote: 'Professional review status: PENDING — Architect, structural engineer, and MEP engineer review required before construction use.',
   };
 }

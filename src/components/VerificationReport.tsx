@@ -8,6 +8,7 @@ import {
   CategoryResult,
   VerificationIssue,
   IssueSeverity,
+  CategoryStatus,
   ProjectStatus,
   VerificationCategory,
 } from '../utils/verificationEngine';
@@ -72,7 +73,7 @@ const SEVERITY_ICONS: Record<IssueSeverity, IconType> = {
   BLOCKED: Ban,
 };
 
-type StatusKey = IssueSeverity | ProjectStatus;
+type StatusKey = CategoryStatus | ProjectStatus;
 
 interface StatusStyle {
   bg: string;
@@ -88,6 +89,7 @@ const STATUS_STYLES: Record<StatusKey, StatusStyle> = {
   REVIEW_REQUIRED: { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-500', dot: 'bg-amber-500' },
   ERROR: { bg: 'bg-red-50', text: 'text-red-700', border: 'border-red-500', dot: 'bg-red-500' },
   BLOCKED: { bg: 'bg-red-100', text: 'text-red-900', border: 'border-red-700', dot: 'bg-red-700' },
+  NOT_RUN: { bg: 'bg-gray-100', text: 'text-gray-600', border: 'border-gray-400', dot: 'bg-gray-400' },
   DRAFT: { bg: 'bg-gray-50', text: 'text-gray-600', border: 'border-gray-400', dot: 'bg-gray-400' },
 };
 
@@ -339,7 +341,12 @@ const CategoryAccordionItem: React.FC<{
           </div>
           <div className="min-w-0">
             <div className="font-bold text-sm sm:text-base text-gray-900 truncate">{label}</div>
-            <div className="text-xs text-gray-500 truncate hidden sm:block">{category.description}</div>
+            <div className="text-xs text-gray-500 truncate hidden sm:block">
+              {category.status === 'NOT_RUN' ? category.notRunReasons.join(' ') : category.description}
+            </div>
+            {category.status === 'NOT_RUN' && (
+              <div className="text-xs text-gray-500 sm:hidden">{category.notRunReasons.join(' ')}</div>
+            )}
           </div>
         </div>
 
@@ -353,7 +360,7 @@ const CategoryAccordionItem: React.FC<{
           <span
             className={`px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide border ${style.bg} ${style.text} ${style.border}`}
           >
-            {category.status}
+            {category.status === 'NOT_RUN' ? 'Not run' : category.status}
           </span>
           {expanded ? (
             <ChevronDown size={18} className="text-gray-400" />
@@ -504,6 +511,11 @@ export const VerificationReport: React.FC<Props> = ({ layout, requirements, boq,
               <div className="flex items-center flex-wrap gap-2">
                 <h2 className="text-lg sm:text-xl font-bold text-gray-900">Drawing Validation &amp; Coordination Report</h2>
               </div>
+              {generatedDrawingTypes.length === 0 && (
+                <p className="mt-1.5 text-sm font-semibold text-gray-700">
+                  Drawings not generated yet. Drawing, BOQ and coordination checks are not run until you generate them.
+                </p>
+              )}
               <div className="flex items-center flex-wrap gap-2 mt-1.5">
                 <span
                   className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide border ${overallStyle.bg} ${overallStyle.text} ${overallStyle.border}`}

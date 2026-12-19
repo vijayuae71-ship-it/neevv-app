@@ -948,10 +948,10 @@ function planHomeCore(b: Brief, opts: { alternatives?: boolean } = {}): PlanResu
     primary = singles; secondary = doubles;
     verdict = singleComfortable
       ? `Single storey recommended — your ${b.bedrooms}BHK fits on one level with open space left, so no stair climbing and lower cost.${doubles.length ? ' A G+1 option is also shown if you prefer a larger garden.' : ''}`
-      : `Single storey fits${doubles.length ? '' : ' (the only arrangement that passes all checks)'}.`;
+      : `Single storey fits${doubles.length ? '' : ' (the only arrangement offered)'}.`;
   } else if (singles.length && doubles.length) {
     primary = singles; secondary = doubles;
-    verdict = `Your choice: a compact single storey or a roomier G+1 — both pass every check.`;
+    verdict = `Your choice: a compact single storey or a roomier G+1 — both pass the automated checks (counts are on each card).`;
   } else {
     primary = doubles; secondary = [];
     if (doubles.length) verdict = `G+1 needed — your ${b.bedrooms}BHK does not fit on one floor of this plot${env.carInFront ? ' while keeping car parking in front' : ''}.`;
@@ -974,10 +974,10 @@ function planHomeCore(b: Brief, opts: { alternatives?: boolean } = {}): PlanResu
     const mirrorOf = (c: Cand) => cands.find((o) => o.sig === c.sig && o.v.serviceSide !== c.v.serviceSide);
     const pool2: Cand[] = [];
     for (const c of [...chosen, ...pool]) { const m = mirrorOf(c); if (m && !chosen.includes(m) && !pool2.includes(m)) pool2.push(m); }
+    // A mirror that fails the Vastu threshold is not offered, so it never sits beside a passing plan with no warning.
     for (const m of pool2.filter(vastuOk)) if (chosen.length < 3) chosen.push(m);
-    for (const m of pool2.filter((x) => !vastuOk(x))) if (chosen.length < 3) chosen.push(m);
     const added = chosen.length - distinct;
-    verdict += ` ${distinct === 1 ? 'One arrangement passes' : `${distinct} genuinely different arrangements pass`} every check on this plot`
+    verdict += ` ${distinct === 1 ? 'One arrangement passes' : `${distinct} genuinely different arrangements pass`} the automated checks on this plot (counts are on each card)`
       + (added ? `; ${added === 1 ? 'the other option shows' : `the other ${added} options show`} the same plan mirrored — kitchen and stair on the other side — so you can choose the orientation that suits your Vastu, sunlight and neighbours.` : '.');
   }
   const sigCount = (sig: string) => chosen.filter((c) => c.sig === sig).length;
