@@ -2,7 +2,8 @@
 
 import React, { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
-import { type MaterialLine, materialCSV } from '@/utils/materialList';
+import { type MaterialLine } from '@/utils/materialList';
+import { downloadBOQExcel } from '@/utils/boqExcel';
 
 /**
  * Material list with quantities, units, editable rates and amounts, grouped by trade.
@@ -20,10 +21,11 @@ export default function MaterialListTable({ lines, title, compareTotal, compareL
   const total = rows.reduce((s, r) => s + r.qty * r.rate, 0);
 
   const download = () => {
-    const blob = new Blob([materialCSV(rows, title)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = `${fileName}.csv`; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    downloadBOQExcel(
+      rows.map((r, i) => ({ sno: i + 1, category: r.group, description: r.item, quantity: r.qty, unit: r.unit, rate: r.rate, amount: Math.round(r.qty * r.rate), remark: r.basis })),
+      `${fileName}.xlsx`,
+      'Materials',
+    );
   };
 
   return (
@@ -33,7 +35,7 @@ export default function MaterialListTable({ lines, title, compareTotal, compareL
           <h3 className="font-semibold text-gray-800">{title}</h3>
           <p className="text-xs text-gray-500">What to buy, in purchase units, with cutting / wastage allowance. Rates are material-only market rates — tap a rate to change it.</p>
         </div>
-        <button onClick={download} className="flex items-center gap-1.5 border border-gray-300 rounded-lg px-3 py-1.5 text-sm hover:bg-gray-50"><Download size={14} /> Download (Excel / CSV)</button>
+        <button onClick={download} className="flex items-center gap-1.5 border border-gray-300 rounded-lg px-3 py-1.5 text-sm hover:bg-gray-50"><Download size={14} /> Download Excel</button>
       </div>
 
       <div className="overflow-x-auto border border-gray-200 rounded-xl bg-white">

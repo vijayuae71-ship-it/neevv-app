@@ -180,8 +180,3 @@ export function buildingMaterialList(boq: BOQ, steelByDia?: { diaMm: number; tot
 
 export function materialTotal(lines: MaterialLine[]): number { return lines.reduce((s, l) => s + l.qty * l.rate, 0); }
 
-export function materialCSV(lines: MaterialLine[], title: string): string {
-  const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-  const rows = [[title], ['Group', 'Material', 'Quantity', 'Unit', 'Rate (INR)', 'Amount (INR)', 'Basis'], ...lines.map(l => [l.group, l.item, l.qty, l.unit, l.rate, Math.round(l.qty * l.rate), l.basis]), ['', 'TOTAL (materials)', '', '', '', Math.round(materialTotal(lines)), '']];
-  return rows.map(r => r.map(esc).join(',')).join('\n');
-}
