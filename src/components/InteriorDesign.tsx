@@ -2,14 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Layout, ProjectRequirements, RoomInterior, InteriorDesignData } from '../types';
-import { generateInteriorDesign, type InteriorBudget } from '../utils/interiorCalculator';
-
-const BUDGET_OPTIONS: { value: InteriorBudget; label: string }[] = [
-  { value: 'economy', label: 'Economy' },
-  { value: 'standard', label: 'Standard' },
-  { value: 'premium', label: 'Premium' },
-  { value: 'luxury', label: 'Luxury' },
-];
+import { generateInteriorDesign } from '../utils/interiorCalculator';
 import { roomClearM } from '../utils/drawingEngine';
 import { STYLE_TEMPLATES } from '../utils/interiorTemplates';
 import InteriorMoodBoard from './InteriorMoodBoard';
@@ -46,7 +39,8 @@ export const INTERIOR_TABS: { id: InteriorTab; label: string }[] = [
 export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabel, tab, onTabChange }) => {
   const [rooms, setRooms] = useState<RoomInterior[] | null>(null);
   const [localTab, setLocalTab] = useState<InteriorTab>('moodboard');
-  const [budget, setBudget] = useState<InteriorBudget>('standard');
+  // The budget is chosen once, on the first page, and carried here.
+  const budget = requirements?.budget ?? 'standard';
   const activeTab = tab ?? localTab;
   const setActiveTab = (t: InteriorTab) => { setLocalTab(t); onTabChange?.(t); };
 
@@ -195,21 +189,9 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabe
         )}
         {activeTab === 'cost' && interiorData && (
           <>
-            <div className="flex flex-wrap items-center gap-2 mb-3" role="group" aria-label="Budget level">
-              <span className="text-sm font-semibold text-gray-700">Budget level:</span>
-              {BUDGET_OPTIONS.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  onClick={() => setBudget(o.value)}
-                  aria-pressed={budget === o.value}
-                  className={`px-3 py-1.5 rounded-lg text-sm border ${budget === o.value ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-300'}`}
-                >
-                  {o.label}
-                </button>
-              ))}
-              <span className="text-xs text-gray-500">Applies to interior finishes and furniture. Building BOQ rates are unchanged.</span>
-            </div>
+            <p className="text-xs text-gray-500 mb-3">
+              Budget: <span className="font-semibold capitalize">{budget}</span> (set on the first page). Applies to interior finishes and furniture; building BOQ rates are unchanged.
+            </p>
             <InteriorCostReport data={interiorData} rooms={rooms} layout={layout} clear={clearDims} />
           </>
         )}
