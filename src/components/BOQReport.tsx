@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import MaterialListTable from './MaterialListTable';
 import { buildingMaterialList } from '@/utils/materialList';
+import { downloadBOQExcel } from '@/utils/boqExcel';
 import { BOQ, BOQLineItem, Layout } from '../types';
 import { Package, Zap, Droplets, Building2, Ruler, Layers, DoorOpen, PieChart, IndianRupee } from 'lucide-react';
 
@@ -66,6 +67,14 @@ export const BOQReport: React.FC<Props> = ({ boq, layout, statusBadge, steelByDi
             {t.icon}<span className="ml-1">{t.label}</span>
           </button>
         ))}
+        <button
+          type="button"
+          className="btn btn-xs btn-ghost ml-auto"
+          title="Rates are editable in Excel; amounts and totals recalculate"
+          onClick={() => downloadBOQExcel(boq.lineItems.map((li) => ({ sno: li.sno, category: li.category, description: li.description, quantity: li.quantity, unit: li.unit, rate: li.rate, amount: li.amount, remark: li.remark })), 'neevv-building-boq.xlsx', 'Building BOQ', { pct: 0.03, label: '3% contingency (as in the app total)' })}
+        >
+          ⬇ Excel
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4">

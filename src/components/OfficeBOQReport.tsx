@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Layout, OfficeRequirements } from '../types';
+import { downloadBOQExcel } from '@/utils/boqExcel';
 import { OfficeBOQ, OfficeBOQLineItem, calculateOfficeBOQ } from '../utils/officeBoqCalculator';
 import { IndianRupee, Download, ChevronDown, ChevronUp, Building } from 'lucide-react';
 
@@ -41,30 +42,21 @@ const categories: Array<{
   { key: 'misc', lineCategory: 'misc', label: 'Miscellaneous', color: '#9ca3af' },
 ];
 
-const formatCSVCell = (value: string | number | undefined): string => {
-  const text = String(value ?? '');
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-};
-
-const downloadCSV = (boq: OfficeBOQ): void => {
-  const headers = ['S.No', 'Category', 'Description', 'Qty', 'Unit', 'Rate', 'Amount', 'Remark'];
-  const rows = boq.lineItems.map((item) => {
-    const category = categories.find((entry) => entry.lineCategory === item.category)?.label ?? item.category;
-    return [item.sno, category, item.description, item.quantity, item.unit, item.rate, item.amount, item.remark ?? '']
-      .map(formatCSVCell)
-      .join(',');
-  });
-  rows.push(['', '', '', '', '', 'Total', boq.totalCost, ''].map(formatCSVCell).join(','));
-  const csv = [headers.join(','), ...rows].join('\n');
-  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'office-fitout-boq.csv';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+const exportExcel = (boq: OfficeBOQ): void => {
+  downloadBOQExcel(
+    boq.lineItems.map((item) => ({
+      sno: item.sno,
+      category: categories.find((entry) => entry.lineCategory === item.category)?.label ?? item.category,
+      description: item.description,
+      quantity: item.quantity,
+      unit: item.unit,
+      rate: item.rate,
+      amount: item.amount,
+      remark: item.remark,
+    })),
+    'office-fitout-boq.xlsx',
+    'Office fitout BOQ',
+  );
 };
 
 const SummaryStat = ({ label, value }: { label: string; value: string }) => (
@@ -95,10 +87,10 @@ export function OfficeBOQReport({ layout, officeReq }: Props) {
           </div>
           <button
             type="button"
-            onClick={() => downloadCSV(boq)}
+            onClick={() => exportExcel(boq)}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
           >
-            <Download size={17} /> Download CSV
+            <Download size={17} /> Download Excel
           </button>
         </div>
 

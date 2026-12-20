@@ -70,6 +70,8 @@ const rel = (b) => totals[b] / s;
 ok(Math.abs(rel('economy') - 0.9) < 0.005, `economy total ≈ 0.90 × standard (got ${rel('economy').toFixed(4)})`);
 ok(Math.abs(rel('premium') - 1.12) < 0.005, `premium total ≈ 1.12 × standard (got ${rel('premium').toFixed(4)})`);
 ok(Math.abs(rel('luxury') - 1.288) < 0.005, `luxury total ≈ 1.288 × standard (got ${rel('luxury').toFixed(4)})`);
+const stdRun = generateInteriorBOQ(rooms, layout, undefined, 'standard');
+ok(stdRun.total === stdRun.items.reduce((a, i) => a + i.amount, 0), 'interior total equals the sum of its lines (Excel total matches the app)');
 ok(totals.economy < totals.standard && totals.standard < totals.premium && totals.premium < totals.luxury, 'totals strictly increase economy < standard < premium < luxury');
 
 // Every line item is either scaled by the budget factor (standard → luxury ×1.288) or kept at its
