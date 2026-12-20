@@ -56,9 +56,9 @@ function getDefaultCeiling(roomType: RoomFinishType): RoomInterior['ceilingType'
 
 /** Photo shown on each style card. A style without an entry shows no photo. */
 const STYLE_PHOTOS: Partial<Record<InteriorStyle, string>> = {
-  modern_minimalist: '/style-photos/modern_minimalist.png',
-  contemporary_indian: '/style-photos/contemporary_indian.png',
-  traditional: '/style-photos/traditional.png',
+  modern_minimalist: '/style-photos/modern_minimalist.jpg',
+  contemporary_indian: '/style-photos/contemporary_indian.jpg',
+  traditional: '/style-photos/traditional.jpg',
 };
 
 function extractDesignableRooms(layout: Layout): Room[] {
