@@ -576,6 +576,7 @@ export function generateInteriorDesign(
   rooms: RoomInterior[],
   layout: Layout,
   clear?: ClearDims,
+  budget: InteriorBudget = 'standard',
 ): InteriorDesignData {
   // Collect unique style moodboards
   const uniqueStyles = new Set(rooms.map((r) => r.style));
@@ -587,7 +588,7 @@ export function generateInteriorDesign(
   const { phases, totalDays } = generateExecutionPlan(rooms);
 
   // BOQ
-  const { items: boqItems, total: totalCost, breakdown } = generateInteriorBOQ(rooms, layout, clear);
+  const { items: boqItems, total: totalCost, breakdown } = generateInteriorBOQ(rooms, layout, clear, budget);
 
   // Update execution plan costs proportionally based on actual total
   for (const phase of phases) {

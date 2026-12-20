@@ -2,7 +2,14 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Layout, ProjectRequirements, RoomInterior, InteriorDesignData } from '../types';
-import { generateInteriorDesign } from '../utils/interiorCalculator';
+import { generateInteriorDesign, type InteriorBudget } from '../utils/interiorCalculator';
+
+const BUDGET_OPTIONS: { value: InteriorBudget; label: string }[] = [
+  { value: 'economy', label: 'Economy' },
+  { value: 'standard', label: 'Standard' },
+  { value: 'premium', label: 'Premium' },
+  { value: 'luxury', label: 'Luxury' },
+];
 import { roomClearM } from '../utils/drawingEngine';
 import { STYLE_TEMPLATES } from '../utils/interiorTemplates';
 import InteriorMoodBoard from './InteriorMoodBoard';
@@ -39,6 +46,7 @@ export const INTERIOR_TABS: { id: InteriorTab; label: string }[] = [
 export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabel, tab, onTabChange }) => {
   const [rooms, setRooms] = useState<RoomInterior[] | null>(null);
   const [localTab, setLocalTab] = useState<InteriorTab>('moodboard');
+  const [budget, setBudget] = useState<InteriorBudget>('standard');
   const activeTab = tab ?? localTab;
   const setActiveTab = (t: InteriorTab) => { setLocalTab(t); onTabChange?.(t); };
 
@@ -46,8 +54,8 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabe
   const interiorData = useMemo<InteriorDesignData | null>(() => {
     if (!rooms) return null;
     // quantities on the finished (clear) room size — the same figures the interior sheets show
-    return generateInteriorDesign(rooms, layout, clearDims);
-  }, [rooms, layout, clearDims]);
+    return generateInteriorDesign(rooms, layout, clearDims, budget);
+  }, [rooms, layout, clearDims, budget]);
 
   /* sample prices follow the saved project: loaded when it opens, saved after each change.
      Saving waits until the load has finished, so stored prices are never overwritten by an empty set. */
@@ -186,7 +194,24 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabe
           <InteriorTimeline phases={interiorData.executionPlan} totalDays={interiorData.totalDurationDays} />
         )}
         {activeTab === 'cost' && interiorData && (
-          <InteriorCostReport data={interiorData} rooms={rooms} layout={layout} clear={clearDims} />
+          <>
+            <div className="flex flex-wrap items-center gap-2 mb-3" role="group" aria-label="Budget level">
+              <span className="text-sm font-semibold text-gray-700">Budget level:</span>
+              {BUDGET_OPTIONS.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  onClick={() => setBudget(o.value)}
+                  aria-pressed={budget === o.value}
+                  className={`px-3 py-1.5 rounded-lg text-sm border ${budget === o.value ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-300'}`}
+                >
+                  {o.label}
+                </button>
+              ))}
+              <span className="text-xs text-gray-500">Applies to interior finishes and furniture. Building BOQ rates are unchanged.</span>
+            </div>
+            <InteriorCostReport data={interiorData} rooms={rooms} layout={layout} clear={clearDims} />
+          </>
         )}
       </div>
     </div>
