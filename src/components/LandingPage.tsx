@@ -325,7 +325,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="flex-1 text-center md:text-left">
                     <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-2">Built by industry veterans, not just engineers</h3>
                     <p className="text-sm text-gray-600 leading-relaxed">
-                      Our founders bring <strong>25+ years of hands-on experience in construction and building materials</strong>.
+                      Built by a construction professional with <strong>25+ years of hands-on experience in construction and building materials</strong>.
                       We&apos;ve been on construction sites, managed projects, sourced materials, and supervised contractors.
                       neevv isn&apos;t just another tech tool — it&apos;s built by people who understand what your contractor needs, because we&apos;ve stood where they stand.
                     </p>
