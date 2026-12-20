@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { InteriorDesignData, RoomInterior, Layout } from '../types';
 import MaterialListTable from './MaterialListTable';
 import { interiorMaterialList } from '@/utils/materialList';
+import { downloadInteriorBOQExcel } from '@/utils/interiorExcel';
 
 interface Props {
   data: InteriorDesignData;
@@ -572,6 +573,14 @@ export default function InteriorCostReport({ data, rooms, layout, clear }: Props
             {tab.label}
           </button>
         ))}
+        <button
+          type="button"
+          className="tab ml-auto"
+          onClick={() => downloadInteriorBOQExcel(data.boqItems, 'neevv-interior-boq.xlsx')}
+          title="Rates are editable in Excel; amounts and totals recalculate"
+        >
+          ⬇ Excel (BOQ)
+        </button>
       </div>
 
       {/* Tab content */}
