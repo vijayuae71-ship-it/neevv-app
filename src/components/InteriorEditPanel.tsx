@@ -91,7 +91,7 @@ export default function InteriorEditPanel({ room, onApply, onClose }: Props) {
 
       <div>
         <p className="text-gray-600 mb-1">Furniture & fixtures (size in mm)</p>
-        <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+        <div className="space-y-1.5 sm:max-h-72 sm:overflow-y-auto pr-1">
           {r.furniture.map(f => (
             <div key={f.id} className={`grid grid-cols-[auto,1fr,repeat(3,4.5rem)] gap-2 items-center ${f.defaultSelected === true ? '' : 'opacity-50'}`}>
               <input type="checkbox" checked={f.defaultSelected === true} onChange={e => setFurn(f.id, { defaultSelected: e.target.checked })} aria-label={`Include ${f.name}`} />

@@ -165,6 +165,10 @@ export default function HomePage() {
     }
   }, [mode, step, requirements, layouts, selectedLayout, boq, customRates, drawingsGenerated, generatedDrawingTypes]);
 
+  // "Continue your project" on the home page: the saved project is offered, and restored only when the user asks.
+  const [resumeRequested, setResumeRequested] = useState(false);
+  const [hasSavedProject, setHasSavedProject] = useState(false);
+
   // Restore from localStorage on mount
   useEffect(() => {
     // When the user navigated directly to a sub-route (e.g. /interiors, /office),
@@ -180,6 +184,9 @@ export default function HomePage() {
         const data = JSON.parse(saved);
         // Only restore if saved within last 24 hours
         if (data.savedAt && Date.now() - data.savedAt < 24 * 60 * 60 * 1000) {
+          // On the home page, offer the saved project as a "Continue your project" banner instead of reopening it.
+          const isHome = window.location.pathname.replace(/\/$/, '') === '';
+          if (isHome && !resumeRequested) { setHasSavedProject(true); return; }
           if (data.requirements) setRequirements(data.requirements);
           if (data.layouts?.length) setLayouts(data.layouts);
           if (data.selectedLayout) setSelectedLayout(data.selectedLayout);
@@ -216,7 +223,7 @@ export default function HomePage() {
     } catch (e) {
       console.warn('Restore failed:', e);
     }
-  }, []);
+  }, [resumeRequested]);
 
   // Browser Back / Forward: every step of the design is its own history entry, so Back goes to the step before, not out of the app.
   const flowRef = useRef({ selectedLayout, layouts });
@@ -582,7 +589,10 @@ export default function HomePage() {
           {authLoading ? null : user ? (
             <button onClick={signOut} className="text-xs sm:text-sm opacity-70 hover:opacity-80 transition-opacity">Sign Out</button>
           ) : (
-            <button onClick={signInWithGoogle} className="btn btn-sm btn-outline text-xs sm:text-sm">Sign In</button>
+            <span className="flex items-center gap-2">
+              <span className="text-xs sm:text-sm opacity-70">Guest</span>
+              <button onClick={signInWithGoogle} className="btn btn-sm btn-outline text-xs sm:text-sm">Sign in to save</button>
+            </span>
           )}
         </div>
       </div>
@@ -656,6 +666,12 @@ const BRAND_GREEN = '#4f6f52';
       <div className="flex flex-col h-screen bg-gray-50">
         <Navbar showBack />
         <div className="flex-1 overflow-auto">
+          {hasSavedProject && !resumeRequested && (
+            <div className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
+              <span className="text-sm text-gray-800">You have a project from the last 24 hours.</span>
+              <button onClick={() => setResumeRequested(true)} className="btn btn-sm btn-primary">Continue your project</button>
+            </div>
+          )}
           <Dashboard
             onNewProject={() => {
               handleNewProject();

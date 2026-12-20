@@ -677,7 +677,7 @@ export default function InteriorMoodBoard({ layout, onComplete }: Props) {
                 className="btn btn-primary btn-sm"
                 onClick={() => onComplete(getFinalRooms())}
               >
-                Proceed to Interior Design
+                See drawings and cost
               </button>
             </div>
           </div>

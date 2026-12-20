@@ -10,7 +10,7 @@ import FeedbackButton from '../components/FeedbackButton';
 export const metadata: Metadata = {
   metadataBase: new URL('https://neevv.in'),
   title: "neevv — Architecture • Structure • MEP • Interiors",
-  description: "AI-powered residential design studio for Indian home builders. Get professional floor plans, 3D renders, working drawings, BOQ & interior design — with Vastu-aware layouts, preliminary and for professional review.",
+  description: "AI home design for Indian builders: floor plans, 3D renders, working drawings and BOQ, with Vastu-aware layouts for professional review.",
   icons: { icon: "/logo.png" },
   alternates: { canonical: 'https://neevv.in' },
   openGraph: {
@@ -94,6 +94,19 @@ export default function RootLayout({
           id="structured-data"
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        />
+        <Script
+          id="software-application-data"
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "SoftwareApplication",
+            name: "neevv",
+            applicationCategory: "DesignApplication",
+            operatingSystem: "Web",
+            url: "https://neevv.in",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
+          }) }}
         />
         {/* Light mode only */}
         <Script id="theme-init" strategy="beforeInteractive">
