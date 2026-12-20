@@ -784,16 +784,16 @@ const BRAND_GREEN = '#4f6f52';
                 {/* Dimensions */}
                 <div className="mb-6 grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1">Width (ft)</label>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">Carpet width, clear inside (ft)</label>
                     <input type="number" min={4} max={30} value={roomDesignWidth || ''} onChange={(e) => setRoomDesignWidth(e.target.value === '' ? 0 : Number(e.target.value))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-1">Depth (ft)</label>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">Carpet depth, clear inside (ft)</label>
                     <input type="number" min={4} max={30} value={roomDesignDepth || ''} onChange={(e) => setRoomDesignDepth(e.target.value === '' ? 0 : Number(e.target.value))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" />
                   </div>
                 </div>
                 <div className="mb-6 text-center text-sm text-gray-500">
-                  Room area: <strong>{roomDesignWidth * roomDesignDepth} sqft</strong> ({(roomDesignWidth * roomDesignDepth * 0.0929).toFixed(1)} sqm)
+                  Carpet area: <strong>{roomDesignWidth * roomDesignDepth} sqft</strong> ({(roomDesignWidth * roomDesignDepth * 0.0929).toFixed(1)} sqm)
                 </div>
 
                 {/* Door and window walls (front = top of the drawing) */}

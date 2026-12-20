@@ -3736,8 +3736,8 @@ function intFurniture(k: Context): void {
   if (key && keyOn) { const hz = keyOn === 'front' || keyOn === 'rear';
     if (hz) dimMm(k, [p.clear.x, key.x, key.x + key.w, p.clear.x + p.clear.w], 'x', keyOn === 'front' ? B.y : B.y + B.h, keyOn === 'front' ? -wo : wo, 'key piece set-out');
     else dimMm(k, [p.clear.y, key.y, key.y + key.d, p.clear.y + p.clear.h], 'y', keyOn === 'left' ? B.x : B.x + B.w, keyOn === 'left' ? -wo : wo, 'key piece set-out'); }
-  dimMm(k, [p.clear.x, p.clear.x + p.clear.w], 'x', B.y + B.h, wo + (keyOn === 'rear' ? 40 : 0), 'room clear width');
-  dimMm(k, [p.clear.y, p.clear.y + p.clear.h], 'y', B.x + B.w, wo + (keyOn === 'right' ? 40 : 0), 'room clear depth');
+  dimMm(k, [p.clear.x, p.clear.x + p.clear.w], 'x', B.y + B.h, wo + (keyOn === 'rear' ? 40 : 0), 'carpet width (clear inside)');
+  dimMm(k, [p.clear.y, p.clear.y + p.clear.h], 'y', B.x + B.w, wo + (keyOn === 'right' ? 40 : 0), 'carpet depth (clear inside)');
   const inr = (v: number) => `₹${Math.round(v).toLocaleString('en-IN')}`;
   const drawnIds = new Set(p.items.map(i => i.srcId).filter(Boolean));
   const rows = numbered.map((i, n) => [`${n + 1}`, shortName(i.name), `${round(i.side === 'left' || i.side === 'right' ? i.d : i.w)}×${round(i.side === 'left' || i.side === 'right' ? i.w : i.d)}×${round(i.h)}`, (i.material ?? '—').slice(0, 22), `${i.qty && i.category !== 'study_table' ? i.qty : 1}`, i.cost ? inr(i.cost) : 'in set']);

@@ -490,9 +490,9 @@ This must look like a professional architect's/draftsman's plan drawing — NOT 
 
 ROOM SPECIFICATIONS:
 - Room name: ${scene.roomName}
-- Room width: ${scene.widthFt}'-0" (${scene.widthMM} mm)
-- Room depth: ${scene.depthFt}'-0" (${scene.depthMM} mm)
-- Carpet area: ${scene.areaSqft} sq.ft
+- Built-up width (room incl. walls): ${scene.widthFt}'-0" (${scene.widthMM} mm)
+- Built-up depth (room incl. walls): ${scene.depthFt}'-0" (${scene.depthMM} mm)
+- Built-up area: ${scene.areaSqft} sq.ft
 - Clear height: ${Math.round(scene.clearHeightMM / 305) / 10}'-0" (${scene.clearHeightMM}mm) floor to ceiling
 - Wall thickness: ${scene.wallThicknessMM}mm (9" brick/block) — shown as double-line hatched walls
 
@@ -569,7 +569,7 @@ export function buildElevationPromptFromScene(scene: InteriorScene): string {
 This must look like a draftsman's elevation drawing — NOT a 3D render. Clean technical side-view projection with precise dimensions.
 
 ROOM: ${scene.roomName}
-ROOM SIZE: ${scene.widthFt}'-0" × ${scene.depthFt}'-0" (${scene.areaSqft} sq.ft)
+BUILT-UP ROOM SIZE (incl. walls): ${scene.widthFt}'-0" × ${scene.depthFt}'-0" (${scene.areaSqft} sq.ft)
 WALL SHOWN: ${wallDesc}
 CLEAR HEIGHT: ${Math.round(scene.clearHeightMM / 305) / 10}'-0" (${scene.clearHeightMM}mm) floor to ceiling
 FALSE CEILING DROP: ${scene.falseCeilingHeightMM}mm
@@ -649,9 +649,9 @@ This must look like a high-end interior design visualization (V-Ray / Corona Ren
 ROOM: ${scene.roomName} (${scene.widthFt}'×${scene.depthFt}') — ${scene.styleName} style.
 
 EXACT DIMENSIONS (render must be proportionally accurate):
-- Room width: ${scene.widthFt}'-0" (${scene.widthMM}mm)
-- Room depth: ${scene.depthFt}'-0" (${scene.depthMM}mm)
-- Carpet area: ${scene.areaSqft} sq.ft
+- Built-up width (room incl. walls): ${scene.widthFt}'-0" (${scene.widthMM}mm)
+- Built-up depth (room incl. walls): ${scene.depthFt}'-0" (${scene.depthMM}mm)
+- Built-up area: ${scene.areaSqft} sq.ft
 - Floor-to-ceiling: ${Math.round(scene.clearHeightMM / 305) / 10}'-0" (${scene.clearHeightMM}mm)
 - False ceiling: ${Math.round(scene.falseCeilingHeightMM / 305) / 10}'-0" (${scene.falseCeilingHeightMM}mm)
 
