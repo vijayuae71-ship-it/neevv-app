@@ -48,6 +48,17 @@ function getRoomAreaSqFt(roomId: string, layout: Layout): number {
 export type ClearDims = Record<string, { width: number; depth: number }>;
 let CLEAR: ClearDims | undefined;
 
+/** Interior budget levels. Applies to interior finishes and furniture only, never to the building BOQ. */
+export type InteriorBudget = 'economy' | 'standard' | 'premium' | 'luxury';
+/** Standard is the current rate list. Premium is 12% above Standard, Luxury is 15% above Premium, Economy is 10% below Standard. */
+export const BUDGET_RATE_FACTOR: Record<InteriorBudget, number> = {
+  economy: 0.9,
+  standard: 1,
+  premium: 1.12,
+  luxury: 1.12 * 1.15,
+};
+let BUDGET: InteriorBudget = 'standard';
+
 function getRoomDimensionsM(roomId: string, layout: Layout): { width: number; depth: number } {
   if (CLEAR?.[roomId]) return CLEAR[roomId];
   for (const fl of layout.floors) {
@@ -333,13 +344,15 @@ export function generateInteriorBOQ(
   rooms: RoomInterior[],
   layout: Layout,
   clear?: ClearDims,
+  budget: InteriorBudget = 'standard',
 ): {
   items: InteriorBOQItem[];
   total: number;
   breakdown: InteriorDesignData['costBreakdown'];
 } {
   CLEAR = clear;
-  try { return interiorBOQ(rooms, layout); } finally { CLEAR = undefined; }
+  BUDGET = budget;
+  try { return interiorBOQ(rooms, layout); } finally { CLEAR = undefined; BUDGET = 'standard'; }
 }
 function interiorBOQ(
   rooms: RoomInterior[],
@@ -375,8 +388,9 @@ function interiorBOQ(
     remark?: string,
   ): void {
     sno += 1;
-    const amount = Math.round(quantity * rate);
-    items.push({ sno, category, description, room, quantity: Math.round(quantity * 100) / 100, unit, rate, amount, remark });
+    const appliedRate = rate * BUDGET_RATE_FACTOR[BUDGET];
+    const amount = Math.round(quantity * appliedRate);
+    items.push({ sno, category, description, room, quantity: Math.round(quantity * 100) / 100, unit, rate: Math.round(appliedRate * 100) / 100, amount, remark });
 
     // Accumulate in breakdown
     switch (category) {
