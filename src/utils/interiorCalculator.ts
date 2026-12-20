@@ -386,9 +386,11 @@ function interiorBOQ(
     unit: string,
     rate: number,
     remark?: string,
+    fixedRate = false,
   ): void {
     sno += 1;
-    const appliedRate = rate * BUDGET_RATE_FACTOR[BUDGET];
+    // Customer sample prices are used exactly as entered; standard rates follow the budget multiplier.
+    const appliedRate = fixedRate ? rate : rate * BUDGET_RATE_FACTOR[BUDGET];
     const amount = Math.round(quantity * appliedRate);
     items.push({ sno, category, description, room, quantity: Math.round(quantity * 100) / 100, unit, rate: Math.round(appliedRate * 100) / 100, amount, remark });
 
@@ -431,7 +433,7 @@ function interiorBOQ(
     /* ---------- 2. FALSE CEILING ---------- */
     if (smp('ceiling')) {
       const full = room.ceilingType === 'false_ceiling_full' || room.ceilingType === 'plain' || room.ceilingType === 'wooden_ceiling';
-      addItem('false_ceiling', smpName('ceiling', 'False ceiling'), roomLabel, full ? areaSqFt : areaSqFt * 0.6, 'sqft', smp('ceiling')!.rate, 'Customer sample price');
+      addItem('false_ceiling', smpName('ceiling', 'False ceiling'), roomLabel, full ? areaSqFt : areaSqFt * 0.6, 'sqft', smp('ceiling')!.rate, 'Customer sample price', true);
     } else if (room.ceilingType !== 'plain') {
       let ceilingArea: number;
       let ceilingRate: number;
@@ -456,7 +458,7 @@ function interiorBOQ(
     }
 
     /* ---------- 3. FLOORING ---------- */
-    if (smp('floor')) addItem('flooring', smpName('floor', 'Flooring'), roomLabel, areaSqFt, 'sqft', smp('floor')!.rate, 'Customer sample price');
+    if (smp('floor')) addItem('flooring', smpName('floor', 'Flooring'), roomLabel, areaSqFt, 'sqft', smp('floor')!.rate, 'Customer sample price', true);
     else addItem(
       'flooring',
       `${room.flooring.name} — ${room.flooring.finish}`,
@@ -479,9 +481,9 @@ function interiorBOQ(
     if (smp('wood')) {
       const faces = room.furniture.filter(f => f.defaultSelected === true && f.category !== 'bathroom_fixture')
         .reduce((sum, f) => sum + (f.widthMM * f.heightMM) / 92903, 0);
-      if (faces > 0) addItem('woodwork', smpName('wood', 'Wood / laminate finish'), roomLabel, faces, 'sqft', smp('wood')!.rate, 'Front faces of the selected furniture');
+      if (faces > 0) addItem('woodwork', smpName('wood', 'Wood / laminate finish'), roomLabel, faces, 'sqft', smp('wood')!.rate, 'Front faces of the selected furniture', true);
     }
-    if (smp('counter')) addItem('woodwork', smpName('counter', 'Countertop'), roomLabel, smp('counter')!.qty ?? 10, 'rft', smp('counter')!.rate, 'Customer sample price');
+    if (smp('counter')) addItem('woodwork', smpName('counter', 'Countertop'), roomLabel, smp('counter')!.qty ?? 10, 'rft', smp('counter')!.rate, 'Customer sample price', true);
 
     /* ---------- 5. PAINTING ---------- */
     // Wall tiles to the chosen height (bath default 2100, kitchen dado counter→1500), paint on the rest of the wall
@@ -490,17 +492,17 @@ function interiorBOQ(
     if (band && tileArea > 0) {
       const tileIsFinish = wallFinishIsTile(room);
       addItem('flooring', `Wall tiles ${band.full ? 'full height' : `to ${band.toMm} mm`}${band.fromMm ? ` (from counter ${band.fromMm} mm)` : ''} — ${tileIsFinish ? cleanFinishName(room.wallFinish.name) : 'ceramic 300×600'}`,
-        roomLabel, tileArea, 'sqft', smp('wall_tiles')?.rate ?? (tileIsFinish ? room.wallFinish.ratePerUnit : 110), smp('wall_tiles') ? `Your sample: ${smp('wall_tiles')!.label}` : 'Tile, adhesive, grout and laying');
+        roomLabel, tileArea, 'sqft', smp('wall_tiles')?.rate ?? (tileIsFinish ? room.wallFinish.ratePerUnit : 110), smp('wall_tiles') ? `Your sample: ${smp('wall_tiles')!.label}` : 'Tile, adhesive, grout and laying', !!smp('wall_tiles'));
     }
     const paintArea = Math.max(0, wallArea - tileArea);
     if (paintArea > 1) {
       const tileIsFinish = wallFinishIsTile(room);
-      addItem('painting', smp('paint') ? smpName('paint', 'Wall paint') : tileIsFinish ? 'Wall paint above tiles (emulsion)' : `Wall finish — ${room.wallFinish.name}`, roomLabel, paintArea, 'sqft', smp('paint')?.rate ?? (tileIsFinish ? 22 : room.wallFinish.ratePerUnit));
+      addItem('painting', smp('paint') ? smpName('paint', 'Wall paint') : tileIsFinish ? 'Wall paint above tiles (emulsion)' : `Wall finish — ${room.wallFinish.name}`, roomLabel, paintArea, 'sqft', smp('paint')?.rate ?? (tileIsFinish ? 22 : room.wallFinish.ratePerUnit), undefined, !!smp('paint'));
     }
     if (smp('feature_wall')) {
       const r0 = layout.floors.flatMap(f => f.rooms).find(r => r.id === room.roomId);
       const longFt = r0 ? Math.max(r0.width, r0.depth) * 3.281 : Math.sqrt(areaSqFt);
-      addItem('painting', smpName('feature_wall', 'Feature wall'), roomLabel, longFt * (room.ceilingHeight > 1500 ? room.ceilingHeight / 304.8 : 9), 'sqft', smp('feature_wall')!.rate, 'One long wall × ceiling height');
+      addItem('painting', smpName('feature_wall', 'Feature wall'), roomLabel, longFt * (room.ceilingHeight > 1500 ? room.ceilingHeight / 304.8 : 9), 'sqft', smp('feature_wall')!.rate, 'One long wall × ceiling height', true);
     }
     // Ceiling paint (if plain ceiling or extra coat on false ceiling)
     const ceilingPaintRate = 18;
@@ -521,15 +523,15 @@ function interiorBOQ(
         addItem('electrical', ei.desc, roomLabel, ei.qty, 'nos', ei.rate);
       }
     }
-    if (smp('lights')) addItem('electrical', smpName('lights', 'Decorative light fittings'), roomLabel, smp('lights')!.qty ?? 1, 'nos', smp('lights')!.rate, 'Customer sample price');
+    if (smp('lights')) addItem('electrical', smpName('lights', 'Decorative light fittings'), roomLabel, smp('lights')!.qty ?? 1, 'nos', smp('lights')!.rate, 'Customer sample price', true);
 
     /* ---------- 7. PLUMBING ---------- */
     if (room.roomType === 'bathroom') {
-      addItem('plumbing', smp('cp') ? smpName('cp', 'CP fittings') : 'CP fittings & fixtures (bathroom)', roomLabel, 1, 'set', smp('cp')?.rate ?? 25000, 'Includes taps, shower, diverter, health faucet');
+      addItem('plumbing', smp('cp') ? smpName('cp', 'CP fittings') : 'CP fittings & fixtures (bathroom)', roomLabel, 1, 'set', smp('cp')?.rate ?? 25000, 'Includes taps, shower, diverter, health faucet', !!smp('cp'));
     } else if (room.roomType === 'kitchen') {
-      addItem('plumbing', smp('cp') ? smpName('cp', 'Kitchen sink fittings') : 'Kitchen sink + fittings', roomLabel, 1, 'set', smp('cp')?.rate ?? 12000, 'SS sink with tap and accessories');
-    } else if (smp('cp')) addItem('plumbing', smpName('cp', 'CP fittings'), roomLabel, 1, 'set', smp('cp')!.rate);
-    if (smp('sanitary')) addItem('plumbing', smpName('sanitary', 'WC + basin'), roomLabel, smp('sanitary')!.qty ?? 1, 'set', smp('sanitary')!.rate, 'Customer sample price');
+      addItem('plumbing', smp('cp') ? smpName('cp', 'Kitchen sink fittings') : 'Kitchen sink + fittings', roomLabel, 1, 'set', smp('cp')?.rate ?? 12000, 'SS sink with tap and accessories', !!smp('cp'));
+    } else if (smp('cp')) addItem('plumbing', smpName('cp', 'CP fittings'), roomLabel, 1, 'set', smp('cp')!.rate, undefined, true);
+    if (smp('sanitary')) addItem('plumbing', smpName('sanitary', 'WC + basin'), roomLabel, smp('sanitary')!.qty ?? 1, 'set', smp('sanitary')!.rate, 'Customer sample price', true);
 
     /* ---------- 8. HARDWARE ---------- */
     const hardwareCost =
@@ -542,7 +544,7 @@ function interiorBOQ(
       // Curtains for bedrooms & living
       const curtainArea = perimeterFt * 0.25 * 8; // ~25% of perimeter has windows, 8 ft drop
       const curtainRate = smp('fabric')?.rate ?? 750;
-      addItem('furnishing', smp('fabric') ? smpName('fabric', 'Curtains') : 'Curtains & blinds', roomLabel, curtainArea, 'sqft', curtainRate);
+      addItem('furnishing', smp('fabric') ? smpName('fabric', 'Curtains') : 'Curtains & blinds', roomLabel, curtainArea, 'sqft', curtainRate, undefined, !!smp('fabric'));
     }
   }
 
