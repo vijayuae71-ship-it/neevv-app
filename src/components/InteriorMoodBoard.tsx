@@ -54,6 +54,13 @@ function getDefaultCeiling(roomType: RoomFinishType): RoomInterior['ceilingType'
   }
 }
 
+/** Photo shown on each style card. A style without an entry shows no photo. */
+const STYLE_PHOTOS: Partial<Record<InteriorStyle, string>> = {
+  modern_minimalist: '/style-photos/modern_minimalist.png',
+  contemporary_indian: '/style-photos/contemporary_indian.png',
+  traditional: '/style-photos/traditional.png',
+};
+
 function extractDesignableRooms(layout: Layout): Room[] {
   const allRooms = layout.floors.flatMap(f => f.rooms);
   return allRooms.filter(r =>
@@ -280,6 +287,14 @@ export default function InteriorMoodBoard({ layout, onComplete }: Props) {
                   className={`card bg-gray-100 cursor-pointer transition-all ${selected ? 'ring-2 ring-primary' : 'hover:ring-1 hover:ring-gray-300'}`}
                   onClick={() => setGlobalStyle(styleKey)}
                 >
+                  {STYLE_PHOTOS[styleKey] && (
+                    <img
+                      src={STYLE_PHOTOS[styleKey]}
+                      alt={`${tpl.styleName} living room`}
+                      className="w-full h-40 object-cover rounded-t-2xl"
+                      loading="lazy"
+                    />
+                  )}
                   <div className="card-body p-4">
                     <h3 className="text-lg font-bold">{tpl.styleName}</h3>
                     <p className="text-sm opacity-80 mb-3">{tpl.description}</p>
