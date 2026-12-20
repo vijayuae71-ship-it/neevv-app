@@ -379,9 +379,9 @@ export default function ApartmentForm({ onSubmit, onBack }: Props) {
                       <th>#</th>
                       <th>Type</th>
                       <th>Name</th>
-                      <th>Width (ft)</th>
-                      <th>Depth (ft)</th>
-                      <th>Area (sq.ft)</th>
+                      <th>Built-up width (ft)</th>
+                      <th>Built-up depth (ft)</th>
+                      <th>Built-up area (sq.ft)</th>
                       <th></th>
                     </tr>
                   </thead>
@@ -461,7 +461,7 @@ export default function ApartmentForm({ onSubmit, onBack }: Props) {
             {roomEntries.length > 0 && (
               <div className="flex justify-end mt-3">
                 <div className="bg-blue-50 rounded-lg px-4 py-2 text-right">
-                  <span className="text-sm opacity-70">Total Carpet Area: </span>
+                  <span className="text-sm opacity-70">Total built-up area: </span>
                   <span className="text-lg font-bold text-blue-600">
                     {totalAreaSqFt.toLocaleString()} sq.ft
                   </span>
