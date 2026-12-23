@@ -152,6 +152,16 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
   const [showAllSheets, setShowAllSheets] = useState(false);
   const [aiImages, setAiImages] = useState<Record<string, string>>({});
   const [aiLoading, setAiLoading] = useState<string | null>(null);
+  // Every sheet that is being generated right now, so each one shows its own status.
+  const [loadingSheets, setLoadingSheets] = useState<Set<string>>(new Set());
+  const markLoading = useCallback((t: string) => {
+    setLoadingSheets(prev => (prev.has(t) ? prev : new Set(prev).add(t)));
+    setAiLoading(t);
+  }, []);
+  const markDone = useCallback((t: string) => {
+    setLoadingSheets(prev => { if (!prev.has(t)) return prev; const n = new Set(prev); n.delete(t); return n; });
+    setAiLoading(cur => (cur === t ? null : cur));
+  }, []);
   const [aiError, setAiError] = useState<string | null>(null);
   const [generatingAll, setGeneratingAll] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -206,7 +216,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
 
     const cacheKey = getCacheKey(drawingType, selectedFloor);
 
-    setAiLoading(drawingType);
+    markLoading(drawingType);
     setAiError(null);
     try {
       // Use programmatic engine for coordinated drawing types (no AI, instant, accurate)
@@ -217,7 +227,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
           setAiImages(prev => ({ ...prev, [cacheKey]: dataUri }));
           saveDrawingToCache(cacheKey, dataUri);
           onDrawingGenerated?.(cacheKey);
-          setAiLoading(null);
+          markDone(drawingType);
           return;
         }
       }
@@ -261,9 +271,9 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
       console.error('AI generation error:', e);
       setAiError(msg);
     } finally {
-      setAiLoading(null);
+      markDone(drawingType);
     }
-  }, [layout, requirements, boq, selectedFloor, mergedStructuralData, structuralOverlay, structuralPromptData, getCacheKey, saveDrawingToCache, onDrawingGenerated]);
+  }, [markLoading, markDone, layout, requirements, boq, selectedFloor, mergedStructuralData, structuralOverlay, structuralPromptData, getCacheKey, saveDrawingToCache, onDrawingGenerated]);
 
   /* ---------- Click handler for generate button ---------- */
   const handleGenerate = useCallback((drawingType: DrawingType) => {
@@ -287,7 +297,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
       const cacheKey = getCacheKey(dt, floor);
       if (aiImages[cacheKey]) return; // Skip cached
 
-      setAiLoading(dt);
+      markLoading(dt);
       setActiveDrawing(dt);
       try {
         // Use programmatic engine for coordinated drawing types
@@ -298,7 +308,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
             setAiImages(prev => ({ ...prev, [cacheKey]: dataUri }));
             saveDrawingToCache(cacheKey, dataUri);
             onDrawingGenerated?.(cacheKey);
-            setAiLoading(null);
+            markDone(dt);
             return;
           }
         }
@@ -329,6 +339,8 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
         }
       } catch {
         // Continue to next drawing
+      } finally {
+        markDone(dt);
       }
     };
 
@@ -562,35 +574,56 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
         </div>
       )}
 
-      {/* Full sheet list: open on demand, and always open until the first sheet exists */}
-      {(showAllSheets || generatedCount === 0) && (
-        <div className="p-2 bg-gray-100 border-b border-gray-200 max-h-56 overflow-y-auto">
-          <div className="flex items-center gap-1 flex-wrap">
-            {groups.map(g => {
-              const groupTabs = tabs.filter(t => t.group === g);
-              return (
-                <React.Fragment key={g}>
-                  <span className={`text-[9px] font-bold uppercase tracking-widest mr-1 ml-2 ${GROUP_TEXT[g] ?? 'text-gray-400'}`}>{g}</span>
-                  {groupTabs.map(t => {
-                    const isGenerated = !!aiImages[getCacheKey(t.id, selectedFloor)];
-                    const isCurrentLoading = aiLoading === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        className={`btn btn-xs gap-1 ${activeDrawing === t.id ? 'btn-primary' : isGenerated ? 'btn-success btn-outline' : 'btn-ghost'}`}
-                        onClick={() => { setActiveDrawing(t.id); setShowAllSheets(false); }}
-                      >
-                        {isCurrentLoading ? <Loader2 size={10} className="animate-spin" /> : isGenerated ? <CheckCircle2 size={10} /> : t.icon}
-                        {t.label}
-                      </button>
-                    );
-                  })}
-                  <span className="border-r border-gray-200 h-4 mx-1" />
-                </React.Fragment>
-              );
-            })}
+      {/* All drawings: a popup above the sheet navigator, so ‹ and › still work while it is open */}
+      {showAllSheets && (
+        <>
+          <div className="absolute inset-x-0 top-0 bottom-16 z-30 bg-black/20" onClick={() => setShowAllSheets(false)} />
+          <div className="absolute inset-x-0 bottom-16 z-40 max-h-[62%] flex flex-col bg-white rounded-t-2xl shadow-2xl border-t border-gray-200">
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-200">
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-semibold text-gray-900">All drawings</div>
+                <div className="text-[11px] text-gray-500">{generatedCount} of {totalDrawings} ready{loadingSheets.size > 0 ? ` · ${loadingSheets.size} in progress` : ''}</div>
+              </div>
+              <button className="btn btn-sm btn-ghost btn-square" onClick={() => setShowAllSheets(false)} aria-label="Close">✕</button>
+            </div>
+            <div className="overflow-y-auto pb-2">
+              {groups.map(g => {
+                const groupTabs = tabs.filter(t => t.group === g);
+                return (
+                  <div key={g}>
+                    <div className={`px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-widest ${GROUP_TEXT[g] ?? 'text-gray-400'}`}>{g}</div>
+                    {groupTabs.map(t => {
+                      const isReady = !!aiImages[getCacheKey(t.id, selectedFloor)];
+                      const isBusy = loadingSheets.has(t.id);
+                      const isCurrent = activeDrawing === t.id;
+                      return (
+                        <div key={t.id} className={`flex items-center gap-2 px-4 py-2 border-b border-gray-100 ${isCurrent ? 'bg-emerald-50' : ''}`}>
+                          <button className="flex-1 min-w-0 text-left" onClick={() => { setActiveDrawing(t.id); setShowAllSheets(false); }}>
+                            <div className="text-sm font-medium text-gray-900 truncate">{t.label}</div>
+                            <div className="text-[11px] text-gray-500 truncate">{isCurrent ? 'Open now' : 'Tap to open'}</div>
+                          </button>
+                          {isBusy ? (
+                            <span className="badge badge-info gap-1 text-[11px] whitespace-nowrap"><Loader2 size={10} className="animate-spin" /> Generating…</span>
+                          ) : isReady ? (
+                            <>
+                              <span className="badge badge-success gap-1 text-[11px] whitespace-nowrap"><CheckCircle2 size={10} /> Ready</span>
+                              <button className="btn btn-xs btn-outline whitespace-nowrap" onClick={() => generateSingle(t.id)}>Regenerate</button>
+                            </>
+                          ) : (
+                            <>
+                              <span className="badge badge-ghost text-[11px] whitespace-nowrap">Not made</span>
+                              <button className="btn btn-xs btn-primary whitespace-nowrap" onClick={() => generateSingle(t.id)}>Generate</button>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        </>
       )}
 
       {aiError && !aiLoading && (
