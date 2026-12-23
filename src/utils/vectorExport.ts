@@ -142,6 +142,7 @@ const ACI: [number, RGB][] = [[1, [1, 0, 0]], [2, [1, 1, 0]], [3, [0, 1, 0]], [4
   [30, [1, 0.5, 0]], [34, [0.65, 0.33, 0]], [94, [0, 0.5, 0]], [134, [0, 0.4, 0.5]], [150, [0, 0.5, 1]], [174, [0, 0.25, 0.5]], [252, [0.33, 0.33, 0.33]], [253, [0.5, 0.5, 0.5]], [254, [0.68, 0.68, 0.68]]];
 function aci(c: RGB): number { let best = 7, bd = 9; for (const [n, v] of ACI) { const d = (v[0] - c[0]) ** 2 + (v[1] - c[1]) ** 2 + (v[2] - c[2]) ** 2; if (d < bd) { bd = d; best = n; } } return best; }
 function layerFor(it: DrawItem, col: RGB): string {
+  if (it.legend && it.kind !== 'fill') return 'NV-LEGEND';
   const sat = Math.max(...col) - Math.min(...col);
   if (it.kind === 'fill') return 'NV-FILL';
   if (sat > 0.25) return 'NV-SERVICES';
@@ -151,7 +152,7 @@ function layerFor(it: DrawItem, col: RGB): string {
   if (it.width <= 1.05) return 'NV-THIN';
   return 'NV-LINES';
 }
-const LAYERS: [string, number][] = [['NV-CUT', 7], ['NV-LINES', 7], ['NV-THIN', 8], ['NV-HATCH', 9], ['NV-CENTRE-HIDDEN', 8], ['NV-SERVICES', 150], ['NV-FILL', 8], ['NV-TEXT', 7]];
+const LAYERS: [string, number][] = [['NV-CUT', 7], ['NV-LINES', 7], ['NV-THIN', 8], ['NV-HATCH', 9], ['NV-CENTRE-HIDDEN', 8], ['NV-SERVICES', 150], ['NV-FILL', 8], ['NV-TEXT', 7], ['NV-LEGEND', 7]];
 
 function inside(p: Pt, poly: Pt[]): boolean {
   let c = false;
@@ -221,7 +222,7 @@ export function sheetToDXF(sh: VectorSheet): string {
       if (clipPolys.some((p) => !inside({ x: it.x, y: it.y }, p))) continue;
       const h = (it.size * 0.72) / PX_PER_MM, rot = (-it.angle * 180) / Math.PI;
       const hj = it.align === 'center' ? 1 : it.align === 'right' || it.align === 'end' ? 2 : 0, vj = it.baseline === 'middle' ? 2 : it.baseline === 'top' ? 3 : it.baseline === 'bottom' ? 1 : 0;
-      g(0, 'TEXT'); g(8, 'NV-TEXT'); g(62, aci(col)); g(10, X(it.x)); g(20, Y(it.y)); g(30, 0); g(40, n2(h)); g(1, dxfText(it.text));
+      g(0, 'TEXT'); g(8, it.legend ? 'NV-LEGEND' : 'NV-TEXT'); g(62, aci(col)); g(10, X(it.x)); g(20, Y(it.y)); g(30, 0); g(40, n2(h)); g(1, dxfText(it.text));
       if (Math.abs(rot) > 0.01) g(50, n2(rot));
       g(7, it.bold ? 'NV-BOLD' : 'NV-TEXT');
       if (hj || vj) { g(72, hj); g(11, X(it.x)); g(21, Y(it.y)); g(31, 0); g(73, vj); }

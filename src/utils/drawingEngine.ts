@@ -375,8 +375,15 @@ function note(c: CanvasRenderingContext2D, textValue: string, x: number, y: numb
   arrow(c, x + Math.min(140, textValue.length * size * 0.4), y + 4, toX, toY, COLORS.dim, 7);
 }
 function legend(c: CanvasRenderingContext2D, x: number, y: number, title: string, entries: string[]): void {
-  label(c, title, x, y, 19, 'left', COLORS.green, true);
-  entries.forEach((v, i) => label(c, v, x, y + 30 + i * 24, 15));
+  // Tag what this block draws so the CAD export puts it on the NV-LEGEND layer (no effect on the drawing).
+  const rec = c as unknown as { legendDepth?: number };
+  if (typeof rec.legendDepth === 'number') rec.legendDepth++;
+  try {
+    label(c, title, x, y, 19, 'left', COLORS.green, true);
+    entries.forEach((v, i) => label(c, v, x, y + 30 + i * 24, 15));
+  } finally {
+    if (typeof rec.legendDepth === 'number') rec.legendDepth--;
+  }
 }
 
 /* Geometry creation: exactly one source for plans and derived sections/elevations. */
