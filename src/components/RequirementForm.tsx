@@ -41,6 +41,9 @@ const SETBACK_DEFAULTS = { front: 1.5, rear: 1.5, left: 1.0, right: 1.0 };
 const MIN_W = 30, MIN_D = 40;
 
 export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) => {
+  // Defaults keep the engine working, but the summary only shows answers the user has actually picked.
+  const [picked, setPicked] = useState<Record<string, boolean>>(() => (initialValues ? { plot: true, building: true, look: true, bedrooms: true, floors: true, vastu: true, parking: true } as Record<string, boolean> : {} as Record<string, boolean>));
+  const pick = (k: string) => setPicked((p) => (p[k] ? p : { ...p, [k]: true }));
   const [plotW, setPlotW] = useState(initialValues?.plotWidthFt ?? 30);
   const [plotD, setPlotD] = useState(initialValues?.plotDepthFt ?? 40);
   const [facing, setFacing] = useState<Facing>(initialValues?.facing ?? 'East');
@@ -126,14 +129,14 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
   const styleLabel = DESIGN_STYLES.find((d) => d.id === designStyle)?.label;
   const summaryRows: [string, string | undefined][] = [
     ['Location', city && state ? `${city}, ${state}` : city || undefined],
-    ['Plot', plotW && plotD ? `${plotW} × ${plotD} ft (${facing} facing)` : undefined],
-    ['Building', buildingLabel],
-    ['Look', styleLabel],
-    ['Bedrooms', `${bedrooms} BHK`],
-    ['Floors', floorsPref === 'auto' ? 'Recommend for me' : floorsPref === 1 ? 'Single storey' : 'G+1'],
+    ['Plot', picked.plot && plotW && plotD ? `${plotW} × ${plotD} ft (${facing} facing)` : undefined],
+    ['Building', picked.building ? buildingLabel : undefined],
+    ['Look', picked.look ? styleLabel : undefined],
+    ['Bedrooms', picked.bedrooms ? `${bedrooms} BHK` : undefined],
+    ['Floors', !picked.floors ? undefined : floorsPref === 'auto' ? 'Recommend for me' : floorsPref === 1 ? 'Single storey' : 'G+1'],
     ['Soil', siteSoilOn ? `SBC ${siteSbc} kN/m² (soil test)` : undefined],
-    ['Vastu', vastu ? 'Yes' : 'No'],
-    ['Parking', parking],
+    ['Vastu', picked.vastu ? (vastu ? 'Yes' : 'No') : undefined],
+    ['Parking', picked.parking ? parking : undefined],
   ];
 
   return (
@@ -208,7 +211,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
                 type="number"
                 className="input input-bordered input-sm w-full"
                 value={plotW || ""}
-                onChange={(e) => setPlotW(e.target.value === '' ? 0 : Number(e.target.value))}
+                onChange={(e) => { pick('plot'); setPlotW(e.target.value === '' ? 0 : Number(e.target.value)); }}
                 min={15}
                 max={200}
               />
@@ -219,7 +222,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
                 type="number"
                 className="input input-bordered input-sm w-full"
                 value={plotD || ""}
-                onChange={(e) => setPlotD(e.target.value === '' ? 0 : Number(e.target.value))}
+                onChange={(e) => { pick('plot'); setPlotD(e.target.value === '' ? 0 : Number(e.target.value)); }}
                 min={15}
                 max={200}
               />
@@ -249,7 +252,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
                 <button
                   key={f}
                   className={`btn btn-sm flex-1 ${facing === f ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => setFacing(f)}
+                  onClick={() => { pick('plot'); setFacing(f); }}
                 >
                   <Compass size={14} /> {f}
                 </button>
@@ -274,7 +277,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
               type="checkbox"
               className="toggle toggle-primary toggle-sm"
               checked={vastu}
-              onChange={(e) => setVastu(e.target.checked)}
+              onChange={(e) => { pick('vastu'); setVastu(e.target.checked); }}
             />
           </div>
           <div>
@@ -287,7 +290,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
                 <button
                   key={p}
                   className={`btn btn-sm flex-1 ${parking === p ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => setParking(p)}
+                  onClick={() => { pick('parking'); setParking(p); }}
                 >
                   {p}
                 </button>
@@ -329,7 +332,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
           </h3>
           <div className="grid grid-cols-2 gap-2">
             {BUILDING_TYPES.map((t) => (
-              <button key={t.id} className={`btn btn-sm h-auto py-2 flex-col items-start gap-0 normal-case ${buildingType === t.id ? 'btn-primary' : 'btn-outline'}`} onClick={() => { setBuildingType(t.id); if (t.id === 'bungalow') setFloorsPref(1); else if (t.id === 'villa' || t.id === 'townhouse') setFloorsPref(2); }}>
+              <button key={t.id} className={`btn btn-sm h-auto py-2 flex-col items-start gap-0 normal-case ${buildingType === t.id ? 'btn-primary' : 'btn-outline'}`} onClick={() => { pick('building'); setBuildingType(t.id); if (t.id === 'bungalow') setFloorsPref(1); else if (t.id === 'villa' || t.id === 'townhouse') setFloorsPref(2); }}>
                 <span className="text-xs font-semibold">{t.label}</span>
                 <span className="text-[10px] opacity-70 font-normal text-left">{t.blurb}</span>
               </button>
@@ -345,7 +348,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
             <div className="grid grid-cols-2 gap-2">
               {DESIGN_STYLES.filter((d) => d.region === region).map((d) => (
                 <button key={d.id} className={`btn btn-sm h-auto py-2 flex-col items-start gap-1 normal-case ${designStyle === d.id ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => { setDesignStyle(d.id); setStyle(d.id === 'in_kerala' ? 'tropical' : d.region === 'india' ? 'contemporary_indian' : 'modern_minimalist'); }}>
+                  onClick={() => { pick('look'); setDesignStyle(d.id); setStyle(d.id === 'in_kerala' ? 'tropical' : d.region === 'india' ? 'contemporary_indian' : 'modern_minimalist'); }}>
                   <span className="flex items-center gap-1.5">
                     <span className="inline-block w-3 h-3 rounded-sm border border-black/10" style={{ background: d.walls.color }} />
                     <span className="inline-block w-3 h-3 rounded-sm border border-black/10" style={{ background: d.roof.color }} />
@@ -374,7 +377,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
             <div className="flex gap-2">
               {Array.from({ length: MAX_BEDROOMS }, (_, i) => i + 1).map((n) => (
                 <button key={n} disabled={!plotTooSmall && !plotInvalid && !supported.includes(n)} title={!supported.includes(n) ? 'Not possible on this plot size yet' : undefined}
-                  className={`btn btn-sm flex-1 px-1 ${bedrooms === n ? 'btn-primary' : 'btn-outline'}`} onClick={() => setBedrooms(n)}>
+                  className={`btn btn-sm flex-1 px-1 ${bedrooms === n ? 'btn-primary' : 'btn-outline'}`} onClick={() => { pick('bedrooms'); setBedrooms(n); }}>
                   {n} BHK
                 </button>
               ))}
@@ -404,7 +407,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
             <label className="text-xs text-gray-600 mb-1 block">Floors</label>
             <div className="flex gap-2">
               {([['auto', 'Recommend for me'], [1, 'Single storey'], [2, 'G+1']] as const).map(([v, l]) => (
-                <button key={String(v)} className={`btn btn-sm flex-1 ${floorsPref === v ? 'btn-primary' : 'btn-outline'}`} onClick={() => setFloorsPref(v)}>
+                <button key={String(v)} className={`btn btn-sm flex-1 ${floorsPref === v ? 'btn-primary' : 'btn-outline'}`} onClick={() => { pick('floors'); setFloorsPref(v); }}>
                   <span className="text-xs">{l}</span>
                 </button>
               ))}

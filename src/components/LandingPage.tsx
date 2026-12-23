@@ -119,6 +119,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     { label: 'Design a room', desc: 'One room at a time' },
     { label: 'Upload a drawing', desc: 'Start from your own plan' },
   ];
+  const openChooser = () => setChooserOpen(true);
   const closeChooser = () => { setChooserOpen(false); setChooserPick(null); };
   const continueChooser = () => {
     if (chooserPick === null) return;
@@ -133,7 +134,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   /* Total carousel items = showcase images + 1 interior video */
   const totalSlides = showcaseItems.length + 1;
 
-  // The bottom bar hides while the hero or any in-page "Design my home" button is on screen, so two identical buttons never stack.
+  // The bottom bar hides while the hero or any in-page "Design my space" button is on screen, so two identical buttons never stack.
   useEffect(() => {
     const seen = new Set<Element>();
     const obs = new IntersectionObserver((entries) => {
@@ -214,8 +215,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               My Projects
             </button>
             {/* on phones the bottom bar carries the main action; keep the header to one line */}
-            <button onClick={onGetStarted} className="hidden sm:inline-flex whitespace-nowrap text-sm font-semibold px-5 py-2 rounded-lg text-white shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5" style={{ backgroundColor: BRAND }}>
-              Design my home — free
+            <button onClick={openChooser} className="hidden sm:inline-flex whitespace-nowrap text-sm font-semibold px-5 py-2 rounded-lg text-white shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5" style={{ backgroundColor: BRAND }}>
+              Design my space
             </button>
           </div>
         </div>
@@ -234,7 +235,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button onClick={() => { setMenuOpen(false); onDashboardClick(); }} className="block w-full text-left py-4 border-b border-gray-100">My Projects</button>
           </nav>
           <div className="p-5 border-t border-gray-100">
-            <button onClick={() => { setMenuOpen(false); onGetStarted(); }} className="w-full py-3.5 rounded-lg text-sm font-bold text-white" style={{ backgroundColor: BRAND }}>Design my home — free</button>
+            <button onClick={() => { setMenuOpen(false); openChooser(); }} className="w-full py-3.5 rounded-lg text-sm font-bold text-white" style={{ backgroundColor: BRAND }}>Design my space</button>
           </div>
         </div>
       )}
@@ -268,8 +269,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </Reveal>
               <Reveal instant delay={160}>
                 <div className="mt-8 flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                  <button data-cta onClick={onGetStarted} className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg text-sm font-bold text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all" style={{ backgroundColor: BRAND }}>
-                    Design my home — free <ArrowRight className="w-4 h-4" />
+                  <button data-cta onClick={openChooser} className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg text-sm font-bold text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all" style={{ backgroundColor: BRAND }}>
+                    Design my space <ArrowRight className="w-4 h-4" />
                   </button>
                   <a href="#showcase" className="inline-flex items-center justify-center px-6 py-3.5 rounded-lg text-sm font-bold text-gray-800 border border-gray-800 hover:bg-gray-900 hover:text-white transition-colors">
                     See real drawings first
@@ -308,44 +309,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        {/* HERO CARDS */}
-        <section className="py-10 md:py-14 bg-white">
-          <div className="max-w-6xl mx-auto px-5 md:px-10">
-            {/* TOP ROW — primary offerings */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              {heroCards.slice(0, 2).map((c, i) => (
-                <Reveal key={c.title} delay={i * 80} className="h-full">
-                  <button onClick={i === 0 ? () => setChooserOpen(true) : c.onClick} className="group w-full text-left rounded-2xl p-6 md:p-7 flex flex-col h-full bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:border-gray-300">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="w-11 h-11 rounded-xl flex items-center justify-center" style={{ backgroundColor: i === 0 ? `${ACCENT}15` : `${BRAND}12`, color: i === 0 ? ACCENT : BRAND }}>{c.icon}</div>
-                      <div><h3 className="text-lg font-bold text-gray-900">{c.title}</h3><p className="text-xs text-gray-400">{c.subtitle}</p></div>
-                    </div>
-                    <p className="text-sm text-gray-600 leading-relaxed flex-1">{c.desc}</p>
-                    <div className="mt-5 flex items-center justify-between">
-                      <span className="inline-flex items-center gap-2 text-sm font-semibold group-hover:gap-3 transition-all" style={{ color: i === 0 ? ACCENT : BRAND }}>{i === 0 ? 'Start designing' : 'Get started'} <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" /></span>
-                      <span className="text-[10px] font-bold px-2.5 py-1 rounded-full" style={{ backgroundColor: `${BRAND}10`, color: BRAND }}>Free in beta</span>
-                    </div>
-                  </button>
-                </Reveal>
-              ))}
-            </div>
-            {/* BOTTOM ROW — secondary offerings */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              {heroCards.slice(2, 5).map((c, i) => (
-                <Reveal key={c.title} delay={(i + 2) * 80} className="h-full">
-                  <button onClick={c.onClick} className="group w-full text-left rounded-2xl p-5 flex flex-col h-full bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:border-gray-300">
-                    <div className="flex items-center gap-3 mb-2">
-                      <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${BRAND}12`, color: BRAND }}>{c.icon}</div>
-                      <div><h3 className="text-sm font-bold text-gray-900">{c.title}</h3><p className="text-[11px] text-gray-400">{c.subtitle}</p></div>
-                    </div>
-                    <p className="text-xs text-gray-600 leading-relaxed flex-1">{c.desc}</p>
-                    <div className="mt-4 flex items-center">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold group-hover:gap-2.5 transition-all" style={{ color: BRAND }}>Get started <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" /></span>
-                    </div>
-                  </button>
-                </Reveal>
-              ))}
-            </div>
+        {/* DESIGN YOUR SPACE — one entry point; the chooser lists the five flows */}
+        <section className="py-12 md:py-16 bg-white">
+          <div className="max-w-3xl mx-auto px-5 md:px-10 text-center">
+            <h2 className="text-2xl md:text-3xl font-bold text-gray-900">Design your space</h2>
+            <p className="mt-3 text-sm md:text-base text-gray-600">Homes, interiors, offices, a single room, or your own drawing.</p>
+            <button data-cta onClick={openChooser} className="mt-6 inline-flex items-center gap-2 px-7 py-3.5 rounded-lg text-sm font-bold text-white shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5" style={{ backgroundColor: BRAND }}>
+              Design my space <ArrowRight className="w-4 h-4" />
+            </button>
+            <p className="mt-3 text-xs text-gray-400">Free while in beta</p>
           </div>
         </section>
 
@@ -466,8 +438,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
             <Reveal delay={350}>
               <div className="mt-8 flex justify-center">
-                <button data-cta onClick={onGetStarted} className="inline-flex items-center gap-2 text-sm font-semibold px-6 py-3 rounded-lg text-white shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5" style={{ backgroundColor: BRAND }}>
-                  Design my home — free <ArrowRight className="w-4 h-4" />
+                <button data-cta onClick={openChooser} className="inline-flex items-center gap-2 text-sm font-semibold px-6 py-3 rounded-lg text-white shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5" style={{ backgroundColor: BRAND }}>
+                  Design my space <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             </Reveal>
@@ -527,8 +499,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </Reveal>
             <Reveal delay={350}>
               <div className="mt-8 flex flex-col items-center gap-3">
-                <button data-cta onClick={onGetStarted} className="inline-flex items-center gap-2 text-sm font-bold px-7 py-3.5 rounded-lg shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5 text-white" style={{ backgroundColor: BRAND }}>
-                  Design Your Dream Home — Free <ArrowRight className="w-4 h-4" />
+                <button data-cta onClick={openChooser} className="inline-flex items-center gap-2 text-sm font-bold px-7 py-3.5 rounded-lg shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5 text-white" style={{ backgroundColor: BRAND }}>
+                  Design my space <ArrowRight className="w-4 h-4" />
                 </button>
                 <p className="text-xs text-gray-400">Free while in beta • Sign in to save your work</p>
               </div>
@@ -543,8 +515,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* STICKY MOBILE CTA */}
       <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden transition-transform duration-300" style={{ transform: heroVisible ? 'translateY(100%)' : 'translateY(0)' }}>
         <div className="backdrop-blur-md bg-white/90 border-t border-gray-200 px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
-          <button onClick={onGetStarted} className="w-full flex items-center justify-center gap-2 text-sm font-bold py-3 rounded-lg text-white shadow-sm" style={{ backgroundColor: BRAND }}>
-            Design my home — free <ArrowRight className="w-4 h-4" />
+          <button onClick={openChooser} className="w-full flex items-center justify-center gap-2 text-sm font-bold py-3 rounded-lg text-white shadow-sm" style={{ backgroundColor: BRAND }}>
+            Design my space <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </div>
