@@ -12,7 +12,6 @@ type PricingInfo = { cityLabel: string; specLabel: string; contingencyPct: numbe
 interface Props {
   boq: BOQ;
   layout: Layout;
-  statusBadge?: React.ReactNode;
   /** steel by bar diameter from the bar bending schedule, for the material list */
   steelByDia?: { diaMm: number; totalWeightKg: number }[];
 }
@@ -33,10 +32,11 @@ const formatCostRange = (n: number) => `₹${(n * 0.9 / 100000).toFixed(1)} – 
 const formatPerSqFtRange = (n: number) => `₹${Math.round(n * 0.9).toLocaleString('en-IN')}–${Math.round(n * 1.1).toLocaleString('en-IN')}`;
 const COST_NOTE = 'Estimate based on current market prices. Actual costs vary by location, contractor and material choices.';
 
-export const BOQReport: React.FC<Props> = ({ boq, layout, statusBadge, steelByDia }) => {
+export const BOQReport: React.FC<Props> = ({ boq, layout, steelByDia }) => {
   const materials = useMemo(() => buildingMaterialList(boq, steelByDia), [boq, steelByDia]);
   const pricing = (boq as BOQ & { pricing?: PricingInfo }).pricing;
   const [tab, setTab] = useState<BOQTab>('summary');
+  const [showParts, setShowParts] = useState(false);
 
   const tabs: { id: BOQTab; label: string; icon: React.ReactNode }[] = [
     { id: 'summary', label: 'Summary', icon: <PieChart size={12} /> },
@@ -56,25 +56,50 @@ export const BOQReport: React.FC<Props> = ({ boq, layout, statusBadge, steelByDi
 
   return (
     <div className="flex flex-col h-full bg-white relative">
-      {/* Tabs */}
-      <div className="flex items-center gap-1 p-2 bg-gray-100 border-b border-gray-200 flex-wrap">
-        <span className="text-xs font-bold uppercase tracking-wider text-gray-600 mr-2">
-          <Package size={12} className="inline mr-1" />BILL OF QUANTITIES
-        </span>
-        {statusBadge}
-        {tabs.map(t => (
-          <button key={t.id} className={`btn btn-xs ${tab === t.id ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab(t.id)}>
-            {t.icon}<span className="ml-1">{t.label}</span>
+      {/* Tabs: one bar with a popup list, like the drawings "All sheets" */}
+      <div className="relative">
+        <div className="flex items-center gap-2 p-2 bg-gray-100 border-b border-gray-200">
+          <span className="text-xs font-bold uppercase tracking-wider text-gray-600 mr-1 hidden sm:inline">
+            <Package size={12} className="inline mr-1" />BILL OF QUANTITIES
+          </span>
+          <button
+            type="button"
+            className={`btn btn-sm ${showParts ? 'btn-primary' : 'btn-outline'} min-w-0`}
+            aria-expanded={showParts}
+            onClick={() => setShowParts(v => !v)}
+          >
+            {tabs.find(t => t.id === tab)?.icon}
+            <span className="ml-1 truncate">{tabs.find(t => t.id === tab)?.label}</span>
+            <span className="ml-1 text-xs opacity-70">{showParts ? '▴' : '▾'}</span>
           </button>
-        ))}
-        <button
-          type="button"
-          className="btn btn-xs btn-ghost ml-auto"
-          title="Rates are editable in Excel; amounts and totals recalculate"
-          onClick={() => downloadBOQExcel(boq.lineItems.map((li) => ({ sno: li.sno, category: li.category, description: li.description, quantity: li.quantity, unit: li.unit, rate: li.rate, amount: li.amount, remark: li.remark })), 'neevv-building-boq.xlsx', 'Building BOQ', { pct: 0.03, label: '3% contingency (as in the app total)' })}
-        >
-          ⬇ Excel
-        </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost ml-auto"
+            title="Rates are editable in Excel; amounts and totals recalculate"
+            onClick={() => downloadBOQExcel(boq.lineItems.map((li) => ({ sno: li.sno, category: li.category, description: li.description, quantity: li.quantity, unit: li.unit, rate: li.rate, amount: li.amount, remark: li.remark })), 'neevv-building-boq.xlsx', 'Building BOQ', { pct: 0.03, label: '3% contingency (as in the app total)' })}
+          >
+            ⬇ Excel
+          </button>
+        </div>
+        {showParts && (
+          <>
+            <div className="fixed inset-0 z-30" onClick={() => setShowParts(false)} aria-hidden="true" />
+            <div className="absolute left-2 right-2 top-full mt-1 z-40 bg-white rounded-xl shadow-xl border border-gray-200 p-2">
+              <div className="text-[10px] uppercase tracking-wider text-gray-500 px-2 pb-1">Pick a BOQ part</div>
+              {tabs.map(t => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => { setTab(t.id); setShowParts(false); }}
+                  className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-left text-sm ${tab === t.id ? 'bg-emerald-50 font-semibold text-emerald-900' : 'hover:bg-gray-100'}`}
+                >
+                  {t.icon}<span className="flex-1">{t.label}</span>
+                  {tab === t.id && <span className="text-xs text-emerald-700">Current</span>}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto p-4">
