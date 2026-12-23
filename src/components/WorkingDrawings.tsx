@@ -148,6 +148,8 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
   const [activeDrawing, setActiveDrawing] = useState<DrawingType>('workingPlan');
   const [zoom, setZoom] = useState(100);
   const [selectedFloor, setSelectedFloor] = useState<'GF' | 'FF'>('GF');
+  // The full grouped sheet list is shown until something is generated, then tucked behind 'All sheets'.
+  const [showAllSheets, setShowAllSheets] = useState(false);
   const [aiImages, setAiImages] = useState<Record<string, string>>({});
   const [aiLoading, setAiLoading] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -477,7 +479,35 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
 
   return (
     <div className="flex flex-col h-full bg-white relative">
-      {/* Tab bar - grouped */}
+      {/* Ready banner and the generated sheets, so finished drawings are easy to find */}
+      {generatedCount > 0 && (
+        <div className="px-3 pt-2 pb-2 bg-white border-b border-gray-200">
+          <div className="flex items-center gap-2 mb-2 rounded-lg bg-emerald-50 border border-emerald-300 px-3 py-2">
+            <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+            <div className="flex-1 min-w-0 text-xs">
+              <div className="font-semibold text-emerald-800">{generatedCount} of {totalDrawings} drawings ready</div>
+              <div className="text-[10px] text-emerald-700">Tap a sheet to view it. Generate more from All sheets.</div>
+            </div>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {tabs.filter(t => !!aiImages[getCacheKey(t.id, selectedFloor)]).map(t => (
+              <button
+                key={t.id}
+                className={`btn btn-xs gap-1 shrink-0 ${activeDrawing === t.id ? 'btn-primary' : 'btn-success btn-outline'}`}
+                onClick={() => setActiveDrawing(t.id)}
+              >
+                <CheckCircle2 size={10} /> {t.label}
+              </button>
+            ))}
+            <button className="btn btn-xs btn-outline shrink-0" onClick={() => setShowAllSheets(v => !v)}>
+              {showAllSheets ? 'Hide sheets ▴' : 'All sheets & generate more ▾'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Tab bar - grouped: shown until a drawing exists, then behind 'All sheets' */}
+      {(showAllSheets || generatedCount === 0) && (
       <div className="p-2 bg-gray-100 border-b border-gray-200 overflow-x-auto">
         <div className="flex items-center gap-1 flex-wrap">
           {groups.map(g => {
@@ -506,6 +536,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
           })}
         </div>
       </div>
+      )}
 
       {/* Controls bar */}
       <div className="flex flex-wrap items-center gap-2 px-3 py-1 bg-gray-100 border-b border-gray-200">
