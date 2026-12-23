@@ -22,6 +22,16 @@ export const STEPS: { id: AppStep; label: string; short: string; icon: React.Rea
   { id: 'interior', label: 'Interior', short: 'Interior', icon: <Palette size={14} /> },
 ];
 
+/** The four stages the landing page promises. Each stage groups app steps. */
+export const STAGES: { label: string; steps: AppStep[] }[] = [
+  { label: 'Plot details', steps: ['requirements'] },
+  { label: 'Pick a layout', steps: ['layouts'] },
+  { label: 'Review & lock', steps: ['isometric', 'verification'] },
+  { label: 'Download everything', steps: ['working', 'rates', 'boq', 'interior'] },
+];
+
+export const stageOf = (id: AppStep) => STAGES.findIndex((g) => g.steps.includes(id));
+
 export const StepIndicator: React.FC<Props> = ({ current, onNavigate, canNavigate }) => {
   const currentIndex = STEPS.findIndex((s) => s.id === current);
   const activeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -61,8 +71,8 @@ export const StepIndicator: React.FC<Props> = ({ current, onNavigate, canNavigat
           );
         })}
       </div>
-      <div className="h-0.5 bg-gray-200 shrink-0" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={currentIndex + 1} aria-label={`Step ${currentIndex + 1} of ${STEPS.length}`}>
-        <div className="h-full bg-blue-600 transition-all duration-300" style={{ width: `${((currentIndex + 1) / STEPS.length) * 100}%` }} />
+      <div className="h-0.5 bg-gray-200 shrink-0" role="progressbar" aria-valuemin={1} aria-valuemax={STAGES.length} aria-valuenow={stageOf(current) + 1} aria-label={`Stage ${stageOf(current) + 1} of ${STAGES.length}`}>
+        <div className="h-full bg-blue-600 transition-all duration-300" style={{ width: `${((stageOf(current) + 1) / STAGES.length) * 100}%` }} />
       </div>
       <style>{`.scrollbar-hide::-webkit-scrollbar { display: none; }`}</style>
     </>

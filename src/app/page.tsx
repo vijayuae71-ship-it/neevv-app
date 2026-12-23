@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AppStep, ProjectRequirements, Layout, Column, BOQ, CustomRateSheet, OfficeRequirements } from '@/types';
-import { STEPS } from '@/components/StepIndicator';
+import { STEPS, STAGES, stageOf } from '@/components/StepIndicator';
 import AppNav, { type NavItem } from '@/components/AppNav';
 import { RequirementForm } from '@/components/RequirementForm';
 import { LayoutSelector } from '@/components/LayoutSelector';
@@ -648,7 +648,7 @@ const BRAND_GREEN = '#4f6f52';
     const howSteps = [
       { icon: <ClipboardList className="w-5 h-5" />, title: 'Enter your plot details', desc: 'Plot size, facing, floors, rooms' },
       { icon: <Layers className="w-5 h-5" />, title: 'Pick from 3 layouts', desc: 'AI-generated preliminary layouts guided by NBC 2016 and Vastu' },
-      { icon: <Lock className="w-5 h-5" />, title: 'Lock your design', desc: 'This becomes your single source of truth' },
+      { icon: <Lock className="w-5 h-5" />, title: 'Review & lock', desc: 'Walk it in 3D and run the checks. Locking makes it your single source of truth' },
       { icon: <FileStack className="w-5 h-5" />, title: 'Download everything', desc: '21+ preliminary drawings, renders, and BOQ — ready for professional review' },
     ];
 
@@ -1010,7 +1010,7 @@ const BRAND_GREEN = '#4f6f52';
     if (childId) setInteriorTab(childId as InteriorTab);
     if (canNavigate(id as AppStep) || id === step) setStep(id as AppStep);
   };
-  const navHere = `Step ${stepIndex + 1} of ${STEPS.length} · ${STEPS[stepIndex]?.label ?? ''}${step === 'interior' ? ` · ${INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? ''}` : ''}`;
+  const navHere = `Stage ${stageOf(step) + 1} of ${STAGES.length} · ${STAGES[stageOf(step)]?.label ?? ''} · ${STEPS[stepIndex]?.label ?? ''}${step === 'interior' ? ` · ${INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? ''}` : ''}`;
 
   /* ============ MAIN APP ============ */
   return (
