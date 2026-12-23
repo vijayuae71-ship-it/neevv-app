@@ -111,23 +111,11 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabe
 
   return (
     <div className="relative flex flex-col h-full">
-      {/* Summary bar: not on the Restyle tab, which is about the customer's own photos, not this project */}
+      {/* Summary: one line. Not on the Restyle tab, which is about the customer's own photos */}
       {interiorData && activeTab !== 'restyle' && (
-        <div className="bg-gray-100 px-4 py-2 flex flex-wrap items-center gap-4 text-sm border-b border-gray-200 shrink-0">
-          {roomLabel && <span className="text-xs text-gray-500 w-full sm:w-auto">🎨 {roomLabel}</span>}
-          <span className="font-semibold text-blue-600">{rooms.length} Rooms Configured</span>
-          <span className="text-gray-700">|</span>
-          <span>Estimated Cost: <span className="font-bold text-green-600">{fmt(Math.round(interiorData.totalCost * 0.9))} – {fmt(Math.round(interiorData.totalCost * 1.1))}</span> <span className="text-[10px] text-gray-400">(±10%, current market prices)</span></span>
-          <span className="text-gray-700">|</span>
-          <span>Duration: <span className="font-bold">{interiorData.totalDurationDays} Days</span></span>
-          <div className="ml-auto">
-            <button
-              className="btn btn-xs btn-outline btn-warning"
-              onClick={() => { setRooms(null); setActiveTab('moodboard'); }}
-            >
-              ✏️ Re-configure
-            </button>
-          </div>
+        <div className="bg-gray-100 px-3 py-2 flex items-center gap-2 text-xs text-gray-700 border-b border-gray-200 shrink-0 min-w-0">
+          <span className="truncate">{rooms.length} rooms · <span className="font-semibold text-green-700">{fmt(Math.round(interiorData.totalCost * 0.9))}–{fmt(Math.round(interiorData.totalCost * 1.1))}</span> · {interiorData.totalDurationDays} days</span>
+          <button className="ml-auto shrink-0 btn btn-xs btn-outline btn-warning" onClick={() => { setRooms(null); setActiveTab('moodboard'); }}>Re-configure</button>
         </div>
       )}
 

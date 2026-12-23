@@ -1010,7 +1010,7 @@ const BRAND_GREEN = '#4f6f52';
     if (childId) setInteriorTab(childId as InteriorTab);
     if (canNavigate(id as AppStep) || id === step) setStep(id as AppStep);
   };
-  const navHere = `Stage ${stageOf(step) + 1} of ${STAGES.length} · ${STAGES[stageOf(step)]?.label ?? ''} · ${STEPS[stepIndex]?.label ?? ''}${step === 'interior' ? ` · ${INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? ''}` : ''}`;
+  const navHere = `Stage ${stageOf(step) + 1} of ${STAGES.length} · ${STAGES[stageOf(step)]?.label ?? ''} · ${step === 'interior' ? (INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? 'Interior') : (STEPS[stepIndex]?.label ?? '')}`;
 
   /* ============ MAIN APP ============ */
   return (
