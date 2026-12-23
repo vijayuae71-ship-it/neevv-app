@@ -309,6 +309,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
+        {/* FROM BARE GROUND TO YOUR HOME — timelapse with captions, then the lit house */}
+        <section className="py-12 md:py-16" style={{ backgroundColor: '#f9faf9' }}>
+          <div className="max-w-3xl mx-auto px-5 md:px-10 text-center">
+            <h2 className="text-2xl md:text-3xl font-bold text-gray-900">From bare ground to your home</h2>
+            <p className="mt-3 text-sm md:text-base text-gray-600 max-w-xl mx-auto">One layout you lock drives every drawing, the structure, the material list and the 3D view.</p>
+            <div className="mt-6 mx-auto max-w-2xl overflow-hidden rounded-2xl bg-black shadow-lg aspect-video">
+              <video
+                src="/landing/final-timelapse.mp4"
+                className="w-full h-full object-cover"
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                aria-label="Timelapse from foundation to a furnished, lit home, with captions"
+              />
+            </div>
+          </div>
+        </section>
+
         {/* DESIGN YOUR SPACE — one entry point; the chooser lists the five flows */}
         <section className="py-12 md:py-16 bg-white">
           <div className="max-w-3xl mx-auto px-5 md:px-10 text-center">
