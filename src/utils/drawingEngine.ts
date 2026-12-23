@@ -781,6 +781,13 @@ function openingTag(k: Context, o: OpeningPlacement): void {
 }
 /** Room label fitted inside the clear rectangle: NAME / clear size / area (/ FFL). Never crosses a wall. */
 function roomLabel(k: Context, r: ModelRoom, opts: { area?: boolean; ffl?: string; corner?: boolean; color?: string } = {}): void {
+  // Tag room labels so the CAD export puts them on the NV-ROOMS layer (no effect on the drawing).
+  const rec = k.c as unknown as { roomDepth?: number };
+  if (typeof rec.roomDepth === 'number') rec.roomDepth++;
+  try { roomLabelInner(k, r, opts); } finally { if (typeof rec.roomDepth === 'number') rec.roomDepth--; }
+}
+
+function roomLabelInner(k: Context, r: ModelRoom, opts: { area?: boolean; ffl?: string; corner?: boolean; color?: string } = {}): void {
   if (isNiche(r.source)) return;
   const c = k.c, cr = clearRect(k, r), q = box(k, cr), maxW = q.w - 10;
   if (maxW < 18 || q.h < 14) return;

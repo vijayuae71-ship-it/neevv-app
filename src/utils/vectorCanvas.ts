@@ -16,6 +16,8 @@ export interface DrawItem {
   clips: Seg[][];
   /** true when drawn by a legend block (exported on its own layer) */
   legend?: boolean;
+  /** true when drawn as a room label (exported on NV-ROOMS) */
+  rooms?: boolean;
 }
 export interface TextItem {
   kind: 'text';
@@ -24,6 +26,8 @@ export interface TextItem {
   width: number; color: string; alpha: number; clips: Seg[][];
   /** true when drawn by a legend block (exported on its own layer) */
   legend?: boolean;
+  /** true when drawn as a room label (exported on NV-ROOMS) */
+  rooms?: boolean;
 }
 export type VItem = DrawItem | TextItem;
 export interface VectorSheet { width: number; height: number; items: VItem[]; title?: string; sheetNo?: string }
@@ -47,6 +51,8 @@ export class VectorContext {
   private path: Seg[] = [];
   /** >0 while a legend block is being drawn; items recorded then are tagged legend */
   legendDepth = 0;
+  /** >0 while a room label is being drawn */
+  roomDepth = 0;
   private cur: Pt | null = null; // current point in user space
   private start: Pt | null = null;
   constructor(readonly width: number, readonly height: number) {}
@@ -112,7 +118,7 @@ export class VectorContext {
     const color = kind === 'stroke' ? this.st.stroke : this.st.fill;
     if (color === 'transparent' || this.st.alpha <= 0) return;
     const ls = this.lineScale;
-    this.items.push({ kind, segs, color, alpha: this.st.alpha, width: this.st.lw * ls, dash: this.st.dash.map((v) => v * ls), cap: this.st.cap, clips: this.st.clips, legend: this.legendDepth > 0 });
+    this.items.push({ kind, segs, color, alpha: this.st.alpha, width: this.st.lw * ls, dash: this.st.dash.map((v) => v * ls), cap: this.st.cap, clips: this.st.clips, legend: this.legendDepth > 0, rooms: this.roomDepth > 0 });
   }
   stroke(): void { this.push('stroke', [...this.path]); }
   fill(): void { this.push('fill', [...this.path]); }
@@ -131,7 +137,7 @@ export class VectorContext {
     const size = Number(/(\d+(?:\.\d+)?)px/.exec(this.st.font)?.[1] ?? 10), bold = /\b(700|bold)\b/.test(this.st.font);
     const p = this.T(x, y), [a, b] = this.st.m, ls = this.lineScale;
     this.items.push({ kind: 'text', text, x: p.x, y: p.y, angle: Math.atan2(b, a), size: size * ls, bold, align: this.st.align, baseline: this.st.baseline,
-      width: measure(text, this.st.font) * ls, color: this.st.fill, alpha: this.st.alpha, clips: this.st.clips, legend: this.legendDepth > 0 });
+      width: measure(text, this.st.font) * ls, color: this.st.fill, alpha: this.st.alpha, clips: this.st.clips, legend: this.legendDepth > 0, rooms: this.roomDepth > 0 });
   }
 
   sheet(extra: Partial<VectorSheet> = {}): VectorSheet { return { width: this.width, height: this.height, items: this.items, ...extra }; }
