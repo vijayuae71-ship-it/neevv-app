@@ -142,6 +142,8 @@ const ACI: [number, RGB][] = [[1, [1, 0, 0]], [2, [1, 1, 0]], [3, [0, 1, 0]], [4
   [30, [1, 0.5, 0]], [34, [0.65, 0.33, 0]], [94, [0, 0.5, 0]], [134, [0, 0.4, 0.5]], [150, [0, 0.5, 1]], [174, [0, 0.25, 0.5]], [252, [0.33, 0.33, 0.33]], [253, [0.5, 0.5, 0.5]], [254, [0.68, 0.68, 0.68]]];
 function aci(c: RGB): number { let best = 7, bd = 9; for (const [n, v] of ACI) { const d = (v[0] - c[0]) ** 2 + (v[1] - c[1]) ** 2 + (v[2] - c[2]) ** 2; if (d < bd) { bd = d; best = n; } } return best; }
 function layerFor(it: DrawItem, col: RGB): string {
+  if (it.legend && it.kind !== 'fill') return 'NV-LEGEND';
+  if (it.rooms && it.kind !== 'fill') return 'NV-ROOMS';
   const sat = Math.max(...col) - Math.min(...col);
   if (it.kind === 'fill') return 'NV-FILL';
   if (sat > 0.25) return 'NV-SERVICES';
@@ -151,7 +153,7 @@ function layerFor(it: DrawItem, col: RGB): string {
   if (it.width <= 1.05) return 'NV-THIN';
   return 'NV-LINES';
 }
-const LAYERS: [string, number][] = [['NV-CUT', 7], ['NV-LINES', 7], ['NV-THIN', 8], ['NV-HATCH', 9], ['NV-CENTRE-HIDDEN', 8], ['NV-SERVICES', 150], ['NV-FILL', 8], ['NV-TEXT', 7]];
+const LAYERS: [string, number][] = [['NV-CUT', 7], ['NV-LINES', 7], ['NV-THIN', 8], ['NV-HATCH', 9], ['NV-CENTRE-HIDDEN', 8], ['NV-SERVICES', 150], ['NV-FILL', 8], ['NV-TEXT', 7], ['NV-LEGEND', 7], ['NV-ROOMS', 7]];
 
 function inside(p: Pt, poly: Pt[]): boolean {
   let c = false;
@@ -196,18 +198,20 @@ function clipPolyline(pts: Pt[], clips: Pt[][]): Pt[][] {
   }
   return runs;
 }
-/** Text for an ANSI_1252 DXF: Latin-1 characters kept as they are (×, ², Ø, °), others in plain words. */
+/** Text for a UTF-8 DXF: characters are kept as written (Hindi, Kannada and other scripts included).
+ * Only control characters are dropped, and the symbols in SUB keep their plain-text forms. */
 function dxfText(t: string): string {
   let out = '';
   for (const ch of t) {
     const sub = SUB[ch]; if (sub !== undefined) { out += sub; continue; }
     const c = ch.codePointAt(0)!;
-    out += c < 256 && (c >= 32 && c < 127 || c >= 160) ? ch : WIN[ch] ? ({ '—': '-', '–': '-', '…': '...', '•': '*', '‘': "'", '’': "'", '“': '"', '”': '"' } as Record<string, string>)[ch] ?? '?' : '?';
+    if (c < 32 && c !== 9) continue;
+    out += ch;
   }
   return out;
 }
-/** DXF text as bytes in the file's code page (Windows-1252 / Latin-1 for the characters dxfText keeps). */
-export function dxfBytes(dxf: string): Uint8Array { const b = new Uint8Array(dxf.length); for (let i = 0; i < dxf.length; i++) b[i] = dxf.charCodeAt(i) & 0xff; return b; }
+/** DXF as UTF-8 bytes (the file header says AC1024, which CAD reads as UTF-8). */
+export function dxfBytes(dxf: string): Uint8Array { return new TextEncoder().encode(dxf); }
 
 /** One sheet as DXF R12: paper millimetres (A3 = 420 × 297), layers by line role, true text. */
 export function sheetToDXF(sh: VectorSheet): string {
@@ -221,7 +225,7 @@ export function sheetToDXF(sh: VectorSheet): string {
       if (clipPolys.some((p) => !inside({ x: it.x, y: it.y }, p))) continue;
       const h = (it.size * 0.72) / PX_PER_MM, rot = (-it.angle * 180) / Math.PI;
       const hj = it.align === 'center' ? 1 : it.align === 'right' || it.align === 'end' ? 2 : 0, vj = it.baseline === 'middle' ? 2 : it.baseline === 'top' ? 3 : it.baseline === 'bottom' ? 1 : 0;
-      g(0, 'TEXT'); g(8, 'NV-TEXT'); g(62, aci(col)); g(10, X(it.x)); g(20, Y(it.y)); g(30, 0); g(40, n2(h)); g(1, dxfText(it.text));
+      g(0, 'TEXT'); g(8, it.legend ? 'NV-LEGEND' : it.rooms ? 'NV-ROOMS' : 'NV-TEXT'); g(62, aci(col)); g(10, X(it.x)); g(20, Y(it.y)); g(30, 0); g(40, n2(h)); g(1, dxfText(it.text));
       if (Math.abs(rot) > 0.01) g(50, n2(rot));
       g(7, it.bold ? 'NV-BOLD' : 'NV-TEXT');
       if (hj || vj) { g(72, hj); g(11, X(it.x)); g(21, Y(it.y)); g(31, 0); g(73, vj); }
@@ -259,9 +263,10 @@ export function sheetToDXF(sh: VectorSheet): string {
   }
   const W = n2(sh.width / PX_PER_MM), Hh = n2(sh.height / PX_PER_MM);
   const head = [
-    '0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$DWGCODEPAGE', '3', 'ANSI_1252', '9', '$INSBASE', '10', '0', '20', '0', '30', '0',
+    '0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1024', '9', '$DWGCODEPAGE', '3', 'ANSI_1252', '9', '$INSBASE', '10', '0', '20', '0', '30', '0',
     '9', '$EXTMIN', '10', '0', '20', '0', '30', '0', '9', '$EXTMAX', '10', W, '20', Hh, '30', '0',
-    '9', '$LIMMIN', '10', '0', '20', '0', '9', '$LIMMAX', '10', W, '20', Hh, '9', '$LTSCALE', '40', '1', '0', 'ENDSEC',
+    '9', '$LIMMIN', '10', '0', '20', '0', '9', '$LIMMAX', '10', W, '20', Hh, '9', '$LTSCALE', '40', '1',
+    '9', '$INSUNITS', '70', '4', '9', '$MEASUREMENT', '70', '1', '0', 'ENDSEC',
     '0', 'SECTION', '2', 'TABLES',
     '0', 'TABLE', '2', 'LTYPE', '70', '2',
     '0', 'LTYPE', '2', 'CONTINUOUS', '70', '0', '3', 'Solid line', '72', '65', '73', '0', '40', '0',

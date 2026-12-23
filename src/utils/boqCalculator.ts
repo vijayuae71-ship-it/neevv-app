@@ -19,6 +19,8 @@ export interface StructuralResultLike {
   parameters?: {
     concreteGrade?: string;
     steelGrade?: string;
+    sbc?: number;
+    sbcSource?: string;
   };
   summary: {
     totalConcreteM3: number;
@@ -325,7 +327,7 @@ export function calculateBOQ(
 
   // A. SITE PREPARATION & EARTHWORK
   add('Site Clearing & Levelling', groundFloorArea, 'm²', 30, 'structural', 'Remove debris, level ground');
-  add('Soil Testing (Bore Log)', 1, 'LS', 20000, 'structural', 'SBC to be confirmed on site');
+  add('Soil Testing (Bore Log)', 1, 'LS', 20000, 'structural', structuralResult?.parameters?.sbcSource === 'soil test' ? `Soil report: SBC ${structuralResult.parameters.sbc} kN/m²` : 'SBC to be confirmed on site');
   add('Setting Out & Layout Marking', 1, 'LS', 10000, 'structural', 'Surveyor + equipment');
   add('Excavation for Foundation', +excavationM3.toFixed(2), 'm³', 400, 'structural', earthBasis);
   add('Anti-Termite Treatment (Pre-construction)', groundFloorArea, 'm²', 75, 'structural', 'Chemical barrier, IS 6313');
@@ -473,6 +475,7 @@ export function calculateBOQ(
   const costPerSqFt = +(totalCost / totalBuiltUpSqFt).toFixed(0);
 
   return {
+    foundationBasis: { type: fType, sbcKnm2: structuralResult?.parameters?.sbc, sbcSource: structuralResult?.parameters?.sbcSource },
     totalBuiltUpAreaSqFt: Math.round(totalBuiltUpSqFt),
     totalBuiltUpAreaSqM: +(totalBuiltUpSqM).toFixed(2),
     numFloors,

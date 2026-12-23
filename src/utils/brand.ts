@@ -27,9 +27,9 @@ export const BRAND_LOGO_URL = '/brand-logo.png';
  * Leave a field empty and it is simply not shown. Fill these in when the details are ready.
  */
 export const CONTACT: { email: string; phone: string; address: string; legalName: string } = {
-  email: '',
+  email: 'neevvapp@gmail.com',
   phone: '',
   address: '',
   /** Legal name of the business, e.g. "neevv Technologies Pvt Ltd". Shown in the footer and legal pages when set. */
-  legalName: '',
+  legalName: 'Sri Venkateshwara Smart Building Solutions Pvt Ltd',
 };

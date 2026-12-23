@@ -178,7 +178,16 @@ function textWidth(c: CanvasRenderingContext2D, t: string, size: number, bold = 
 /** optional: the label is left off (it is named in the sheet's schedule) when no clear spot exists. */
 function soft(w: number, h: number, cands: Point[], draw: (x: number, y: number) => void, optional = false): void {
   if (!SOFT) { draw(cands[0].x, cands[0].y); return; }
-  SOFT.push({ w, h, cands, draw, optional });
+  // Labels placed later keep the export tags (legend / room) that were in force when they were queued.
+  const v = VECTOR_TARGET as unknown as { legendDepth?: number; roomDepth?: number } | null;
+  const tags = { legend: v?.legendDepth ?? 0, rooms: v?.roomDepth ?? 0 };
+  const tagged = (x: number, y: number) => {
+    if (!v) { draw(x, y); return; }
+    const L = v.legendDepth, R = v.roomDepth;
+    v.legendDepth = tags.legend; v.roomDepth = tags.rooms;
+    try { draw(x, y); } finally { v.legendDepth = L; v.roomDepth = R; }
+  };
+  SOFT.push({ w, h, cands, draw: tagged, optional });
 }
 function resolveSoft(): void {
   if (!SOFT) return;
@@ -375,8 +384,15 @@ function note(c: CanvasRenderingContext2D, textValue: string, x: number, y: numb
   arrow(c, x + Math.min(140, textValue.length * size * 0.4), y + 4, toX, toY, COLORS.dim, 7);
 }
 function legend(c: CanvasRenderingContext2D, x: number, y: number, title: string, entries: string[]): void {
-  label(c, title, x, y, 19, 'left', COLORS.green, true);
-  entries.forEach((v, i) => label(c, v, x, y + 30 + i * 24, 15));
+  // Tag what this block draws so the CAD export puts it on the NV-LEGEND layer (no effect on the drawing).
+  const rec = c as unknown as { legendDepth?: number };
+  if (typeof rec.legendDepth === 'number') rec.legendDepth++;
+  try {
+    label(c, title, x, y, 19, 'left', COLORS.green, true);
+    entries.forEach((v, i) => label(c, v, x, y + 30 + i * 24, 15));
+  } finally {
+    if (typeof rec.legendDepth === 'number') rec.legendDepth--;
+  }
 }
 
 /* Geometry creation: exactly one source for plans and derived sections/elevations. */
@@ -774,6 +790,13 @@ function openingTag(k: Context, o: OpeningPlacement): void {
 }
 /** Room label fitted inside the clear rectangle: NAME / clear size / area (/ FFL). Never crosses a wall. */
 function roomLabel(k: Context, r: ModelRoom, opts: { area?: boolean; ffl?: string; corner?: boolean; color?: string } = {}): void {
+  // Tag room labels so the CAD export puts them on the NV-ROOMS layer (no effect on the drawing).
+  const rec = k.c as unknown as { roomDepth?: number };
+  if (typeof rec.roomDepth === 'number') rec.roomDepth++;
+  try { roomLabelInner(k, r, opts); } finally { if (typeof rec.roomDepth === 'number') rec.roomDepth--; }
+}
+
+function roomLabelInner(k: Context, r: ModelRoom, opts: { area?: boolean; ffl?: string; corner?: boolean; color?: string } = {}): void {
   if (isNiche(r.source)) return;
   const c = k.c, cr = clearRect(k, r), q = box(k, cr), maxW = q.w - 10;
   if (maxW < 18 || q.h < 14) return;
@@ -1344,7 +1367,7 @@ function footingDetail(k: Context): void {
     `Bottom mesh Ø${pick.bar} @ ${pick.sp} c/c both ways (red)${pick.topMesh ? `; top mesh Ø${pick.bar} @ ${pick.sp} c/c both ways (blue)` : ''}.`,
     'Clear cover 50 mm; column starters L-footed on the bottom mesh, lap 50d above.',
     raft ? 'Raft projects 300 mm beyond the outer column faces all round.' : `Columns on this ${pick.type === 'combined' ? 'combined footing' : 'pad'}: ${pick.cols.map(cl => cl.mark ?? '').filter(Boolean).join(', ') || '—'}.`,
-    `${raft ? 'Total column load' : 'Column load'} (service) ≈ ${round(pick.load)} kN${raft ? ` → ${(pick.load / (pick.w * pick.d / 1e6)).toFixed(0)} kN/m² average` : ''}; SBC assumed ${round(nval(obj(k.data.parameters), 'sbc', 150))} kN/m².`,
+    `${raft ? 'Total column load' : 'Column load'} (service) ≈ ${round(pick.load)} kN${raft ? ` → ${(pick.load / (pick.w * pick.d / 1e6)).toFixed(0)} kN/m² average` : ''}; SBC ${sval(obj(k.data.parameters), 'sbcSource', 'assumed') === 'soil test' ? 'from soil test' : 'assumed'} ${round(nval(obj(k.data.parameters), 'sbc', 150))} kN/m².`,
   ]);
   legend(c, 1260, y0, 'BASIS', foundationBasis(k, 60));
 }
@@ -1918,7 +1941,7 @@ function coverSheet(k: Context): void {
     ['FSI used / allowed', `${finite(L.fsiUsed, 0).toFixed(2)} / ${finite(L.fsiValue, 1)} (${L.fsiSource ?? 'assumed'})`],
     ['Structure', `RCC frame, ${concrete(k)} / ${steel(k)}`],
     ['Foundation', foundationName(foundationType(k)).toLowerCase()],
-    ['Seismic zone / SBC', `${sval(obj(k.data.parameters), 'seismicZone', '—')} / ${round(nval(obj(k.data.parameters), 'sbc', 150))} kN/m² (assumed)`],
+    ['Seismic zone / SBC', `${sval(obj(k.data.parameters), 'seismicZone', '—')} / ${round(nval(obj(k.data.parameters), 'sbc', 150))} kN/m² (${sval(obj(k.data.parameters), 'sbcSource', 'assumed')})`],
     ['Water storage', `sump ${ws.sumpL} L, OHT ${ws.ohtL} L`],
     ['Levels', `NGL ±0.000, GF FFL +${(PLINTH_HEIGHT_MM / 1000).toFixed(3)}, roof +${(roofLevelMm(g.floors) / 1000).toFixed(3)}`],
   ];
@@ -1929,7 +1952,7 @@ function coverSheet(k: Context): void {
   legend(c, 80, y + 40, 'GENERAL NOTES', [
     '1. All dimensions in mm, levels in m. Do not scale; follow written dimensions.',
     '2. Read with all architectural, structural and services drawings.',
-    '3. Setbacks, FSI, SBC and founding depth are ASSUMED — confirm locally.',
+    `3. Setbacks, FSI${sval(obj(k.data.parameters), 'sbcSource', '') === 'soil test' ? '' : ', SBC'} and founding depth are ASSUMED — confirm locally.`,
     `4. Concrete ${concrete(k)} (structure), M20 (lintels, chajjas), PCC 1:4:8.`,
     `5. Reinforcement ${steel(k)} TMT; cover: footing 50, column 40, beam 25, slab 20.`,
     '6. Masonry: 230 ext. CM 1:6, 115 int. CM 1:4; plaster 12/20 mm.',

@@ -6,7 +6,7 @@ import type { VectorSheet } from './vectorCanvas';
 
 const README = `neevv CAD set
 =============
-One DXF per sheet (AutoCAD R12 DXF, Windows-1252 text).
+One DXF per sheet (AutoCAD 2010 DXF, AC1024, UTF-8 text).
 
 Opening in AutoCAD / BricsCAD / DraftSight / LibreCAD: open the .dxf directly.
 To get DWG: open the .dxf in AutoCAD and use Save As > DWG (or the free ODA File Converter).
@@ -17,7 +17,8 @@ millimetres, multiply by that scale (e.g. 10 mm on a 1:100 view = 1000 mm), or S
 view by 100 about any point.
 
 Layers: NV-CUT (cut walls / thick), NV-LINES, NV-THIN, NV-HATCH, NV-CENTRE-HIDDEN (dashed),
-NV-SERVICES (electrical / plumbing), NV-FILL (solid fills), NV-TEXT.
+NV-SERVICES (electrical / plumbing), NV-FILL (solid fills), NV-TEXT (notes and dimensions),
+NV-ROOMS (room names and areas), NV-LEGEND (legend and notes blocks; hide or select it on its own).
 
 PRELIMINARY DESIGN - VERIFY WITH A LICENSED PROFESSIONAL BEFORE EXECUTION.
 `;

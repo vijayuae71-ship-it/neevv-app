@@ -26,6 +26,7 @@
 import { Layout, ProjectRequirements, BOQ, Room, Column, FloorLayout, DoorScheduleItem, WindowScheduleItem } from '../types';
 import { MAX_COLUMN_SPAN_M, PARAPET_HEIGHT_MM, ELECTRICAL_POINT_MAP, electricalPoints as sharedElectricalPoints, plumbingPoints as sharedPlumbingPoints, isNiche, bedroomOpeningIds } from './quantityRules';
 import { computeTakeoff } from './quantityTakeoff';
+import { getDefaultCityData } from './indianCityData';
 
 /* =============================================================================
  * PUBLIC TYPES
@@ -910,6 +911,25 @@ function validateStructural(ctx: Ctx, idGen: () => string): CategoryResult {
       '0 columns',
       'Generate a structural column grid for the layout.',
     );
+  }
+
+  // 1b. Bearing capacity: a low value (soil test or city default) needs a geotechnical check before isolated footings are relied on
+  {
+    const soil = ctx.requirements.siteSoil;
+    const sbc = soil?.sbcKnm2 ?? getDefaultCityData(ctx.requirements.city, ctx.requirements.state).defaultSBC_kNm2;
+    const src = soil ? 'soil test' : 'city default, assumed';
+    if (sbc < 100) {
+      b.fail(
+        'WARNING', 'Low bearing capacity',
+        'Bearing capacity is below 100 kN/m². Obtain a site-specific geotechnical design before relying on isolated footings. Requires structural engineer review.',
+        'Structural Drawing', 'Foundation (bearing capacity)',
+        '100 kN/m² or more, or a geotechnical design',
+        `${sbc} kN/m² (${src})`,
+        'Confirm the bearing capacity with a soil test and a geotechnical engineer.',
+      );
+    } else {
+      b.pass();
+    }
   }
 
   const groundColumns: Column[] = layout.floors[0]?.columns ?? [];

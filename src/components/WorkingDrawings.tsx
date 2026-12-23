@@ -126,7 +126,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
         steelGrade: structuralResult.parameters?.steelGrade ?? 'Fe500D',
         footingSizeMm: ftg?.widthMm ?? 1200,
         footingDepthMm: ftg?.depthMm ?? 1500,
-        sbc: structuralResult.cityData?.defaultSBC_kNm2 ?? 150,
+        sbc: structuralResult.parameters?.sbc ?? structuralResult.cityData?.defaultSBC_kNm2 ?? 150,
         seismicZone: structuralResult.cityData?.seismicZone ?? 'III',
         soilType: structuralResult.cityData?.soilType ?? 'Medium',
         waistSlabThicknessMm: structuralResult.staircase?.waistSlabThicknessMm ?? 150,
@@ -427,6 +427,15 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
   }, [aiImages, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = ['Architecture', 'Site', 'Structure', 'Finishes', 'MEP', ...(office ? ['Office'] : [])];
+  // Presentation only: one colour per discipline so the sheet groups are easy to tell apart.
+  const GROUP_TEXT: Record<string, string> = {
+    Architecture: 'text-amber-700',
+    Site: 'text-emerald-700',
+    Structure: 'text-blue-700',
+    Finishes: 'text-rose-700',
+    MEP: 'text-teal-700',
+    Office: 'text-gray-700',
+  };
 
   const descriptions: Record<DrawingType, string> = {
     excavation: 'Trench excavation layout with depths, bench mark, center line pegs, and earth removal volume. Trench width: 1800mm (1200mm footing + 300mm working space each side).',
@@ -475,7 +484,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
             const groupTabs = tabs.filter(t => t.group === g);
             return (
               <React.Fragment key={g}>
-                <span className="text-[9px] font-bold uppercase tracking-widest text-gray-400 mr-1 ml-2">{g}</span>
+                <span className={`text-[9px] font-bold uppercase tracking-widest mr-1 ml-2 ${GROUP_TEXT[g] ?? 'text-gray-400'}`}>{g}</span>
                 {groupTabs.map(t => {
                   const tabCacheKey = getCacheKey(t.id, selectedFloor);
                   const isGenerated = !!aiImages[tabCacheKey];

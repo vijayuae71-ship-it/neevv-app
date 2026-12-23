@@ -109,6 +109,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const heroRef = useRef<HTMLDivElement>(null);
   const [heroVisible, setHeroVisible] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  // "Start designing" opens a chooser for the five entry flows (order matches heroCards in page.tsx).
+  const [chooserOpen, setChooserOpen] = useState(false);
+  const [chooserPick, setChooserPick] = useState<number | null>(null);
+  const CHOOSER: { label: string; desc: string }[] = [
+    { label: 'Design a home', desc: 'New house or flat' },
+    { label: 'Design interiors', desc: 'Furnish an existing space' },
+    { label: 'Design an office', desc: 'Offices and business floors' },
+    { label: 'Design a room', desc: 'One room at a time' },
+    { label: 'Upload a drawing', desc: 'Start from your own plan' },
+  ];
+  const closeChooser = () => { setChooserOpen(false); setChooserPick(null); };
+  const continueChooser = () => {
+    if (chooserPick === null) return;
+    const target = heroCards[chooserPick];
+    closeChooser();
+    target?.onClick();
+  };
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [activeSlide, setActiveSlide] = useState(0);
   const [activeTab, setActiveTab] = useState(0);
@@ -145,6 +162,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   return (
     <div className="min-h-screen text-gray-900 antialiased bg-white flex flex-col">
+      {chooserOpen && (
+        <div className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-4" onClick={closeChooser}>
+          <div role="dialog" aria-modal="true" aria-labelledby="chooser-title" className="bg-white rounded-2xl w-full max-w-lg p-5 md:p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h2 id="chooser-title" className="text-xl font-bold text-gray-900">What would you like to design?</h2>
+            <p className="text-sm text-gray-500 mb-4">Pick one. You can change it later.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {CHOOSER.map((opt, idx) => {
+                const hc = heroCards[idx];
+                if (!hc) return null;
+                const picked = chooserPick === idx;
+                return (
+                  <button key={opt.label} onClick={() => setChooserPick(idx)}
+                    className={`text-left rounded-xl border-2 p-3.5 transition-colors ${idx === 4 ? 'sm:col-span-2' : ''} ${picked ? 'bg-gray-50' : 'bg-white hover:bg-gray-50'}`}
+                    style={{ borderColor: picked ? BRAND : '#e5e7eb' }}>
+                    <span className="flex items-center gap-2 text-sm font-bold text-gray-900" style={{ color: picked ? BRAND : undefined }}>{hc.icon}{opt.label}</span>
+                    <span className="block text-xs text-gray-500 mt-1">{opt.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex items-center justify-between mt-5">
+              <button onClick={closeChooser} className="text-sm font-semibold px-3 py-2" style={{ color: BRAND }}>← Back</button>
+              <button onClick={continueChooser} disabled={chooserPick === null}
+                className="text-sm font-bold px-5 py-2.5 rounded-lg text-white disabled:opacity-40" style={{ backgroundColor: BRAND }}>Continue</button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* HEADER */}
       <header className="sticky top-0 z-50 backdrop-blur-md bg-white/90 border-b border-gray-100">
         <div className="max-w-7xl mx-auto px-5 md:px-10 h-14 flex items-center justify-between">
@@ -270,7 +315,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               {heroCards.slice(0, 2).map((c, i) => (
                 <Reveal key={c.title} delay={i * 80} className="h-full">
-                  <button onClick={c.onClick} className="group w-full text-left rounded-2xl p-6 md:p-7 flex flex-col h-full bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:border-gray-300">
+                  <button onClick={i === 0 ? () => setChooserOpen(true) : c.onClick} className="group w-full text-left rounded-2xl p-6 md:p-7 flex flex-col h-full bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl hover:border-gray-300">
                     <div className="flex items-center gap-3 mb-3">
                       <div className="w-11 h-11 rounded-xl flex items-center justify-center" style={{ backgroundColor: i === 0 ? `${ACCENT}15` : `${BRAND}12`, color: i === 0 ? ACCENT : BRAND }}>{c.icon}</div>
                       <div><h3 className="text-lg font-bold text-gray-900">{c.title}</h3><p className="text-xs text-gray-400">{c.subtitle}</p></div>

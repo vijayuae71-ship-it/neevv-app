@@ -52,6 +52,8 @@ export interface ProjectRequirements {
   floorsPreference?: 'auto' | 1 | 2;
   /** Customer-entered setbacks in metres; omitted → assumed defaults (to be confirmed locally). */
   setbacks?: { front: number; rear: number; left: number; right: number };
+  /** Site soil from a soil test report (optional). Omitted = city default, marked as assumed. */
+  siteSoil?: { sbcKnm2: number; soilType?: string };
   /** Villa / bungalow / townhouse (see utils/designStyles). Omitted = independent house. */
   buildingType?: 'independent' | 'villa' | 'bungalow' | 'townhouse';
   /** Regional exterior style id from utils/designStyles (roof, facade, openings). Omitted = contemporary Indian. */
@@ -221,6 +223,8 @@ export interface WindowScheduleItem {
 }
 
 export interface BOQ {
+  /** Adopted foundation and the bearing capacity it was designed for. */
+  foundationBasis?: { type: string; sbcKnm2?: number; sbcSource?: string };
   totalBuiltUpAreaSqFt: number;
   totalBuiltUpAreaSqM: number;
   numFloors: number;
