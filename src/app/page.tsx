@@ -556,30 +556,7 @@ export default function HomePage() {
             <LayoutDashboard size={18} className="text-gray-500" />
           </button>
         </div>
-        <div className="flex items-center gap-1 sm:gap-3">
-          {requirements !== null && (
-            <button
-              onClick={() => {
-                if (window.confirm('Start a new project? Current progress will be saved until you begin a new one.')) {
-                  handleNewProject();
-                }
-              }}
-              className="text-xs sm:text-sm text-gray-500 hover:text-gray-700 px-2 py-1 rounded hover:bg-gray-100"
-            >
-              <span className="sm:hidden">+ New</span><span className="hidden sm:inline">🔄 New Project</span>
-            </button>
-          )}
-          {selectedLayout && (
-            <button
-              onClick={() => {
-                analytics.pdfExported('full_project');
-                window.print();
-              }}
-              className="text-xs sm:text-sm bg-green-100 text-green-700 px-3 py-1.5 rounded-lg hover:bg-green-200 transition-colors"
-            >
-              📄 <span className="sm:hidden">PDF</span><span className="hidden sm:inline">Export Summary</span>
-            </button>
-          )}
+        <div className="flex items-center gap-2">
           {user && (
             <button
               onClick={handleSave}
@@ -589,14 +566,44 @@ export default function HomePage() {
               {autoSaving ? 'Saving...' : (<>💾 Save</>)}
             </button>
           )}
-          {authLoading ? null : user ? (
-            <button onClick={signOut} className="text-xs sm:text-sm opacity-70 hover:opacity-80 transition-opacity">Sign Out</button>
-          ) : (
+          {!authLoading && !user && (
             <span className="flex items-center gap-2">
               <span className="text-xs sm:text-sm opacity-70">Guest</span>
               <button onClick={signInWithGoogle} className="btn btn-sm btn-outline text-xs sm:text-sm">Sign in to save</button>
             </span>
           )}
+          <details className="relative">
+            <summary className="list-none cursor-pointer px-2 py-1 rounded-lg text-gray-600 hover:bg-gray-100 text-lg leading-none" aria-label="More actions">⋯</summary>
+            <div className="absolute right-0 z-[60] mt-2 w-52 rounded-xl border border-gray-200 bg-white p-1.5 shadow-xl text-sm text-gray-800">
+              {requirements !== null && (
+                <button
+                  className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100"
+                  onClick={() => {
+                    if (window.confirm('Start a new project? Current progress will be saved until you begin a new one.')) {
+                      handleNewProject();
+                    }
+                  }}
+                >
+                  🔄 New project
+                </button>
+              )}
+              {selectedLayout && (
+                <button
+                  className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100"
+                  onClick={() => {
+                    analytics.pdfExported('full_project');
+                    window.print();
+                  }}
+                >
+                  📄 Export summary
+                </button>
+              )}
+              <a href="/feedback" className="block px-3 py-2 rounded-lg hover:bg-gray-100">💬 Send feedback</a>
+              {user && (
+                <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100" onClick={signOut}>Sign out</button>
+              )}
+            </div>
+          </details>
         </div>
       </div>
     );
