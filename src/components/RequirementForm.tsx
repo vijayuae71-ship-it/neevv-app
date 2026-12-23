@@ -141,7 +141,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
 
   return (
     <div className="p-4 space-y-5 max-w-2xl mx-auto">
-      <div className="text-xs text-gray-500">Part {step + 1} of {STEP_TITLES.length} ·<span className="font-semibold text-gray-700">{STEP_TITLES[step]}</span></div>
+      <div className="text-sm font-semibold text-gray-700">{STEP_TITLES[step]}</div>
 
       {/* Country: decides building rules, units, currency and rates */}
       {step === 0 && (<>
@@ -153,9 +153,9 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {COUNTRIES.map((c) => (
               <button key={c.id} disabled={!c.live} aria-pressed={c.id === 'IN'}
-                className={`btn btn-sm h-auto py-2 flex-col gap-0 normal-case ${c.id === 'IN' ? 'btn-primary' : 'btn-outline'} disabled:opacity-60`}>
+                className={`btn btn-sm h-auto py-2 flex-col gap-0 normal-case ${c.id === 'IN' ? 'btn-primary' : 'btn-outline'} disabled:!opacity-100 disabled:bg-gray-200 disabled:text-gray-700 disabled:border-gray-300`}>
                 <span className="text-xs font-semibold">{c.flag} {c.label}</span>
-                {!c.live && <span className="text-[10px] font-normal">Coming soon</span>}
+                {!c.live && <span className="mt-0.5 rounded-full bg-gray-300 px-2 text-[9px] font-semibold text-gray-700">Coming soon</span>}
               </button>
             ))}
           </div>
