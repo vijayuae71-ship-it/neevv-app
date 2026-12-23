@@ -45,6 +45,7 @@ export interface StructuralOverlayData {
   windSpeed: number;
   soilType: string;
   sbc: number;
+  sbcSource: string;
 }
 
 type OverlaySection = {
@@ -164,6 +165,7 @@ export function toOverlayData(structResult: any): StructuralOverlayData {
     windSpeed: num(0, root.windSpeed, root.parameters?.windSpeed, env.windSpeed),
     soilType: text('—', root.soilType, root.parameters?.soilType, env.soilType),
     sbc: num(0, root.sbc, root.parameters?.sbc, env.sbc, root.soilBearingCapacity),
+    sbcSource: text('city default, assumed', root.parameters?.sbcSource, env.sbcSource),
   };
 }
 
@@ -193,7 +195,7 @@ function makeOverlaySections(
               ['Seismic zone', d.seismicZone],
               ['Wind speed', `${d.windSpeed} m/s`],
               ['Soil type', d.soilType],
-              ['SBC assumed', `${d.sbc} kN/m²`],
+              ['SBC', `${d.sbc} kN/m² (${d.sbcSource})`],
             ],
           }] : []),
           {
@@ -295,7 +297,7 @@ function makeOverlaySections(
               ['Footing size', d ? `${d.footingSize}mm × ${d.footingSize}mm × ${d.footingDepth}mm` : '1200mm × 1200mm × 300mm'],
               ['PCC bed', d ? `${d.pccSize}mm × ${d.pccSize}mm × 150mm (M10)` : '1350mm × 1350mm × 150mm (M10)'],
               ['Foundation depth', '1.50m below GL'],
-              ['SBC assumed', d ? `${d.sbc} kN/m²` : '150 kN/m²'],
+              ['SBC', d ? `${d.sbc} kN/m² (${d.sbcSource})` : '150 kN/m² (city default, assumed)'],
             ],
           },
           {
@@ -326,7 +328,7 @@ function makeOverlaySections(
           {
             heading: 'SOIL',
             rows: [
-              ['SBC assumed', '150 kN/m²'],
+              ['SBC', d ? `${d.sbc} kN/m² (${d.sbcSource})` : '150 kN/m² (city default, assumed)'],
               ['Excavation type', 'Open excavation'],
             ],
           },

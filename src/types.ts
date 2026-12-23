@@ -223,6 +223,8 @@ export interface WindowScheduleItem {
 }
 
 export interface BOQ {
+  /** Adopted foundation and the bearing capacity it was designed for. */
+  foundationBasis?: { type: string; sbcKnm2?: number; sbcSource?: string };
   totalBuiltUpAreaSqFt: number;
   totalBuiltUpAreaSqM: number;
   numFloors: number;

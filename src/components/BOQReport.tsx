@@ -436,7 +436,7 @@ export const BOQReport: React.FC<Props> = ({ boq, layout, statusBadge, steelByDi
                     <li>Slab: {(boq.slabThicknessesMm ?? [150]).join(', ')}mm RCC {boq.concreteGrade ?? 'M25'}, {boq.steelGrade ?? 'Fe500D'}</li>
                     <li>Wall: 230mm brick/block masonry (CM 1:6)</li>
                     <li>Floor-to-floor: 3.0m (clear 2.7m)</li>
-                    <li>Foundation: Isolated footings, SBC 150 kN/m²</li>
+                    <li>Foundation: {boq.foundationBasis?.type ?? 'isolated footings'}, SBC {boq.foundationBasis?.sbcKnm2 ?? 150} kN/m² ({boq.foundationBasis?.sbcSource ?? 'city default, assumed'})</li>
                     <li>Steel ratio: {boq.steelKgPerSqFt ?? 4.5} kg/sqft ({boq.quantityBasis === 'engineered' ? 'engineered' : 'estimated, residential G+1/G+2'})</li>
                     <li>Rates: Current market prices (±15% regional variation)</li>
                     <li>Excludes: Furniture, modular kitchen, AC, interiors</li>

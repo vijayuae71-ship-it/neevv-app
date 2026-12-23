@@ -122,13 +122,11 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
   const plotProblem = plotTooSmall || plotInvalid || fsiInvalid;
   const stepInvalid = [false, plotProblem, false, false, false, soilInvalid, plotProblem || setbacksInvalid || soilInvalid][step];
   const isLastStep = step === STEP_TITLES.length - 1;
-  const budgetLabel = BUDGET_OPTIONS.find((b) => b.value === budget)?.desc;
   const buildingLabel = BUILDING_TYPES.find((t) => t.id === buildingType)?.label;
   const styleLabel = DESIGN_STYLES.find((d) => d.id === designStyle)?.label;
   const summaryRows: [string, string | undefined][] = [
     ['Location', city && state ? `${city}, ${state}` : city || undefined],
     ['Plot', plotW && plotD ? `${plotW} × ${plotD} ft (${facing} facing)` : undefined],
-    ['Budget', budgetLabel],
     ['Building', buildingLabel],
     ['Look', styleLabel],
     ['Bedrooms', `${bedrooms} BHK`],

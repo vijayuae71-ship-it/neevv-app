@@ -126,7 +126,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
         steelGrade: structuralResult.parameters?.steelGrade ?? 'Fe500D',
         footingSizeMm: ftg?.widthMm ?? 1200,
         footingDepthMm: ftg?.depthMm ?? 1500,
-        sbc: structuralResult.cityData?.defaultSBC_kNm2 ?? 150,
+        sbc: structuralResult.parameters?.sbc ?? structuralResult.cityData?.defaultSBC_kNm2 ?? 150,
         seismicZone: structuralResult.cityData?.seismicZone ?? 'III',
         soilType: structuralResult.cityData?.soilType ?? 'Medium',
         waistSlabThicknessMm: structuralResult.staircase?.waistSlabThicknessMm ?? 150,
