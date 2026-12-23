@@ -18,6 +18,8 @@ export default function Terms() {
       <p>You own your photos and designs. You allow us to process them to give you the service. Only upload photos you have the right to use.</p>
       <h2>Fair use</h2>
       <p>Do not misuse the service, try to break it, or use it to make unlawful content. We may limit or stop access if it is abused.</p>
+      <h2>Governing law</h2>
+      <p>These terms are governed by the laws of India. Courts at Mumbai have jurisdiction over any dispute.</p>
       <h2>Changes</h2>
       <p>The service is in beta and features may change. We may update these terms and will show the date above.</p>
     </LegalPage>
