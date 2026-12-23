@@ -135,15 +135,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const totalSlides = showcaseItems.length + 1;
 
   // The bottom bar hides while the hero or any in-page "Design my space" button is on screen, so two identical buttons never stack.
+  // Checked on scroll and resize, so it stays correct however fast the page is scrolled.
   useEffect(() => {
-    const seen = new Set<Element>();
-    const obs = new IntersectionObserver((entries) => {
-      entries.forEach(e => { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); });
-      setHeroVisible(seen.size > 0);
-    }, { threshold: 0 });
-    if (heroRef.current) obs.observe(heroRef.current);
-    document.querySelectorAll('[data-cta]').forEach(el => obs.observe(el));
-    return () => obs.disconnect();
+    const inView = (el: Element | null) => {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
+    };
+    const update = () => {
+      const ctas = Array.from(document.querySelectorAll('[data-cta]'));
+      setHeroVisible(inView(heroRef.current) || ctas.some(inView));
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
   }, []);
 
   const scrollToIndex = (i: number) => {
