@@ -178,7 +178,16 @@ function textWidth(c: CanvasRenderingContext2D, t: string, size: number, bold = 
 /** optional: the label is left off (it is named in the sheet's schedule) when no clear spot exists. */
 function soft(w: number, h: number, cands: Point[], draw: (x: number, y: number) => void, optional = false): void {
   if (!SOFT) { draw(cands[0].x, cands[0].y); return; }
-  SOFT.push({ w, h, cands, draw, optional });
+  // Labels placed later keep the export tags (legend / room) that were in force when they were queued.
+  const v = VECTOR_TARGET as unknown as { legendDepth?: number; roomDepth?: number } | null;
+  const tags = { legend: v?.legendDepth ?? 0, rooms: v?.roomDepth ?? 0 };
+  const tagged = (x: number, y: number) => {
+    if (!v) { draw(x, y); return; }
+    const L = v.legendDepth, R = v.roomDepth;
+    v.legendDepth = tags.legend; v.roomDepth = tags.rooms;
+    try { draw(x, y); } finally { v.legendDepth = L; v.roomDepth = R; }
+  };
+  SOFT.push({ w, h, cands, draw: tagged, optional });
 }
 function resolveSoft(): void {
   if (!SOFT) return;
