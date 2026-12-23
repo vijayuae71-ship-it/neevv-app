@@ -1367,7 +1367,7 @@ function footingDetail(k: Context): void {
     `Bottom mesh Ø${pick.bar} @ ${pick.sp} c/c both ways (red)${pick.topMesh ? `; top mesh Ø${pick.bar} @ ${pick.sp} c/c both ways (blue)` : ''}.`,
     'Clear cover 50 mm; column starters L-footed on the bottom mesh, lap 50d above.',
     raft ? 'Raft projects 300 mm beyond the outer column faces all round.' : `Columns on this ${pick.type === 'combined' ? 'combined footing' : 'pad'}: ${pick.cols.map(cl => cl.mark ?? '').filter(Boolean).join(', ') || '—'}.`,
-    `${raft ? 'Total column load' : 'Column load'} (service) ≈ ${round(pick.load)} kN${raft ? ` → ${(pick.load / (pick.w * pick.d / 1e6)).toFixed(0)} kN/m² average` : ''}; SBC assumed ${round(nval(obj(k.data.parameters), 'sbc', 150))} kN/m².`,
+    `${raft ? 'Total column load' : 'Column load'} (service) ≈ ${round(pick.load)} kN${raft ? ` → ${(pick.load / (pick.w * pick.d / 1e6)).toFixed(0)} kN/m² average` : ''}; SBC ${sval(obj(k.data.parameters), 'sbcSource', 'assumed') === 'soil test' ? 'from soil test' : 'assumed'} ${round(nval(obj(k.data.parameters), 'sbc', 150))} kN/m².`,
   ]);
   legend(c, 1260, y0, 'BASIS', foundationBasis(k, 60));
 }
@@ -1952,7 +1952,7 @@ function coverSheet(k: Context): void {
   legend(c, 80, y + 40, 'GENERAL NOTES', [
     '1. All dimensions in mm, levels in m. Do not scale; follow written dimensions.',
     '2. Read with all architectural, structural and services drawings.',
-    '3. Setbacks, FSI, SBC and founding depth are ASSUMED — confirm locally.',
+    `3. Setbacks, FSI${sval(obj(k.data.parameters), 'sbcSource', '') === 'soil test' ? '' : ', SBC'} and founding depth are ASSUMED — confirm locally.`,
     `4. Concrete ${concrete(k)} (structure), M20 (lintels, chajjas), PCC 1:4:8.`,
     `5. Reinforcement ${steel(k)} TMT; cover: footing 50, column 40, beam 25, slab 20.`,
     '6. Masonry: 230 ext. CM 1:6, 115 int. CM 1:4; plaster 12/20 mm.',
