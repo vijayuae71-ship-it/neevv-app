@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { supportedBedrooms, MAX_BEDROOMS } from '../utils/layoutGenerator';
 import { ProjectRequirements, FloorProgram, Facing, ParkingType, BudgetRange, ArchitecturalStyle } from '../types';
-import { MapPin, Ruler, Home, Compass, Car, Star, IndianRupee, Palette } from 'lucide-react';
+import { MapPin, Ruler, Home, Compass, Car, Star, IndianRupee, Palette, ArrowLeft, ArrowRight } from 'lucide-react';
 import { BUILDING_TYPES, COUNTRIES, DESIGN_STYLES, REGIONS, type BuildingType, type DesignStyleId, type Region } from '../utils/designStyles';
 
 interface Props {
@@ -110,9 +110,33 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
   const plotAreaSqFt = plotW * plotD;
   const plotAreaSqM = plotAreaSqFt * 0.0929;
 
+  // Step-by-step intake: one topic per screen, Back keeps every answer.
+  const [step, setStep] = useState(0);
+  const STEP_TITLES = ['Where you are building', 'Your plot', 'Preferences & budget', 'Building type & look', 'Your home', 'Setbacks & review'];
+  const plotProblem = plotTooSmall || plotInvalid || fsiInvalid;
+  const stepInvalid = [false, plotProblem, false, false, false, plotProblem || setbacksInvalid][step];
+  const isLastStep = step === STEP_TITLES.length - 1;
+  const budgetLabel = BUDGET_OPTIONS.find((b) => b.value === budget)?.desc;
+  const buildingLabel = BUILDING_TYPES.find((t) => t.id === buildingType)?.label;
+  const styleLabel = DESIGN_STYLES.find((d) => d.id === designStyle)?.label;
+  const summaryRows: [string, string | undefined][] = [
+    ['Location', city && state ? `${city}, ${state}` : city || undefined],
+    ['Plot', plotW && plotD ? `${plotW} × ${plotD} ft (${facing} facing)` : undefined],
+    ['Budget', budgetLabel],
+    ['Building', buildingLabel],
+    ['Look', styleLabel],
+    ['Bedrooms', `${bedrooms} BHK`],
+    ['Floors', floorsPref === 'auto' ? 'Recommend for me' : floorsPref === 1 ? 'Single storey' : 'G+1'],
+    ['Vastu', vastu ? 'Yes' : 'No'],
+    ['Parking', parking],
+  ];
+
   return (
     <div className="p-4 space-y-5 max-w-2xl mx-auto">
+      <div className="text-xs text-gray-500">Part {step + 1} of {STEP_TITLES.length} ·<span className="font-semibold text-gray-700">{STEP_TITLES[step]}</span></div>
+
       {/* Country: decides building rules, units, currency and rates */}
+      {step === 0 && (<>
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-2">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -163,7 +187,10 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
         </div>
       </section>
 
+      </>)}
+
       {/* Plot */}
+      {step === 1 && (<>
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -227,7 +254,10 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
         </div>
       </section>
 
+      </>)}
+
       {/* Preferences */}
+      {step === 2 && (<>
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -283,7 +313,10 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
         </div>
       </section>
 
+      </>)}
+
       {/* Building type + exterior style */}
+      {step === 3 && (<>
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -322,7 +355,10 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
         </div>
       </section>
 
+      </>)}
+
       {/* Home Brief */}
+      {step === 4 && (<>
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -374,7 +410,10 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
         </div>
       </section>
 
+      </>)}
+
       {/* Setbacks */}
+      {step === 5 && (<>
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -401,6 +440,8 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
         </div>
       </section>
 
+      </>)}
+
       {plotTooSmall && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
           Compact plot designs (below {MIN_W}×{MIN_D} ft) are coming soon. Meanwhile you can{' '}
@@ -410,10 +451,33 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
         </div>
       )}
 
-      <div className="sticky bottom-0 z-20 -mx-4 px-4 py-3 bg-white/95 backdrop-blur border-t border-gray-100 sm:static sm:mx-0 sm:px-0 sm:py-0 sm:bg-transparent sm:border-0">
-        <button className="btn btn-primary w-full press" onClick={handleSubmit} disabled={plotTooSmall || plotInvalid || fsiInvalid || setbacksInvalid}>
-        Generate Design Options →
-      </button>
+      {/* Live summary: what the plan is based on so far (hidden rows are skipped) */}
+      <section className="card bg-white border border-gray-200">
+        <div className="card-body p-3 space-y-1">
+          <h4 className="text-[11px] font-semibold uppercase tracking-wide text-amber-800">Your project so far</h4>
+          {summaryRows.filter(([, v]) => v).map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-3 text-xs">
+              <span className="text-gray-500">{k}</span>
+              <span className="text-right text-gray-800">{v}</span>
+            </div>
+          ))}
+          <p className="text-[10px] text-gray-400 pt-1">You can change any answer with Back. Nothing is lost.</p>
+        </div>
+      </section>
+
+      <div className="sticky bottom-0 z-20 -mx-4 px-4 py-3 bg-white/95 backdrop-blur border-t border-gray-100 sm:static sm:mx-0 sm:px-0 sm:py-0 sm:bg-transparent sm:border-0 flex items-center gap-2">
+        <button className="btn btn-outline gap-1 press" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>
+          <ArrowLeft size={14} /> Back
+        </button>
+        {isLastStep ? (
+          <button className="btn btn-primary flex-1 press" onClick={handleSubmit} disabled={plotTooSmall || plotInvalid || fsiInvalid || setbacksInvalid}>
+            Generate Design Options →
+          </button>
+        ) : (
+          <button className="btn btn-primary flex-1 gap-1 press" onClick={() => setStep((s) => Math.min(STEP_TITLES.length - 1, s + 1))} disabled={stepInvalid}>
+            Next <ArrowRight size={14} />
+          </button>
+        )}
       </div>
     </div>
   );
