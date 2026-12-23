@@ -1,5 +1,6 @@
 'use client';
 
+import { downloadBlenderPackage } from '@/utils/blenderExport';
 import React, { useRef, useEffect, useState } from 'react';
 import { Layout, ProjectRequirements } from '../types';
 import { buildScene } from '../utils/sceneBuilder';
@@ -8,7 +9,7 @@ import { ModelARView } from './ModelARView';
 import { PlanSketch } from './PlanSketch';
 import { WalkThrough } from './WalkThrough';
 import { ProfessionalExport } from './ProfessionalExport';
-import { Box, Sparkles, Ruler, Smartphone, LayoutGrid, Footprints } from 'lucide-react';
+import { Box, Sparkles, Ruler, Smartphone, LayoutGrid, Footprints, Download } from 'lucide-react';
 
 /** Floating dimension info panel */
 const DimensionPanel: React.FC<{ layout: Layout; requirements: ProjectRequirements; structuralResult?: any }> = ({ layout, requirements, structuralResult }) => {
@@ -242,6 +243,14 @@ export const IsometricView: React.FC<Props> = ({ layout, requirements, structura
         >
           <Smartphone size={14} />
           AR Model
+        </button>
+        <button
+          className="btn btn-sm gap-1 btn-outline"
+          onClick={() => downloadBlenderPackage(layout).catch(() => alert('Could not prepare the Blender package. Please try again.'))}
+          title="Download a Blender package: your plan as house.json, a script that builds and renders a walk-through, and a README"
+        >
+          <Download size={14} />
+          Download for Blender
         </button>
       </div>
 
