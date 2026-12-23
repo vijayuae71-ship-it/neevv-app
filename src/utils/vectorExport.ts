@@ -261,7 +261,8 @@ export function sheetToDXF(sh: VectorSheet): string {
   const head = [
     '0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$DWGCODEPAGE', '3', 'ANSI_1252', '9', '$INSBASE', '10', '0', '20', '0', '30', '0',
     '9', '$EXTMIN', '10', '0', '20', '0', '30', '0', '9', '$EXTMAX', '10', W, '20', Hh, '30', '0',
-    '9', '$LIMMIN', '10', '0', '20', '0', '9', '$LIMMAX', '10', W, '20', Hh, '9', '$LTSCALE', '40', '1', '0', 'ENDSEC',
+    '9', '$LIMMIN', '10', '0', '20', '0', '9', '$LIMMAX', '10', W, '20', Hh, '9', '$LTSCALE', '40', '1',
+    '9', '$INSUNITS', '70', '4', '9', '$MEASUREMENT', '70', '1', '0', 'ENDSEC',
     '0', 'SECTION', '2', 'TABLES',
     '0', 'TABLE', '2', 'LTYPE', '70', '2',
     '0', 'LTYPE', '2', 'CONTINUOUS', '70', '0', '3', 'Solid line', '72', '65', '73', '0', '40', '0',
