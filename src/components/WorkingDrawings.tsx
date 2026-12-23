@@ -477,158 +477,131 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
   const activeTab = tabs.find(t => t.id === activeDrawing);
   const loadingTab = aiLoading ? tabs.find(t => t.id === aiLoading) : null;
 
+  // Sheet order as the sheet list shows it, used by the previous and next buttons.
+  const orderedTabs = groups.flatMap(g => tabs.filter(t => t.group === g));
+  const sheetIndex = Math.max(0, orderedTabs.findIndex(t => t.id === activeDrawing));
+  const stepSheet = (dir: 1 | -1) => setActiveDrawing(orderedTabs[(sheetIndex + dir + orderedTabs.length) % orderedTabs.length].id);
+
   return (
     <div className="flex flex-col h-full bg-white relative">
-      {/* Ready banner and the generated sheets, so finished drawings are easy to find */}
-      {generatedCount > 0 && (
-        <div className="px-3 pt-2 pb-2 bg-white border-b border-gray-200">
-          <div className="flex items-center gap-2 mb-2 rounded-lg bg-emerald-50 border border-emerald-300 px-3 py-2">
-            <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
-            <div className="flex-1 min-w-0 text-xs">
-              <div className="font-semibold text-emerald-800">{generatedCount} of {totalDrawings} drawings ready</div>
-              <div className="text-[10px] text-emerald-700">Tap a sheet to view it. Generate more from All sheets.</div>
-            </div>
-          </div>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {tabs.filter(t => !!aiImages[getCacheKey(t.id, selectedFloor)]).map(t => (
-              <button
-                key={t.id}
-                className={`btn btn-xs gap-1 shrink-0 ${activeDrawing === t.id ? 'btn-primary' : 'btn-success btn-outline'}`}
-                onClick={() => setActiveDrawing(t.id)}
-              >
-                <CheckCircle2 size={10} /> {t.label}
-              </button>
-            ))}
-            <button className="btn btn-xs btn-outline shrink-0" onClick={() => setShowAllSheets(v => !v)}>
-              {showAllSheets ? 'Hide sheets ▴' : 'All sheets & generate more ▾'}
-            </button>
+      {/* Top bar: current sheet, status and everything else behind the menu */}
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-200 bg-white">
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-semibold text-gray-900 truncate">{activeTab?.label || activeDrawing}</div>
+          <div className="text-[11px] text-gray-500 truncate">
+            {generatedCount} of {totalDrawings} ready
+            {isMultiFloor && FLOOR_SPECIFIC.includes(activeDrawing) && ` · ${selectedFloor === 'GF' ? 'Ground floor' : 'First floor'}`}
           </div>
         </div>
-      )}
-
-      {/* Tab bar - grouped: shown until a drawing exists, then behind 'All sheets' */}
-      {(showAllSheets || generatedCount === 0) && (
-      <div className="p-2 bg-gray-100 border-b border-gray-200 overflow-x-auto">
-        <div className="flex items-center gap-1 flex-wrap">
-          {groups.map(g => {
-            const groupTabs = tabs.filter(t => t.group === g);
-            return (
-              <React.Fragment key={g}>
-                <span className={`text-[9px] font-bold uppercase tracking-widest mr-1 ml-2 ${GROUP_TEXT[g] ?? 'text-gray-400'}`}>{g}</span>
-                {groupTabs.map(t => {
-                  const tabCacheKey = getCacheKey(t.id, selectedFloor);
-                  const isGenerated = !!aiImages[tabCacheKey];
-                  const isCurrentLoading = aiLoading === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      className={`btn btn-xs gap-1 ${activeDrawing === t.id ? 'btn-primary' : isGenerated ? 'btn-success btn-outline' : 'btn-ghost'}`}
-                      onClick={() => { setActiveDrawing(t.id); }}
-                    >
-                      {isCurrentLoading ? <Loader2 size={10} className="animate-spin" /> : isGenerated ? <CheckCircle2 size={10} /> : t.icon}
-                      {t.label}
-                    </button>
-                  );
-                })}
-                <span className="border-r border-gray-200 h-4 mx-1" />
-              </React.Fragment>
-            );
-          })}
-        </div>
-      </div>
-      )}
-
-      {/* Controls bar */}
-      <div className="flex flex-wrap items-center gap-2 px-3 py-1 bg-gray-100 border-b border-gray-200">
-        {/* Progress */}
-        <span className="text-[10px] font-mono text-gray-500">
-          <Sparkles size={10} className="inline mr-1" />
-          {generatedCount}/{totalDrawings} generated
-        </span>
         {statusBadge}
-        {onLookChange && !office && <ElevationLookPicker seed={layout.designSeed} onChange={onLookChange} />}
-        <div className="w-20 shrink-0 bg-gray-200 rounded-full h-1.5">
-          <div className="bg-green-500 h-1.5 rounded-full transition-all" style={{ width: `${(generatedCount / totalDrawings) * 100}%` }} />
-        </div>
-
-        {/* Floor toggle - only relevant for multi-floor (G+1) projects */}
-        {isMultiFloor && !FLOOR_SPECIFIC.includes(activeDrawing) && (
-          <span className="text-[10px] text-gray-500 ml-2 px-2 py-0.5 border border-gray-200 rounded" title="This sheet is common to all floors">All floors</span>
-        )}
-        {isMultiFloor && FLOOR_SPECIFIC.includes(activeDrawing) && (
-          <div className="flex shrink-0 items-center gap-0.5 ml-2 border border-gray-300 rounded overflow-hidden" role="group" aria-label="Floor">
-            <button
-              className={`btn btn-xs rounded-none ${selectedFloor === 'GF' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setSelectedFloor('GF')}
-            >
-              Ground Floor
-            </button>
-            <button
-              className={`btn btn-xs rounded-none ${selectedFloor === 'FF' ? 'btn-primary' : 'btn-ghost'}`}
-              onClick={() => setSelectedFloor('FF')}
-            >
-              First Floor
-            </button>
-          </div>
-        )}
-
-        {/* Generate All */}
-        <button
-          className={`btn btn-xs btn-accent gap-1 ml-2 ${generatingAll ? 'btn-disabled' : ''}`}
-          onClick={generateAll}
-          disabled={generatingAll}
-        >
-          {generatingAll ? (
-            <><Loader2 size={10} className="animate-spin" /> Generating All...</>
-          ) : (
-            <><PlayCircle size={10} /> Generate All</>
-          )}
+        <button className={`btn btn-sm ${showAllSheets ? 'btn-primary' : 'btn-outline'}`} onClick={() => setShowAllSheets(v => !v)}>
+          {showAllSheets ? 'Close sheets' : 'All sheets'}
         </button>
-
-        {/* Zoom controls */}
-        <div className="flex items-center gap-1 ml-2">
-          <button className="btn btn-xs btn-ghost" onClick={() => setZoom(z => Math.max(50, z - 25))}><ZoomOut size={12} /></button>
-          <span className="text-xs font-mono w-10 text-center">{zoom}%</span>
-          <button className="btn btn-xs btn-ghost" onClick={() => setZoom(z => Math.min(200, z + 25))}><ZoomIn size={12} /></button>
-          <button className="btn btn-xs btn-ghost" onClick={() => setZoom(100)}><RotateCcw size={10} /></button>
-        </div>
-
-        {aiError && !aiLoading && (
-          <span className="text-[10px] text-red-600 ml-1 flex items-center gap-1">
-            {aiError}
-            <button className="btn btn-xs btn-error btn-outline ml-1" onClick={() => generateSingle(activeDrawing)}>Retry</button>
-          </span>
-        )}
-
-        <div className="flex-1" />
-
-        {/* Download current */}
-        {activeImage && (
-          <button className="btn btn-xs btn-ghost gap-1" onClick={() => downloadImage(activeDrawing)}>
-            <Download size={12} /> Save Image
-          </button>
-        )}
-
-        {/* Customer download: one vector PDF of the whole set */}
-        {exportError && <span className="text-[10px] font-mono text-red-600">{exportError}</span>}
-        <button className={`btn btn-xs gap-1 ${vecBusy ? 'btn-disabled' : 'btn-primary'}`} onClick={() => exportVector('pdf')} disabled={!!vecBusy}
-          title="All sheets in one PDF — sharp at any zoom, prints to scale on A3">
-          {vecBusy === 'pdf' ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />} Download PDF
-        </button>
-        {/* Professionals only: CAD files, kept out of the customer's way */}
         <details className="relative">
-          <summary className="list-none cursor-pointer text-[10px] text-gray-500 hover:text-gray-800 underline decoration-dotted px-1">For architects &amp; engineers</summary>
-          <div className="absolute right-0 z-20 mt-1 w-64 rounded-lg border border-gray-200 bg-white p-3 shadow-lg text-[11px] text-gray-600 space-y-2">
-            <p>CAD files of every sheet (DXF, one per sheet). Open in AutoCAD, BricsCAD or LibreCAD; in AutoCAD use Save As → DWG.</p>
-            <button className={`btn btn-xs w-full gap-1 ${vecBusy ? 'btn-disabled' : 'btn-outline'}`} onClick={() => exportVector('cad')} disabled={!!vecBusy}>
-              {vecBusy === 'cad' ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />} Download CAD files (.zip)
+          <summary className="list-none cursor-pointer btn btn-sm btn-ghost px-3" aria-label="Drawing actions">⋯</summary>
+          <div className="absolute right-0 z-30 mt-1 w-72 rounded-lg border border-gray-200 bg-white p-3 shadow-lg space-y-3 text-xs text-gray-700">
+            <button className={`btn btn-sm btn-accent w-full gap-1 ${generatingAll ? 'btn-disabled' : ''}`} onClick={generateAll} disabled={generatingAll}>
+              {generatingAll ? (<><Loader2 size={12} className="animate-spin" /> Generating All...</>) : (<><PlayCircle size={12} /> Generate All</>)}
             </button>
+            <div className="flex items-center gap-1">
+              <span className="mr-auto">Zoom</span>
+              <button className="btn btn-xs btn-ghost" onClick={() => setZoom(z => Math.max(50, z - 25))}><ZoomOut size={12} /></button>
+              <span className="font-mono w-10 text-center">{zoom}%</span>
+              <button className="btn btn-xs btn-ghost" onClick={() => setZoom(z => Math.min(200, z + 25))}><ZoomIn size={12} /></button>
+              <button className="btn btn-xs btn-ghost" onClick={() => setZoom(100)}><RotateCcw size={10} /></button>
+            </div>
+            {activeImage && (
+              <button className="btn btn-sm btn-outline w-full gap-1" onClick={() => downloadImage(activeDrawing)}>
+                <Download size={12} /> Save this image
+              </button>
+            )}
+            {onLookChange && !office && (
+              <div>
+                <div className="mb-1 text-[11px] text-gray-500">Outside look</div>
+                <ElevationLookPicker seed={layout.designSeed} onChange={onLookChange} />
+              </div>
+            )}
+            <div className="border-t border-gray-200 pt-3 space-y-2">
+              {exportError && <div className="text-[10px] font-mono text-red-600">{exportError}</div>}
+              <button className={`btn btn-sm w-full gap-1 ${vecBusy ? 'btn-disabled' : 'btn-primary'}`} onClick={() => exportVector('pdf')} disabled={!!vecBusy}
+                title="All sheets in one PDF, sharp at any zoom, prints to scale on A3">
+                {vecBusy === 'pdf' ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />} Download PDF
+              </button>
+              <p className="text-[11px] text-gray-500">For architects and engineers: CAD files of every sheet (DXF). Open in AutoCAD, BricsCAD or LibreCAD.</p>
+              <button className={`btn btn-sm w-full gap-1 ${vecBusy ? 'btn-disabled' : 'btn-outline'}`} onClick={() => exportVector('cad')} disabled={!!vecBusy}>
+                {vecBusy === 'cad' ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />} Download CAD files (.zip)
+              </button>
+            </div>
           </div>
         </details>
       </div>
 
+      {/* Floor switch, only for sheets that differ per floor */}
+      {isMultiFloor && FLOOR_SPECIFIC.includes(activeDrawing) && (
+        <div className="flex gap-2 px-3 py-2 border-b border-gray-200 bg-gray-50" role="group" aria-label="Floor">
+          {(['GF', 'FF'] as const).map(f => (
+            <button key={f} className={`btn btn-sm flex-1 ${selectedFloor === f ? 'btn-primary' : 'btn-outline'}`} onClick={() => setSelectedFloor(f)}>
+              {f === 'GF' ? 'Ground floor' : 'First floor'}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Generated sheets, one tap away */}
+      {generatedCount > 0 && !showAllSheets && (
+        <div className="flex gap-2 overflow-x-auto px-3 py-2 border-b border-gray-200 bg-white">
+          {orderedTabs.filter(t => !!aiImages[getCacheKey(t.id, selectedFloor)]).map(t => (
+            <button
+              key={t.id}
+              className={`btn btn-xs shrink-0 gap-1 ${activeDrawing === t.id ? 'btn-primary' : 'btn-success btn-outline'}`}
+              onClick={() => setActiveDrawing(t.id)}
+            >
+              <CheckCircle2 size={10} /> {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Full sheet list: open on demand, and always open until the first sheet exists */}
+      {(showAllSheets || generatedCount === 0) && (
+        <div className="p-2 bg-gray-100 border-b border-gray-200 max-h-56 overflow-y-auto">
+          <div className="flex items-center gap-1 flex-wrap">
+            {groups.map(g => {
+              const groupTabs = tabs.filter(t => t.group === g);
+              return (
+                <React.Fragment key={g}>
+                  <span className={`text-[9px] font-bold uppercase tracking-widest mr-1 ml-2 ${GROUP_TEXT[g] ?? 'text-gray-400'}`}>{g}</span>
+                  {groupTabs.map(t => {
+                    const isGenerated = !!aiImages[getCacheKey(t.id, selectedFloor)];
+                    const isCurrentLoading = aiLoading === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        className={`btn btn-xs gap-1 ${activeDrawing === t.id ? 'btn-primary' : isGenerated ? 'btn-success btn-outline' : 'btn-ghost'}`}
+                        onClick={() => { setActiveDrawing(t.id); setShowAllSheets(false); }}
+                      >
+                        {isCurrentLoading ? <Loader2 size={10} className="animate-spin" /> : isGenerated ? <CheckCircle2 size={10} /> : t.icon}
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                  <span className="border-r border-gray-200 h-4 mx-1" />
+                </React.Fragment>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {aiError && !aiLoading && (
+        <div className="px-3 py-1 text-[11px] text-red-600 bg-red-50 flex items-center gap-2">
+          {aiError}
+          <button className="btn btn-xs btn-error btn-outline ml-auto" onClick={() => generateSingle(activeDrawing)}>Retry</button>
+        </div>
+      )}
+
       {/* Canvas area */}
-      <div className="flex-1 overflow-auto min-h-0 bg-neutral-100 p-4">
+      <div className="flex-1 overflow-auto min-h-0 bg-neutral-100 p-2">
         {isLoadingCurrent ? (
           /* Loading state — this drawing is being generated */
           <div className="flex flex-col items-center justify-center h-full gap-4">
@@ -648,16 +621,12 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
           </div>
         ) : activeImage ? (
           /* Generated image */
-          <div className="flex flex-col items-center gap-2">
-            {statusBadge}
+          <div className="flex justify-center">
             <img
               src={activeImage}
               alt={activeTab?.label || activeDrawing}
-              className="max-w-full rounded shadow-lg"
-              style={{
-                maxHeight: '80vh',
-                width: zoom === 100 ? 'auto' : `${zoom}%`,
-              }}
+              className="rounded shadow-lg bg-white"
+              style={{ width: zoom === 100 ? '100%' : `${zoom}%`, maxWidth: zoom === 100 ? '100%' : 'none', height: 'auto' }}
             />
           </div>
         ) : (
@@ -693,12 +662,19 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
         )}
       </div>
 
-      {/* Description bar */}
-      <div className="p-2 bg-gray-100 border-t border-gray-200">
-        <div className="text-[10px] text-gray-500 font-mono leading-relaxed">
-          {descriptions[activeDrawing]}
-        </div>
+      {/* Sheet navigation: always at the bottom, easy to reach with one thumb */}
+      <div className="flex items-center gap-2 px-2 py-2 border-t border-gray-200 bg-white">
+        <button className="btn btn-md btn-ghost px-4 text-xl" onClick={() => stepSheet(-1)} aria-label="Previous sheet">‹</button>
+        <button className="flex-1 min-w-0 text-center" onClick={() => setShowAllSheets(v => !v)}>
+          <div className="text-xs font-semibold text-gray-900 truncate">{activeTab?.label || activeDrawing}</div>
+          <div className="text-[10px] text-gray-500">Sheet {sheetIndex + 1} of {orderedTabs.length} · tap to pick</div>
+        </button>
+        <button className="btn btn-md btn-ghost px-4 text-xl" onClick={() => stepSheet(1)} aria-label="Next sheet">›</button>
       </div>
+      <details className="border-t border-gray-200 bg-gray-50 px-3 py-2 text-xs">
+        <summary className="cursor-pointer text-gray-600">About this sheet</summary>
+        <p className="mt-1 text-[10px] text-gray-500 font-mono leading-relaxed">{descriptions[activeDrawing]}</p>
+      </details>
     </div>
   );
 };
