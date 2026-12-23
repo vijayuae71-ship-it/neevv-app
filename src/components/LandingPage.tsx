@@ -245,13 +245,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <section ref={heroRef} className="relative overflow-hidden md:min-h-[680px] flex flex-col md:flex-row md:items-center bg-white">
           {/* House image — right side only on desktop, behind text on mobile */}
           <div className="absolute inset-0" aria-hidden="true">
-            <img src="/hero-poster.jpg" alt="" className="absolute right-0 top-0 h-full w-[65%] object-cover object-center hidden md:block" />
+            <video
+              src="/landing/final-timelapse.mp4"
+              poster="/hero-poster.jpg"
+              className="absolute right-0 top-0 h-full w-[65%] object-cover object-center hidden md:block"
+              autoPlay muted loop playsInline preload="metadata"
+              aria-label="Timelapse from foundation to a furnished, lit home"
+            />
 
             {/* Desktop: white fade from left over image */}
             <div className="hidden md:block absolute inset-0" style={{ background: 'linear-gradient(90deg, #ffffff 38%, rgba(255,255,255,0.95) 45%, rgba(255,255,255,0.7) 55%, rgba(255,255,255,0.15) 70%, transparent 85%)' }} />
           </div>
           {/* phones: the house sits above the words, clear and uncovered */}
-          <img src="/hero-poster.jpg" alt="A new two-storey home at dusk" className="md:hidden w-full h-56 object-cover object-center" />
+          <video
+            src="/landing/final-timelapse.mp4"
+            poster="/hero-poster.jpg"
+            className="md:hidden w-full h-56 object-cover object-center"
+            autoPlay muted loop playsInline preload="metadata"
+            aria-label="Timelapse from foundation to a furnished, lit home"
+          />
           <div className="relative z-10 w-full max-w-7xl mx-auto px-5 md:px-10 py-8 md:py-24">
             <div className="max-w-2xl">
               <Reveal instant>
@@ -306,26 +318,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
               </Reveal>
             ))}
-          </div>
-        </section>
-
-        {/* FROM BARE GROUND TO YOUR HOME — timelapse with captions, then the lit house */}
-        <section className="py-12 md:py-16" style={{ backgroundColor: '#f9faf9' }}>
-          <div className="max-w-3xl mx-auto px-5 md:px-10 text-center">
-            <h2 className="text-2xl md:text-3xl font-bold text-gray-900">From bare ground to your home</h2>
-            <p className="mt-3 text-sm md:text-base text-gray-600 max-w-xl mx-auto">One layout you lock drives every drawing, the structure, the material list and the 3D view.</p>
-            <div className="mt-6 mx-auto max-w-2xl overflow-hidden rounded-2xl bg-black shadow-lg aspect-video">
-              <video
-                src="/landing/final-timelapse.mp4"
-                className="w-full h-full object-cover"
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload="metadata"
-                aria-label="Timelapse from foundation to a furnished, lit home, with captions"
-              />
-            </div>
           </div>
         </section>
 
