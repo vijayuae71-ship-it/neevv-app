@@ -368,14 +368,13 @@ export const RoomRestyle: React.FC = () => {
     <div className="space-y-4 p-2 pr-14 md:pr-2 pb-28">
       <div>
         <h2 className="text-xl font-bold">Restyle my rooms</h2>
-        <p className="text-sm opacity-70">Add a room, upload one wide photo, choose a style and see a before and after. The layout, windows and doors stay the same. This is an AI picture for the look only; check sizes and prices with your builder.</p>
+        <p className="text-sm opacity-70">Upload a wide photo of a room and see a before and after. AI picture for the look only.</p>
       </div>
 
       {/* credits and sign-in */}
       {!signedIn ? (
         <div className="card bg-base-200"><div className="card-body p-4 space-y-2">
           <SignInOptions />
-          <p className="text-xs opacity-70">Your rooms are saved to your account, so they stay after you reload.</p>
         </div></div>
       ) : wallet && (
         <div className="flex items-center justify-between text-sm">

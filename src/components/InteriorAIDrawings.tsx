@@ -543,45 +543,9 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
                     }`}>{count}</span>
                   )}
                 </button>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => {
-                    setSelectedRoomId(room.id);
-                    setSelectedType('plan');
-                    setError(null);
-                    setEditPanelOpen(false);
-                    handleResetEdit();
-                    void handleGenerate(['plan', 'elevation', 'render3d'], undefined, room.id);
-                  }}
-                  className="mt-1 w-full rounded-md px-2 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
-                  aria-label={`Preview this room: ${roomLabel(room)}`}
-                >
-                  {loading && active ? 'Generating preview…' : 'Preview this room'}
-                </button>
               </div>
             );
           })}
-        </div>
-        {/* render progress summary — hidden on mobile */}
-        <div className="hidden md:block border-t border-gray-200 px-3 py-2">
-          <p className="text-xs text-gray-500 mb-1">Render Coverage</p>
-          {rooms.map(room => {
-            const has = (t: RenderTypeKey) => (renderCache[cacheKey(room.id, t)]?.length || 0) > 0;
-            return (
-              <div key={room.id} className="flex items-center gap-1 text-xs mb-0.5">
-                <span className="truncate flex-1 text-gray-600">{roomLabel(room).slice(0, 12)}</span>
-                <span className={`w-2 h-2 rounded-full ${has('plan') ? 'bg-green-500' : 'bg-gray-200'}`} title="Plan" />
-                <span className={`w-2 h-2 rounded-full ${has('elevation') ? 'bg-blue-500' : 'bg-gray-200'}`} title="Elevation" />
-                <span className={`w-2 h-2 rounded-full ${has('render3d') ? 'bg-amber-500' : 'bg-gray-200'}`} title="3D" />
-              </div>
-            );
-          })}
-          <div className="flex gap-2 mt-1 text-[10px] text-gray-400">
-            <span className="flex items-center gap-0.5"><span className="w-2 h-2 rounded-full bg-green-500 inline-block" /> Plan</span>
-            <span className="flex items-center gap-0.5"><span className="w-2 h-2 rounded-full bg-blue-500 inline-block" /> Elev</span>
-            <span className="flex items-center gap-0.5"><span className="w-2 h-2 rounded-full bg-amber-500 inline-block" /> 3D</span>
-          </div>
         </div>
       </aside>
 
@@ -600,7 +564,6 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
             ))}
           </select>
 
-          <span className="text-xs text-gray-500">Preview any room without configuring the whole home.</span>
           {/* generate button */}
           <button
             className="text-sm bg-blue-600 text-white px-3 py-1 rounded-lg hover:bg-blue-700 disabled:opacity-80 flex items-center gap-1"
