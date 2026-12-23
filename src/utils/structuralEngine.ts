@@ -124,7 +124,7 @@ export interface StructuralDesignInput {
 
 export interface StructuralDesignResult {
   parameters: {
-    city: string; seismicZone: string; zoneFactor: number; windSpeed: number; soilType: string; sbc: number;
+    city: string; seismicZone: string; zoneFactor: number; windSpeed: number; soilType: string; sbc: number; sbcSource?: string;
     concreteGrade: string; steelGrade: string; numFloors: number; floorHeight: number; buildingHeight: number;
     buildingWidthM: number; buildingDepthM: number;
   };
@@ -818,7 +818,7 @@ export function designStructure(input: StructuralDesignInput): StructuralDesignR
   const totalSteel = foundationSteel + columnSteel + beamSteel + slabSteel + staircaseSteel;
 
   return {
-    parameters: { city: city.city, seismicZone: city.seismicZone, zoneFactor: city.zoneFactor, windSpeed, soilType: city.soilType, sbc,
+    parameters: { city: city.city, seismicZone: city.seismicZone, zoneFactor: city.zoneFactor, windSpeed, soilType: city.soilType, sbc, sbcSource: input.soilSBC ? 'soil test' : 'city default, assumed',
       concreteGrade: grade.concreteGrade, steelGrade: grade.steelGrade, numFloors: floorsCount, floorHeight, buildingHeight: height,
       buildingWidthM: geometry.width, buildingDepthM: geometry.depth },
     loads: { deadLoadPerFloor, liveLoadPerFloor, totalBuildingWeight: totalWeight, seismicBaseShear: baseShear, seismicCoeffAh: ah,

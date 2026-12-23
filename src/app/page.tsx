@@ -306,7 +306,9 @@ export default function HomePage() {
 
   const runStructuralDesign = useCallback((layout: Layout, req: ProjectRequirements) => {
     try {
-      const cityData = getDefaultCityData(req.city, req.state);
+      const defaultCity = getDefaultCityData(req.city, req.state);
+      // A soil test from the intake replaces the city default; its soil type (if given) replaces the city's.
+      const cityData = req.siteSoil?.soilType ? { ...defaultCity, soilType: req.siteSoil.soilType as typeof defaultCity.soilType } : defaultCity;
       const numFloors = req.floors.length;
       
       const result = designStructure({
@@ -317,6 +319,7 @@ export default function HomePage() {
         concreteGrade: 'M25',
         steelGrade: 'Fe500D',
         roofAccessible: true,
+        soilSBC: req.siteSoil?.sbcKnm2,
       });
 
       const bbs = generateBBS(result, numFloors);

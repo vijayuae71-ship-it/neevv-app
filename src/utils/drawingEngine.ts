@@ -1941,7 +1941,7 @@ function coverSheet(k: Context): void {
     ['FSI used / allowed', `${finite(L.fsiUsed, 0).toFixed(2)} / ${finite(L.fsiValue, 1)} (${L.fsiSource ?? 'assumed'})`],
     ['Structure', `RCC frame, ${concrete(k)} / ${steel(k)}`],
     ['Foundation', foundationName(foundationType(k)).toLowerCase()],
-    ['Seismic zone / SBC', `${sval(obj(k.data.parameters), 'seismicZone', '—')} / ${round(nval(obj(k.data.parameters), 'sbc', 150))} kN/m² (assumed)`],
+    ['Seismic zone / SBC', `${sval(obj(k.data.parameters), 'seismicZone', '—')} / ${round(nval(obj(k.data.parameters), 'sbc', 150))} kN/m² (${sval(obj(k.data.parameters), 'sbcSource', 'assumed')})`],
     ['Water storage', `sump ${ws.sumpL} L, OHT ${ws.ohtL} L`],
     ['Levels', `NGL ±0.000, GF FFL +${(PLINTH_HEIGHT_MM / 1000).toFixed(3)}, roof +${(roofLevelMm(g.floors) / 1000).toFixed(3)}`],
   ];

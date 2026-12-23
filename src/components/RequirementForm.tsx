@@ -61,11 +61,16 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
   const [designStyle, setDesignStyle] = useState<DesignStyleId | ''>((initialValues?.designStyle as DesignStyleId) ?? '');
   const [region, setRegion] = useState<Region>(DESIGN_STYLES.find((d) => d.id === initialValues?.designStyle)?.region ?? 'india');
   const [setbacks, setSetbacks] = useState(initialValues?.setbacks ?? SETBACK_DEFAULTS);
+  // Optional soil test from a report. Off = city default, shown as assumed.
+  const [siteSoilOn, setSiteSoilOn] = useState<boolean>(!!initialValues?.siteSoil);
+  const [siteSbc, setSiteSbc] = useState<number>(initialValues?.siteSoil?.sbcKnm2 ?? 150);
+  const [siteSoilType, setSiteSoilType] = useState<string>(initialValues?.siteSoil?.soilType ?? '');
 
   const plotTooSmall = plotW > 0 && plotD > 0 && (plotW < MIN_W || plotD < MIN_D || plotW * plotD < MIN_W * MIN_D);
   const fsiInvalid = !(fsi >= 0.5 && fsi <= 5);
   const setbacksInvalid = Object.values(setbacks).some((v) => !(v >= 0 && v <= 10));
   const plotInvalid = !(plotW > 0 && plotD > 0 && plotW <= 300 && plotD <= 300);
+  const soilInvalid = siteSoilOn && !(siteSbc >= 30 && siteSbc <= 600);
   const setbacksCustom = (Object.keys(SETBACK_DEFAULTS) as (keyof typeof SETBACK_DEFAULTS)[]).some((k) => Math.abs(setbacks[k] - SETBACK_DEFAULTS[k]) > 1e-9);
   const supported = useMemo(() => {
     if (plotTooSmall || plotInvalid) return [1, 2, 3, 4, 5, 6];
@@ -80,7 +85,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
   }, [supported, bedrooms]);
 
   const handleSubmit = () => {
-    if (plotInvalid || fsiInvalid || setbacksInvalid || plotTooSmall) return;
+    if (plotInvalid || fsiInvalid || setbacksInvalid || soilInvalid || plotTooSmall) return;
     // Placeholder programme until a plan is chosen; the chosen plan then defines floors and rooms.
     const floors: FloorProgram[] = [{ floorLabel: 'Ground Floor', bedrooms, halls: 1, kitchens: 1, hasDining: true, hasPuja: pooja }];
     onSubmit({
@@ -101,6 +106,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
       wantsStudy: study,
       floorsPreference: floorsPref,
       setbacks: setbacksCustom ? setbacks : undefined,
+      siteSoil: siteSoilOn ? { sbcKnm2: siteSbc, soilType: siteSoilType || undefined } : undefined,
       buildingType: buildingType === 'independent' ? undefined : buildingType,
       designStyle: designStyle || undefined,
       country: 'IN',
@@ -112,9 +118,9 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
 
   // Step-by-step intake: one topic per screen, Back keeps every answer.
   const [step, setStep] = useState(0);
-  const STEP_TITLES = ['Where you are building', 'Your plot', 'Preferences & budget', 'Building type & look', 'Your home', 'Setbacks & review'];
+  const STEP_TITLES = ['Where you are building', 'Your plot', 'Preferences & budget', 'Building type & look', 'Your home', 'Soil test (optional)', 'Setbacks & review'];
   const plotProblem = plotTooSmall || plotInvalid || fsiInvalid;
-  const stepInvalid = [false, plotProblem, false, false, false, plotProblem || setbacksInvalid][step];
+  const stepInvalid = [false, plotProblem, false, false, false, soilInvalid, plotProblem || setbacksInvalid || soilInvalid][step];
   const isLastStep = step === STEP_TITLES.length - 1;
   const budgetLabel = BUDGET_OPTIONS.find((b) => b.value === budget)?.desc;
   const buildingLabel = BUILDING_TYPES.find((t) => t.id === buildingType)?.label;
@@ -127,6 +133,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
     ['Look', styleLabel],
     ['Bedrooms', `${bedrooms} BHK`],
     ['Floors', floorsPref === 'auto' ? 'Recommend for me' : floorsPref === 1 ? 'Single storey' : 'G+1'],
+    ['Soil', siteSoilOn ? `SBC ${siteSbc} kN/m² (soil test)` : undefined],
     ['Vastu', vastu ? 'Yes' : 'No'],
     ['Parking', parking],
   ];
@@ -412,8 +419,42 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
 
       </>)}
 
-      {/* Setbacks */}
+      {/* Soil test (optional) */}
       {step === 5 && (<>
+      <section className="card bg-gray-100">
+        <div className="card-body p-4 space-y-3">
+          <h3 className="font-semibold flex items-center gap-2 text-sm">
+            <Ruler size={16} className="text-blue-600" /> Soil test (optional)
+          </h3>
+          <p className="text-[11px] text-gray-600">If you have a soil test report, enter its safe bearing capacity. The foundation and steel are then designed for your soil. If not, leave this off: we use the typical value for your city and mark it as assumed.</p>
+          <div className="flex gap-2">
+            <button className={`btn btn-sm flex-1 ${!siteSoilOn ? 'btn-primary' : 'btn-outline'}`} onClick={() => setSiteSoilOn(false)}>No report yet</button>
+            <button className={`btn btn-sm flex-1 ${siteSoilOn ? 'btn-primary' : 'btn-outline'}`} onClick={() => setSiteSoilOn(true)}>I have a report</button>
+          </div>
+          {siteSoilOn && (
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs text-gray-600 mb-1 block">Safe bearing capacity (kN/m²)</label>
+                <input type="number" className="input input-bordered input-sm w-full" value={Number.isFinite(siteSbc) ? siteSbc : ''} min={30} max={600} step={5}
+                  onChange={(e) => setSiteSbc(e.target.value === '' ? NaN : Number(e.target.value))} />
+                <div className="text-[10px] text-gray-400 mt-0.5">Usually 100–300 kN/m² for Indian soils. Take it from the report.</div>
+                {soilInvalid && <div className="text-[11px] text-red-600">Enter a value between 30 and 600 kN/m².</div>}
+              </div>
+              <div>
+                <label className="text-xs text-gray-600 mb-1 block">Soil type (optional)</label>
+                <select className="select select-bordered select-sm w-full" value={siteSoilType} onChange={(e) => setSiteSoilType(e.target.value)}>
+                  <option value="">Not stated</option>
+                  {['Hard Rock', 'Medium/Stiff Soil', 'Soft Soil', 'Marine Clay', 'Black Cotton', 'Alluvial', 'Laterite', 'Sandy', 'Red Soil', 'Gravelly'].map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+      </>)}
+
+      {/* Setbacks */}
+      {step === 6 && (<>
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
