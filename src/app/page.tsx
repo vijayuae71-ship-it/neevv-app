@@ -533,21 +533,21 @@ export default function HomePage() {
     }
     // App mode light navbar
     return (
-      <div className="bg-white shadow-sm border-b border-gray-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-3">
+      <div className="bg-white shadow-sm border-b border-gray-200 px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             onClick={handleLogoClick}
             className="flex items-center gap-1.5 hover:opacity-80 transition-opacity"
             title="Back to Home"
           >
             <span className="text-gray-400 text-lg">←</span>
-            <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />
+            <img src={BRAND_LOGO_URL} alt="neevv" className="h-7 sm:h-8" />
           </button>
           <div className="h-6 w-px bg-gray-300 hidden sm:block" />
           <span className="text-xs opacity-80 tracking-wide uppercase hidden sm:inline">
             {mode === 'interior_only' ? 'Interior Design Studio' : mode === 'office_design' ? 'Office Design Studio' : 'Architecture • Structure • MEP • Interiors'}
           </span>
-          {statusBadge}
+          <span className="min-w-0 max-w-[8.5rem] sm:max-w-none overflow-hidden whitespace-nowrap">{statusBadge}</span>
           <button
             onClick={() => setMode('dashboard')}
             title="My Projects"
@@ -567,7 +567,7 @@ export default function HomePage() {
             </button>
           )}
           {!authLoading && !user && (
-            <span className="flex items-center gap-2">
+            <span className="hidden sm:flex items-center gap-2">
               <span className="text-xs sm:text-sm opacity-70">Guest</span>
               <button onClick={signInWithGoogle} className="btn btn-sm btn-outline text-xs sm:text-sm">Sign in to save</button>
             </span>
@@ -599,6 +599,9 @@ export default function HomePage() {
                 </button>
               )}
               <a href="/feedback" className="block px-3 py-2 rounded-lg hover:bg-gray-100">💬 Send feedback</a>
+              {!authLoading && !user && (
+                <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 sm:hidden" onClick={signInWithGoogle}>Sign in to save</button>
+              )}
               {user && (
                 <button className="w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100" onClick={signOut}>Sign out</button>
               )}
@@ -873,7 +876,14 @@ const BRAND_GREEN = '#4f6f52';
 
   /* ============ UPLOAD DRAWING MODE ============ */
   if (mode === 'upload_drawing') {
-    return <DrawingUpload onConversionComplete={handleUploadConversion} onBack={handleNewProject} />;
+    return (
+      <div className="flex flex-col h-screen bg-white">
+        <Navbar showBack />
+        <div className="flex-1 overflow-auto">
+          <DrawingUpload onConversionComplete={handleUploadConversion} onBack={handleNewProject} />
+        </div>
+      </div>
+    );
   }
 
   /* ============ OFFICE DESIGN MODE ============ */
