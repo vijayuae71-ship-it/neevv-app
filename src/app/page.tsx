@@ -47,7 +47,10 @@ function DesignStatusBadge({ status }: { status: DesignStatus }) {
     : status === 'validated'
       ? 'Draft Design — internally checked'
       : 'Draft Design';
-  return <span role="status" className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold ${status === 'concept' ? 'border-yellow-300 bg-yellow-50 text-yellow-900' : 'border-orange-300 bg-orange-50 text-orange-900'}`}>{label}</span>;
+  const short = status === 'concept' ? 'Concept' : 'Draft';
+  return <span role="status" title={label} className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap ${status === 'concept' ? 'border-yellow-300 bg-yellow-50 text-yellow-900' : 'border-orange-300 bg-orange-50 text-orange-900'}`}>
+    <span className="hidden sm:inline">{label}</span><span className="sm:hidden">{short}</span>
+  </span>;
 }
 
 export default function HomePage() {
@@ -1010,7 +1013,7 @@ const BRAND_GREEN = '#4f6f52';
     if (childId) setInteriorTab(childId as InteriorTab);
     if (canNavigate(id as AppStep) || id === step) setStep(id as AppStep);
   };
-  const navHere = `Stage ${stageOf(step) + 1} of ${STAGES.length} · ${STAGES[stageOf(step)]?.label ?? ''} · ${step === 'interior' ? (INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? 'Interior') : (STEPS[stepIndex]?.label ?? '')}`;
+  const navHere = `Stage ${stageOf(step) + 1} of ${STAGES.length} · ${step === 'interior' ? (INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? 'Interior') : (STEPS[stepIndex]?.label ?? '')}`;
 
   /* ============ MAIN APP ============ */
   return (
@@ -1030,7 +1033,6 @@ const BRAND_GREEN = '#4f6f52';
             {step === 'requirements' && <RequirementForm onSubmit={handleRequirements} initialValues={requirements} />}
             {step === 'layouts' && requirements && (
               <div>
-                <div className="px-4 pt-3 flex justify-center">{statusBadge}</div>
                 <LayoutSelector layouts={layouts} onSelect={handleLayoutSelect} vastuEnabled={requirements.vastuCompliance} requirements={requirements} layoutLocked={motherLayoutLocked} planner={plannerSummary} onApplyAlternative={handleApplyAlternative} onEditRequirements={() => setStep('requirements')} />
               </div>
             )}

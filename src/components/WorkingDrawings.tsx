@@ -670,7 +670,6 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
             </div>
             <div className="text-center max-w-md">
               <h3 className="text-lg font-semibold text-gray-700">{activeTab?.label || activeDrawing}</h3>
-              {statusBadge}
               <p className="text-sm text-gray-500 mt-1">{descriptions[activeDrawing]}</p>
             </div>
 

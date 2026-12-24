@@ -220,27 +220,6 @@ export const LayoutSelector: React.FC<Props> = ({ layouts, onSelect, vastuEnable
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = '#4f6f52'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = '#e5e5e5'; }}
             >
-              {!layoutLocked && (
-                <span
-                  role="status"
-                  style={{
-                    position: 'absolute',
-                    top: 8,
-                    right: 8,
-                    zIndex: 1,
-                    display: 'inline-block',
-                    padding: '4px 8px',
-                    borderRadius: 9999,
-                    border: '1px solid #fde047',
-                    backgroundColor: '#fef9c3',
-                    color: '#713f12',
-                    fontSize: 10,
-                    fontWeight: 600,
-                  }}
-                >
-                  Concept Design
-                </span>
-              )}
               {/* Floor Plan Image */}
               <div className="bg-white p-2 border-b flex items-center justify-center" style={{ minHeight: '300px' }}>
                 {isComputed(layout) ? (
