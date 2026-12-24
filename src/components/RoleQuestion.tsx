@@ -3,7 +3,19 @@
 import React, { useEffect, useState } from 'react';
 import { authFetch } from '@/utils/authFetch';
 import { useAuth } from '@/hooks/useAuth';
-import { ACCOUNT_ROLES, type AccountRole } from '@/utils/accountRole';
+import { ACCOUNT_ROLES, type AccountRole, type AccountSection } from '@/utils/accountRole';
+import { SITES, editionForSection, type Edition } from '@/utils/edition';
+import { useEdition } from '@/hooks/useEdition';
+
+/** Sends the person to the site for their section, unless they are already there or on localhost. */
+function goToSectionSite(section: AccountSection | null, edition: Edition) {
+  if (!section) return false;
+  const target = editionForSection(section);
+  if (target === edition) return false;
+  if (window.location.hostname === 'localhost') return false;
+  window.location.replace(SITES[target]);
+  return true;
+}
 
 /**
  * Asked once, after sign-in, if the person has not said who they are.
@@ -11,6 +23,7 @@ import { ACCOUNT_ROLES, type AccountRole } from '@/utils/accountRole';
  */
 export default function RoleQuestion() {
   const { user, loading } = useAuth();
+  const edition = useEdition();
   const [needed, setNeeded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,10 +33,14 @@ export default function RoleQuestion() {
     let cancelled = false;
     authFetch('/api/role')
       .then(r => r.json())
-      .then(d => { if (!cancelled) setNeeded(!!d.signedIn && !d.role); })
+      .then(d => {
+        if (cancelled) return;
+        if (d.signedIn && d.role && goToSectionSite(d.section, edition)) return;
+        setNeeded(!!d.signedIn && !d.role);
+      })
       .catch(() => { if (!cancelled) setNeeded(false); });
     return () => { cancelled = true; };
-  }, [user, loading]);
+  }, [user, loading, edition]);
 
   if (!needed) return null;
 
@@ -35,6 +52,7 @@ export default function RoleQuestion() {
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Could not save your answer.');
       setNeeded(false);
+      if (goToSectionSite(d.section, edition)) return;
     } catch (e: any) {
       setError(e?.message || 'Could not save your answer.');
     } finally {
