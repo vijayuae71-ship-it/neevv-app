@@ -62,50 +62,54 @@ const InteriorDrawings: React.FC<Props> = ({ layout, rooms, requirements, onRoom
 
   if (!allRooms.length) return <div className="p-6 text-sm text-gray-500">No rooms with an interior selection yet.</div>;
 
-  return <div className="p-3 space-y-4">
-    <div className="space-y-2">
-      <p className="text-xs font-medium text-gray-500">Room:</p>
-      <div className="flex flex-wrap gap-2">{allRooms.map(r => <button key={r.id} onClick={() => setRoomId(r.id)}
-        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${roomId === r.id ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>{r.name}</button>)}</div>
+  const sheetLabel = sheet === '3d' ? '3D view' : SHEETS.find(x => x.key === sheet)?.label ?? '';
+  return <div className="space-y-2 pb-4">
+    {/* Pickers: room and sheet. Arrangement only when there is more than one. */}
+    <div className="flex gap-2 px-1 pt-2">
+      <select aria-label="Room" value={roomId} onChange={e => setRoomId(e.target.value)} className="select select-bordered select-sm flex-1 min-w-0">
+        {allRooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+      </select>
+      <select aria-label="Sheet" value={sheet} onChange={e => setSheet(e.target.value)} className="select select-bordered select-sm flex-1 min-w-0">
+        {SHEETS.map(s => <option key={s.key} value={s.key}>{sheetNumber(s.key, 0)} {s.label}</option>)}
+        <option value="3d">3D view</option>
+      </select>
     </div>
-
-    {options.length > 1 && <div className="space-y-2">
-      <p className="text-xs font-medium text-gray-500">Arrangement — pick the one that suits you (all sheets and the BOQ follow it):</p>
-      <div className="flex flex-wrap gap-2">{options.map((o, i) => <button key={i} onClick={() => setChoice(c => ({ ...c, [roomId]: i }))}
-        className={`px-3 py-1.5 rounded-lg text-xs text-left transition-colors ${option === i ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100'}`}>{o.label}</button>)}</div>
+    {options.length > 1 && <div className="px-1">
+      <select aria-label="Arrangement" value={option} onChange={e => setChoice(c => ({ ...c, [roomId]: Number(e.target.value) }))} className="select select-bordered select-xs w-full">
+        {options.map((o, i) => <option key={i} value={i}>Arrangement {i + 1}: {o.label ?? 'option'}</option>)}
+      </select>
     </div>}
 
-    <div className="flex flex-wrap gap-2">{SHEETS.map(s => <button key={s.key} onClick={() => setSheet(s.key)}
-      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${sheet === s.key ? 'bg-slate-800 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>{sheetNumber(s.key, 0)} {s.label}</button>)}
-      <button onClick={() => setSheet('3d')} className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${sheet === '3d' ? 'bg-slate-800 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>3D view</button></div>
+    {current.error && <div className="mx-1 bg-red-50 border border-red-200 rounded-lg px-4 py-2 flex items-center gap-2"><AlertTriangle size={16} className="text-red-600" /><span className="text-sm text-red-800">{current.error}</span></div>}
+    {options[option]?.omitted.length ? <div className="mx-1 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 text-sm text-amber-900">
+      Doesn&apos;t fit in this room: {options[option].omitted.join(', ')}. Remove it in the mood board or choose a smaller size.</div> : null}
 
-    <div className="flex flex-wrap items-center gap-2">
-      {onRoomChange && interior && <button onClick={() => setEditing(v => !v)}
-        className={`px-4 py-2 rounded-lg flex items-center gap-2 text-sm font-medium ${editing ? 'bg-amber-500 text-white' : 'border border-amber-500 text-amber-700 hover:bg-amber-50'}`}><Pencil size={14} /> Edit</button>}
-      <button onClick={() => current.uri && download(current.uri, fileName(sheet))} disabled={!current.uri || sheet === '3d'}
-        className="border border-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-100 disabled:opacity-50 flex items-center gap-2 text-sm"><Download size={14} /> This sheet (image)</button>
-      <button onClick={() => downloadSet('pdf')} disabled={busy}
-        className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-60 flex items-center gap-2 text-sm">{busy ? <Loader2 size={14} className="animate-spin" /> : <FileDown size={14} />} Download PDF (all 6 sheets)</button>
+    {/* The drawing takes the screen width */}
+    <div className="bg-white border border-gray-200 rounded-lg overflow-hidden">
+      {sheet === '3d' ? (options[option] ? <div className="p-2"><Room3D plan={options[option]} interior={interior} /></div> : <div className="py-24 text-center text-sm text-gray-400">Select a room.</div>)
+        : current.uri ? <img src={current.uri} alt={`${sheetLabel} — ${room?.name ?? ''}`} className="w-full h-auto" /> : <div className="py-24 text-center text-sm text-gray-400">Select a room.</div>}
+    </div>
+
+    {/* One main action; the rest are small links */}
+    <button onClick={() => downloadSet('pdf')} disabled={busy}
+      className="w-full bg-blue-600 text-white px-4 py-3 rounded-lg hover:bg-blue-700 disabled:opacity-60 flex items-center justify-center gap-2 text-sm font-semibold">
+      {busy ? <Loader2 size={14} className="animate-spin" /> : <FileDown size={14} />} Download PDF (all sheets of this room)
+    </button>
+    <div className="flex flex-wrap items-center justify-center gap-4 text-xs">
+      <button onClick={() => current.uri && download(current.uri, fileName(sheet))} disabled={!current.uri || sheet === '3d'} className="text-gray-600 underline decoration-dotted disabled:opacity-40 flex items-center gap-1"><Download size={12} /> This sheet as image</button>
+      {onRoomChange && interior && <button onClick={() => setEditing(v => !v)} className="text-amber-700 underline decoration-dotted flex items-center gap-1"><Pencil size={12} /> {editing ? 'Close edit' : 'Edit room'}</button>}
       <details className="relative">
-        <summary className="list-none cursor-pointer text-xs text-gray-500 hover:text-gray-800 underline decoration-dotted">For architects &amp; engineers</summary>
-        <div className="absolute left-0 z-20 mt-1 w-64 rounded-lg border border-gray-200 bg-white p-3 shadow-lg text-xs text-gray-600 space-y-2">
+        <summary className="list-none cursor-pointer text-gray-500 underline decoration-dotted">For architects &amp; engineers</summary>
+        <div className="absolute left-1/2 -translate-x-1/2 z-20 mt-1 w-64 rounded-lg border border-gray-200 bg-white p-3 shadow-lg text-xs text-gray-600 space-y-2">
           <p>CAD files of these sheets (DXF). Open in AutoCAD, BricsCAD or LibreCAD; in AutoCAD use Save As → DWG.</p>
-          <button onClick={() => downloadSet('cad')} disabled={busy} className="w-full border border-gray-300 rounded-md px-3 py-1.5 hover:bg-gray-50 disabled:opacity-60 flex items-center justify-center gap-2"><FileDown size={13} /> Download CAD files (.zip)</button>
+          <button onClick={() => downloadSet('cad')} disabled={busy} className="w-full border border-gray-300 rounded-md px-3 py-1.5 hover:bg-gray-50 disabled:opacity-60 flex items-center justify-center gap-2"><FileDown size={12} /> Download CAD set (DXF)</button>
         </div>
       </details>
     </div>
 
     {editing && interior && onRoomChange && <InteriorEditPanel key={interior.roomId} room={interior}
       onApply={(next) => { onRoomChange(next); setEditing(false); }} onClose={() => setEditing(false)} />}
-    {current.error && <div className="bg-red-50 border border-red-200 rounded-lg px-4 py-2 flex items-center gap-2"><AlertTriangle size={16} className="text-red-600" /><span className="text-sm text-red-800">{current.error}</span></div>}
-    {options[option]?.omitted.length ? <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 text-sm text-amber-900">
-      Doesn&apos;t fit in this room: {options[option].omitted.join(', ')}. Remove it in the mood board or choose a smaller size — the BOQ still lists it until you do.</div> : null}
-
-    <div className="border border-gray-200 rounded-xl bg-white overflow-hidden">
-      {sheet === '3d' ? (options[option] ? <div className="p-2"><Room3D plan={options[option]} interior={interior} /></div> : <div className="py-24 text-center text-sm text-gray-400">Select a room.</div>)
-        : current.uri ? <img src={current.uri} alt={`${sheet} — ${room?.name ?? ''}`} className="w-full h-auto" /> : <div className="py-24 text-center text-sm text-gray-400">Select a room.</div>}
-    </div>
-    <p className="text-center text-[10px] text-gray-400">Drawn from the locked plan and your selections • PRELIMINARY DESIGN — VERIFY WITH LICENSED PROFESSIONAL BEFORE EXECUTION</p>
+    <p className="text-center text-[10px] text-gray-400 px-2">Drawn from the locked plan and your selections • PRELIMINARY DESIGN — VERIFY WITH LICENSED PROFESSIONAL BEFORE EXECUTION</p>
   </div>;
 };
 export default InteriorDrawings;

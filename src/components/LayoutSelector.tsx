@@ -182,22 +182,21 @@ export const LayoutSelector: React.FC<Props> = ({ layouts, onSelect, vastuEnable
 
   return (
     <div className="p-4 space-y-4 max-w-6xl mx-auto">
-      {/* Header */}
-      <div className="text-center mb-4">
-        <h2 className="text-lg font-bold text-gray-800">Choose Your Floor Plan</h2>
-        <p className="text-sm text-gray-500 mt-1">
-          {computedMode
-            ? 'Planned by neevv for your brief. Lock one as your Mother Layout — every drawing, the structure, BBS and BOQ follow it exactly.'
-            : 'Select one to lock as your Mother Layout — all drawings, elevations, and BOQ will follow it exactly.'}
-        </p>
+      {/* Header: short. The plans come first; the checks text is one tap away */}
+      <div className="text-center mb-2">
+        <h2 className="text-lg font-bold text-gray-800">{computedMode ? 'Pick your plan' : 'Pick your floor plan'}</h2>
+        <p className="text-sm text-gray-500 mt-1">Lock one. Drawings and BOQ follow it.</p>
         {computedMode && planner?.verdict && (
           <p className="text-sm font-medium mt-2" style={{ color: '#4f6f52' }}>{planner.verdict}</p>
         )}
-        <p className="text-xs text-gray-400 mt-1">
-          {computedMode
-            ? 'Computed plans, sizes in mm • Room sizes checked against the NBC minimums we apply • Setbacks and FSI are assumptions unless you entered them'
-            : 'AI-rendered floor plans • Best Vastu placement'}
-        </p>
+        <details className="mt-2 text-left text-xs text-gray-400">
+          <summary className="cursor-pointer text-center list-none underline decoration-dotted">How this was checked</summary>
+          <p className="mt-1 text-center">
+            {computedMode
+              ? 'Sizes in mm • Room sizes checked against the NBC minimums we apply • Setbacks and FSI are assumptions unless you entered them'
+              : 'AI-rendered floor plans • Best Vastu placement'}
+          </p>
+        </details>
       </div>
 
       {/* Auto-downgrade notice */}
@@ -221,27 +220,6 @@ export const LayoutSelector: React.FC<Props> = ({ layouts, onSelect, vastuEnable
               onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = '#4f6f52'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = '#e5e5e5'; }}
             >
-              {!layoutLocked && (
-                <span
-                  role="status"
-                  style={{
-                    position: 'absolute',
-                    top: 8,
-                    right: 8,
-                    zIndex: 1,
-                    display: 'inline-block',
-                    padding: '4px 8px',
-                    borderRadius: 9999,
-                    border: '1px solid #fde047',
-                    backgroundColor: '#fef9c3',
-                    color: '#713f12',
-                    fontSize: 10,
-                    fontWeight: 600,
-                  }}
-                >
-                  Concept Design
-                </span>
-              )}
               {/* Floor Plan Image */}
               <div className="bg-white p-2 border-b flex items-center justify-center" style={{ minHeight: '300px' }}>
                 {isComputed(layout) ? (
