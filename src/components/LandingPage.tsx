@@ -107,7 +107,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onUploadClick, onRoomDesignClick, onGetStarted, onDashboardClick,
 }) => {
   const heroRef = useRef<HTMLDivElement>(null);
-  const [heroVisible, setHeroVisible] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
   // "Start designing" opens a chooser for the five entry flows (order matches heroCards in page.tsx).
   const [chooserOpen, setChooserOpen] = useState(false);
@@ -133,27 +132,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   /* Total carousel items = showcase images + 1 interior video */
   const totalSlides = showcaseItems.length + 1;
-
-  // The bottom bar hides while the hero or any in-page "Design my space" button is on screen, so two identical buttons never stack.
-  // Checked on scroll and resize, so it stays correct however fast the page is scrolled.
-  useEffect(() => {
-    const inView = (el: Element | null) => {
-      if (!el) return false;
-      const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
-    };
-    const update = () => {
-      const ctas = Array.from(document.querySelectorAll('[data-cta]'));
-      setHeroVisible(inView(heroRef.current) || ctas.some(inView));
-    };
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    return () => {
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-    };
-  }, []);
 
   const scrollToIndex = (i: number) => {
     const el = scrollerRef.current;
@@ -222,10 +200,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </button>
             <button onClick={onDashboardClick} className="whitespace-nowrap text-sm font-semibold px-3 sm:px-4 py-2 rounded-lg border transition-all hover:-translate-y-0.5" style={{ borderColor: BRAND, color: BRAND, background: 'transparent' }}>
               My Projects
-            </button>
-            {/* on phones the bottom bar carries the main action; keep the header to one line */}
-            <button onClick={openChooser} className="hidden sm:inline-flex whitespace-nowrap text-sm font-semibold px-5 py-2 rounded-lg text-white shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5" style={{ backgroundColor: BRAND }}>
-              Design my space
             </button>
           </div>
         </div>
@@ -459,9 +433,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
             <Reveal delay={350}>
               <div className="mt-8 flex justify-center">
-                <button data-cta onClick={openChooser} className="inline-flex items-center gap-2 text-sm font-semibold px-6 py-3 rounded-lg text-white shadow-sm hover:shadow-md transition-all hover:-translate-y-0.5" style={{ backgroundColor: BRAND }}>
-                  Design my space <ArrowRight className="w-4 h-4" />
-                </button>
               </div>
             </Reveal>
           </div>
@@ -520,9 +491,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </Reveal>
             <Reveal delay={350}>
               <div className="mt-8 flex flex-col items-center gap-3">
-                <button data-cta onClick={openChooser} className="inline-flex items-center gap-2 text-sm font-bold px-7 py-3.5 rounded-lg shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5 text-white" style={{ backgroundColor: BRAND }}>
-                  Design my space <ArrowRight className="w-4 h-4" />
-                </button>
                 <p className="text-xs text-gray-400">Free while in beta • Sign in to save your work</p>
               </div>
             </Reveal>
@@ -534,7 +502,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <SiteFooter />
 
       {/* STICKY MOBILE CTA */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden transition-transform duration-300" style={{ transform: heroVisible ? 'translateY(100%)' : 'translateY(0)' }}>
+      <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden transition-transform duration-300" >
         <div className="backdrop-blur-md bg-white/90 border-t border-gray-200 px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
           <button onClick={openChooser} className="w-full flex items-center justify-center gap-2 text-sm font-bold py-3 rounded-lg text-white shadow-sm" style={{ backgroundColor: BRAND }}>
             Design my space <ArrowRight className="w-4 h-4" />
