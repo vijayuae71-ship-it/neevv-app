@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AppStep, ProjectRequirements, Layout, Column, BOQ, CustomRateSheet, OfficeRequirements } from '@/types';
 import { STEPS, STAGES, stageOf } from '@/components/StepIndicator';
+import RoleQuestion from '@/components/RoleQuestion';
 import AppNav, { type NavItem } from '@/components/AppNav';
 import { RequirementForm } from '@/components/RequirementForm';
 import { LayoutSelector } from '@/components/LayoutSelector';
@@ -1018,6 +1019,7 @@ const BRAND_GREEN = '#4f6f52';
   /* ============ MAIN APP ============ */
   return (
     <div className="flex flex-col h-screen bg-white">
+      <RoleQuestion />
       <Navbar showBack />
 
 
