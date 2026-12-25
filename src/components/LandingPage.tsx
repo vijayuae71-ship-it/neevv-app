@@ -142,7 +142,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     { label: 'Upload a drawing', desc: 'Start from your own plan' },
   ];
   const navLinks: [string, string][] = studio
-    ? [['#why', 'Why neevv'], ['#how-it-works', 'How it works'], ['#questions', 'Questions'], ['https://neevv.in/?role=Homeowner', 'For homeowners']]
+    ? [['#how-it-works', 'How it works'], ['#control', 'What you control'], ['#questions', 'Questions'], ['https://neevv.in/?role=Homeowner', 'For homeowners']]
     : [['#showcase', 'Showcase'], ['#how-it-works', 'How it works'], ['#deliverables', 'What you get'], ['/blog', 'Blog']];
   const menuLinks: [string, string][] = studio ? navLinks : [...navLinks, ['https://architects.neevv.in/?role=Architect', 'For architects & interior designers']];
   const openChooser = () => setChooserOpen(true);
@@ -208,7 +208,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       )}
       {/* HEADER */}
       <header className="sticky top-0 z-50 backdrop-blur-md bg-sand/90 border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-5 md:px-10 h-14 flex items-center justify-between">
+        <div className={`mx-auto px-5 flex items-center justify-between ${studio ? 'h-16 max-w-[1240px] md:px-6' : 'h-14 max-w-7xl md:px-10'}`}>
           <div className="flex items-center gap-3">
             {logo}
             {!studio && <div className="h-6 w-px bg-gray-200 hidden 2xl:block" />}
@@ -217,7 +217,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </span>}
           </div>
           <div className="flex items-center gap-4">
-            <nav className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium text-gray-500 whitespace-nowrap">
+            <nav className={`hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium whitespace-nowrap ${studio ? 'text-studio-ink' : 'text-gray-500'}`}>
               {navLinks.map(([href, label]) => <a key={label} href={href} className="hover:text-gray-900 transition-colors">{label}</a>)}
             </nav>
             <button aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="md:hidden h-10 w-10 flex items-center justify-center rounded-lg border border-gray-200 text-gray-700">

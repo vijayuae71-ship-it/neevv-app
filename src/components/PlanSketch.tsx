@@ -6,9 +6,9 @@ import { planFloor, textWidth, type Box } from '@/utils/planSketch';
 
 /**
  * Computed floor plan, drawn from the locked planner geometry (no AI). The room sizes, doors and windows are the same data
- * that feeds the working drawings, structure, BBS and BOQ. compact: names only. sheet: dimensions, scale bar, north and road.
+ * that feeds the working drawings, structure, BBS and BOQ. compact: names only. bare: no floor name above it. sheet: dimensions, scale bar, north and road.
  */
-interface Props { layout: Layout; facing: string; floorIndex?: number; compact?: boolean; sheet?: boolean }
+interface Props { layout: Layout; facing: string; floorIndex?: number; compact?: boolean; sheet?: boolean; bare?: boolean }
 
 const INK = '#17263A', SOFT = '#5B6B7D', FURN = '#8292A3';
 const ROOM = { dry: '#FFFFFF', wet: '#E6EFF5', deck: '#F3F0E8' };
@@ -20,7 +20,7 @@ const path = (list: Box[]) => list.map((b) => `M${b.x} ${b.y}h${b.w}v${b.h}h${-b
 const cut = (list: { gap: Box }[]) => path(list.map(({ gap: g }) => (g.w > g.h ? { ...g, y: g.y - 6, h: g.h + 12 } : { ...g, x: g.x - 6, w: g.w + 12 })));
 const inner = ({ gap: g }: { gap: Box }) => Math.min(g.w, g.h) < 200;
 
-function Floor({ layout, facing, floor, label, mode }: { layout: Layout; facing: string; floor: number; label: string; mode: 'full' | 'compact' | 'sheet' }) {
+function Floor({ layout, facing, floor, label, bare, mode }: { layout: Layout; facing: string; floor: number; label: string; bare: boolean; mode: 'full' | 'compact' | 'sheet' }) {
   const ref = useRef<SVGSVGElement>(null);
   const [width, setWidth] = useState(mode === 'compact' ? 160 : 330);
   useEffect(() => {
@@ -56,7 +56,7 @@ function Floor({ layout, facing, floor, label, mode }: { layout: Layout; facing:
 
   return (
     <figure className="m-0 min-w-0" style={{ flex: `1 1 ${mode === 'compact' ? 130 : 270}px`, maxWidth: Math.round((mode === 'compact' ? 340 : 600) * (vw / vh)) }}>
-      <figcaption className="mb-1 text-sm font-semibold" style={{ color: INK }}>{label}</figcaption>
+      {!bare && <figcaption className="mb-1 text-sm font-semibold" style={{ color: INK }}>{label}</figcaption>}
       <svg ref={ref} viewBox={`${-m} ${-m} ${vw} ${vh}`} className="block h-auto w-full" fill="none" fontFamily={FONT} role="img" aria-label={`${label} plan, sizes in mm. ${names}`}>
         {p.rooms.map((r) => <rect key={r.id} x={r.box.x} y={r.box.y} width={r.box.w} height={r.box.h} fill={ROOM[r.tone]} />)}
         <path d={p.planks} stroke="#D5CDBC" strokeWidth={16} />
@@ -109,10 +109,10 @@ function Floor({ layout, facing, floor, label, mode }: { layout: Layout; facing:
   );
 }
 
-export const PlanSketch: React.FC<Props> = ({ layout, facing, floorIndex, compact = false, sheet = false }) => (
+export const PlanSketch: React.FC<Props> = ({ layout, facing, floorIndex, compact = false, sheet = false, bare = false }) => (
   <div className="flex w-full flex-wrap items-start justify-center gap-x-5 gap-y-4 bg-white" data-plan="">
     {layout.floors.filter((f) => floorIndex === undefined || f.floor === floorIndex).map((f) => (
-      <Floor key={f.floor} layout={layout} facing={facing} floor={f.floor} label={f.floorLabel} mode={sheet ? 'sheet' : compact ? 'compact' : 'full'} />
+      <Floor key={f.floor} layout={layout} facing={facing} floor={f.floor} label={f.floorLabel} bare={bare} mode={sheet ? 'sheet' : compact ? 'compact' : 'full'} />
     ))}
   </div>
 );

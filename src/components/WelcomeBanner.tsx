@@ -16,7 +16,7 @@ export default function WelcomeBanner() {
   return (
     <div className={`relative z-40 ${studio ? 'bg-studio-brand' : 'bg-[#4f6f52]'} text-white px-4 py-1.5 text-xs sm:text-sm`}>
       <div className="mx-auto max-w-3xl flex items-center justify-between gap-2">
-        <span><span className="hidden sm:inline">Welcome to neevv. </span>Sign in to claim <strong>50 free credits</strong><span className="hidden sm:inline">, enough for three layouts</span>.</span>
+        <span><span className="hidden sm:inline">Welcome to neevv. </span>Sign in to claim <strong>50 free credits</strong><span className="hidden sm:inline">, enough for three {studio ? 'AI room pictures' : 'layouts'}</span>.</span>
         <div className="flex gap-2">
           <button className={`btn btn-sm min-h-9 bg-white ${studio ? 'text-studio-brand' : 'text-[#4f6f52]'} border-0`} onClick={() => setOpen(o => !o)}>{open ? 'Close' : 'Sign in'}</button>
           <button className="btn btn-sm min-h-9 btn-ghost text-white" onClick={later}>Later</button>

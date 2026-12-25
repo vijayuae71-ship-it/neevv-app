@@ -84,6 +84,9 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
 .press { transition: transform 0.15s ease, box-shadow 0.2s ease; }
 .press:active { transform: scale(0.97); }
 
+/* studio front page: Bricolage Grotesque for the big headings, Inter for everything else */
+.studio-display :is(h1, h2) { font-family: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif; }
+
 /* neevv studio, the professional site: navy, gold and one plain typeface on every screen */
 html.studio {
   --font-sans: 'Inter Variable', system-ui, sans-serif;

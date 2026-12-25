@@ -37,11 +37,11 @@
 
 /* neevv studio's own colours, taken from its hero photo: sand wall, brass lamp, soft blue. Used as bg-studio-brand and so on. */
 @theme {
-  --color-studio-ink: #24384d;
-  --color-studio-body: #44525f;
-  --color-studio-mute: #5b6670;
-  --color-studio-brand: #3f6184;
+  --color-studio-ink: #17263a;
+  --color-studio-body: #46525f;
+  --color-studio-mute: #55606e;
+  --color-studio-brand: #3e6084;
   --color-studio-brass: #946519;
   --color-studio-sky: #dfe8ef;
-  --color-studio-line: #ddd3c3;
+  --color-studio-line: #e2d9c8;
 }
