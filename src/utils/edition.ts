@@ -1,5 +1,5 @@
 /**
- * Which site the person is on. architects.neevv.in is the architect (professional) edition;
+ * Which site the person is on. architects.neevv.in is neevv studio, the professional edition;
  * neevv.in is the homeowner (personal) edition. ?edition=architect|personal overrides it for testing.
  */
 export type Edition = 'personal' | 'architect';
@@ -19,8 +19,8 @@ export function editionForHost(host: string, search = ''): Edition {
 export const ARCHITECT_CHOOSER_ORDER = [4, 2, 1, 3, 0];
 
 export const ARCHITECT_COPY = {
-  headline: 'From plot to drawing set, ready for your review',
-  sub: "Layouts, structure, BBS and BOQ generated from your brief and the plot. Your firm's title block, your rates, your clients.",
+  headline: 'From plot size to plans, 3D and an itemised BOQ, before the first client meeting',
+  sub: 'Settle the layout and a realistic cost range with your client first, then commit your drafting hours. Every drawing is a draft for your review.',
   cta: 'Start a project',
 };
 

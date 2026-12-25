@@ -83,3 +83,6 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 .press { transition: transform 0.15s ease, box-shadow 0.2s ease; }
 .press:active { transform: scale(0.97); }
+
+/* neevv studio (professional site) landing page */
+.studio { --font-sans: 'Inter Variable', system-ui, sans-serif; --font-display: 'Inter Variable', system-ui, sans-serif; font-family: var(--font-sans); }
