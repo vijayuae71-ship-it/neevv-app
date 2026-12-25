@@ -28,6 +28,8 @@ type GateStatus = 'checking' | 'ask' | 'ready' | 'redirecting';
  */
 export function useRoleGate() {
   const { user, loading } = useAuth();
+  // Anonymous visitors are guests here: the role is saved to an account only after a real sign-in.
+  const isSignedIn = !!user && !user.isAnonymous;
   const edition = useEdition();
   const [status, setStatus] = useState<GateStatus>('checking');
   const [target, setTarget] = useState<string | null>(null);
@@ -36,7 +38,7 @@ export function useRoleGate() {
 
   useEffect(() => {
     if (loading) return;
-    if (!user) {
+    if (!isSignedIn) {
       const saved = window.localStorage.getItem(GUEST_ROLE_KEY) as AccountRole | null;
       const isRole = ACCOUNT_ROLES.some(r => r.id === saved);
       if (isRole) {
@@ -69,7 +71,7 @@ export function useRoleGate() {
 
   const choose = async (role: AccountRole) => {
     setError(null);
-    if (!user) {
+    if (!isSignedIn) {
       window.localStorage.setItem(GUEST_ROLE_KEY, role);
       const t = siteFor(sectionFor(role), edition);
       if (t) { setTarget(t); setStatus('redirecting'); } else setStatus('ready');
@@ -128,6 +130,8 @@ export function RoleGate({ gate }: { gate: Gate }) {
 /** "Change role" for the dashboard: shows the current answer and reopens the four choices. */
 export function ChangeRoleButton() {
   const { user, loading } = useAuth();
+  // Anonymous visitors are guests here: the role is saved to an account only after a real sign-in.
+  const isSignedIn = !!user && !user.isAnonymous;
   const edition = useEdition();
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState<AccountRole | null>(null);
@@ -136,7 +140,7 @@ export function ChangeRoleButton() {
 
   useEffect(() => {
     if (loading) return;
-    if (!user) {
+    if (!isSignedIn) {
       const saved = window.localStorage.getItem(GUEST_ROLE_KEY);
       setCurrent(ACCOUNT_ROLES.some(r => r.id === saved) ? (saved as AccountRole) : null);
       return;
@@ -148,7 +152,7 @@ export function ChangeRoleButton() {
 
   const choose = async (role: AccountRole) => {
     setError(null);
-    if (!user) {
+    if (!isSignedIn) {
       window.localStorage.setItem(GUEST_ROLE_KEY, role);
     } else {
       setSaving(true);
