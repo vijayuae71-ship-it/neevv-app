@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AppStep, ProjectRequirements, Layout, Column, BOQ, CustomRateSheet, OfficeRequirements } from '@/types';
 import { STEPS, STAGES, stageOf } from '@/components/StepIndicator';
+import RoleQuestion from '@/components/RoleQuestion';
+import { useEdition } from '@/hooks/useEdition';
 import AppNav, { type NavItem } from '@/components/AppNav';
 import { RequirementForm } from '@/components/RequirementForm';
 import { LayoutSelector } from '@/components/LayoutSelector';
@@ -55,6 +57,7 @@ function DesignStatusBadge({ status }: { status: DesignStatus }) {
 
 export default function HomePage() {
   const { user, loading: authLoading, signInWithGoogle, signOut } = useAuth();
+  const edition = useEdition();
 
   const [mode, setModeRaw] = useState<AppMode>('landing');
   const modeRef = useRef<AppMode>('landing');
@@ -77,7 +80,7 @@ export default function HomePage() {
     if (newMode !== 'landing' && modeRef.current === 'landing') {
       window.history.pushState({ mode: newMode }, '', newPath);
     } else if (newMode === 'landing') {
-      window.history.replaceState({ mode: 'landing' }, '', '/');
+      window.history.replaceState({ mode: 'landing' }, '', '/' + window.location.search);
     }
     setModeRaw(newMode);
   }, []);
@@ -93,7 +96,7 @@ export default function HomePage() {
     const initialMode = pathModeMap[window.location.pathname.replace(/\/$/, '')];
     if (initialMode) {
       setModeRaw(initialMode);
-      window.history.replaceState({ mode: initialMode }, '', window.location.pathname);
+      window.history.replaceState({ mode: initialMode }, '', window.location.pathname + window.location.search);
     }
   }, []);
   const [step, setStep] = useState<AppStep>('requirements');
@@ -256,7 +259,7 @@ export default function HomePage() {
     };
     window.addEventListener('popstate', handlePopState);
     // Set initial state for landing
-    if (window.location.pathname === '/' || !window.history.state?.mode) window.history.replaceState({ mode: 'landing' }, '', window.location.pathname);
+    if (window.location.pathname === '/' || !window.history.state?.mode) window.history.replaceState({ mode: 'landing' }, '', window.location.pathname + window.location.search);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
@@ -267,8 +270,8 @@ export default function HomePage() {
     if (cur?.mode === mode && cur?.step === step && cur?.officeStep === officeStep) return;
     const next = { mode, step, officeStep };
     // the entry made when the flow was opened has no step yet: fill it in rather than adding a second entry
-    if (cur?.mode === mode && cur?.step === undefined) window.history.replaceState(next, '', window.location.pathname);
-    else window.history.pushState(next, '', window.location.pathname);
+    if (cur?.mode === mode && cur?.step === undefined) window.history.replaceState(next, '', window.location.pathname + window.location.search);
+    else window.history.pushState(next, '', window.location.pathname + window.location.search);
   }, [mode, step, officeStep]);
 
   const canNavigate = (target: AppStep): boolean => {
@@ -661,8 +664,10 @@ const BRAND_GREEN = '#4f6f52';
       { label: 'Visualization', items: ['3D Isometric View', 'Interior Renders', 'Material Schedule', 'BOQ Sheet'] },
     ];
 
+    const cardsForEdition = heroCards;
     return <><WelcomeBanner /><LandingPage
-      heroCards={heroCards}
+      edition={edition}
+      heroCards={cardsForEdition}
       featureItems={featureItems}
       showcaseItems={showcaseItems}
       howSteps={howSteps}
@@ -1018,6 +1023,7 @@ const BRAND_GREEN = '#4f6f52';
   /* ============ MAIN APP ============ */
   return (
     <div className="flex flex-col h-screen bg-white">
+      <RoleQuestion />
       <Navbar showBack />
 
 

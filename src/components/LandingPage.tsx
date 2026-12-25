@@ -5,6 +5,7 @@ import {
   ArrowRight, ShieldCheck, ChevronLeft, ChevronRight,
   CheckCircle2, HardHat, Upload, Clock, Play,
 } from 'lucide-react';
+import { ARCHITECT_COPY, ARCHITECT_CHOOSER_ORDER } from '@/utils/edition';
 import { BRAND_LOGO_URL } from '@/utils/brand';
 import PlanRises from './PlanRises';
 import SiteFooter from './SiteFooter';
@@ -88,6 +89,7 @@ interface HowStep { icon: React.ReactNode; title: string; desc: string; }
 interface TabDataItem { label: string; items: string[]; }
 
 interface LandingPageProps {
+  edition?: 'personal' | 'architect';
   heroCards: HeroCardData[];
   featureItems: FeatureItem[];
   showcaseItems: ShowcaseItem[];
@@ -102,7 +104,7 @@ interface LandingPageProps {
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
-  heroCards, featureItems, showcaseItems, howSteps, tabData,
+  edition = 'personal', heroCards, featureItems, showcaseItems, howSteps, tabData,
   brandGreen: BRAND, brandAccent: ACCENT,
   onUploadClick, onRoomDesignClick, onGetStarted, onDashboardClick,
 }) => {
@@ -111,6 +113,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   // "Start designing" opens a chooser for the five entry flows (order matches heroCards in page.tsx).
   const [chooserOpen, setChooserOpen] = useState(false);
   const [chooserPick, setChooserPick] = useState<number | null>(null);
+  const chooserOrder = edition === 'architect' ? ARCHITECT_CHOOSER_ORDER : [0, 1, 2, 3, 4];
   const CHOOSER: { label: string; desc: string }[] = [
     { label: 'Design a home', desc: 'New house or flat' },
     { label: 'Design interiors', desc: 'Furnish an existing space' },
@@ -156,7 +159,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <h2 id="chooser-title" className="text-xl font-bold text-gray-900">What would you like to design?</h2>
             <p className="text-sm text-gray-500 mb-4">Pick one. You can change it later.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {CHOOSER.map((opt, idx) => {
+              {chooserOrder.map((idx) => {
+                const opt = CHOOSER[idx];
                 const hc = heroCards[idx];
                 if (!hc) return null;
                 const picked = chooserPick === idx;
@@ -212,7 +216,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button aria-label="Close menu" onClick={() => setMenuOpen(false)} className="h-10 w-10 flex items-center justify-center rounded-lg border border-gray-200 text-gray-700 text-xl leading-none">×</button>
           </div>
           <nav className="flex-1 overflow-y-auto px-5 py-4 text-lg font-medium text-gray-900">
-            {[['#showcase', 'Showcase'], ['#how-it-works', 'How it works'], ['#deliverables', 'What you get'], ['/blog', 'Blog']].map(([href, label]) => (
+            {[['#showcase', 'Showcase'], ['#how-it-works', 'How it works'], ['#deliverables', 'What you get'], ['/blog', 'Blog'], edition === 'architect' ? ['https://neevv.in', 'For homeowners'] : ['https://architects.neevv.in', 'For architects & interior designers']].map(([href, label]) => (
               <a key={label} href={href} onClick={() => setMenuOpen(false)} className="block py-4 border-b border-gray-100">{label}</a>
             ))}
             <button onClick={() => { setMenuOpen(false); onDashboardClick(); }} className="block w-full text-left py-4 border-b border-gray-100">My Projects</button>
@@ -254,18 +258,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </Reveal>
               <Reveal instant delay={60}>
                 <h1 className="text-4xl md:text-6xl lg:text-7xl font-black text-gray-950 leading-[1.02] tracking-[-0.04em]">
-                  See the home your family will live in. Today.
+                  {edition === 'architect' ? ARCHITECT_COPY.headline : 'See the home your family will live in. Today.'}
                 </h1>
               </Reveal>
               <Reveal instant delay={110}>
                 <p className="mt-6 max-w-xl text-base md:text-lg text-gray-700 leading-relaxed">
-                  Tell us your plot size and what you need. Preview your home in 3D, review the preliminary drawings with a licensed professional, and use the material list to discuss your builder’s quote.
-                </p>
+                  {edition === 'architect' ? ARCHITECT_COPY.sub : 'Tell us your plot size and what you need. Preview your home in 3D, review the preliminary drawings with a licensed professional, and use the material list to discuss your builder’s quote.'}</p>
               </Reveal>
               <Reveal instant delay={160}>
                 <div className="mt-8 flex flex-col sm:flex-row items-start sm:items-center gap-3">
                   <button data-cta onClick={openChooser} className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg text-sm font-bold text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all" style={{ backgroundColor: BRAND }}>
-                    Design my space <ArrowRight className="w-4 h-4" />
+                    {edition === 'architect' ? ARCHITECT_COPY.cta : 'Design my space'} <ArrowRight className="w-4 h-4" />
                   </button>
                   <a href="#showcase" className="inline-flex items-center justify-center px-6 py-3.5 rounded-lg text-sm font-bold text-gray-800 border border-gray-800 hover:bg-gray-900 hover:text-white transition-colors">
                     See real drawings first
@@ -505,7 +508,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden transition-transform duration-300" >
         <div className="backdrop-blur-md bg-white/90 border-t border-gray-200 px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
           <button onClick={openChooser} className="w-full flex items-center justify-center gap-2 text-sm font-bold py-3 rounded-lg text-white shadow-sm" style={{ backgroundColor: BRAND }}>
-            Design my space <ArrowRight className="w-4 h-4" />
+            {edition === 'architect' ? ARCHITECT_COPY.cta : 'Design my space'} <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </div>
