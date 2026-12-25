@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { authFetch } from '@/utils/authFetch';
 import { useAuth } from '@/hooks/useAuth';
 import { useEdition } from '@/hooks/useEdition';
@@ -11,13 +11,28 @@ import { BRAND_LOGO_URL } from '@/utils/brand';
 /** A guest's answer, remembered in this browser only. Signed-in answers are saved to the account. */
 const GUEST_ROLE_KEY = 'neevv_guest_role';
 
+/** Carries the answer across the redirect: each site has its own browser storage, so an old answer there could send the person back. */
+const ROLE_PARAM = 'role';
+
 /** The site URL to send this person to, or null if they are already on the right site (or on localhost). */
-function siteFor(section: AccountSection | null | undefined, edition: Edition): string | null {
+function siteFor(section: AccountSection | null | undefined, edition: Edition, role: AccountRole): string | null {
   if (!section) return null;
   const target = editionForSection(section);
   if (target === edition) return null;
   if (window.location.hostname === 'localhost') return null;
-  return SITES[target];
+  return `${SITES[target]}/?${ROLE_PARAM}=${encodeURIComponent(role)}`;
+}
+
+/** Reads the role a redirect brought here, saves it as this browser's answer and removes it from the address. */
+function takeArrivingRole(): AccountRole | null {
+  const url = new URL(window.location.href);
+  const role = url.searchParams.get(ROLE_PARAM);
+  if (role === null) return null;
+  url.searchParams.delete(ROLE_PARAM);
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  if (!ACCOUNT_ROLES.some(r => r.id === role)) return null;
+  window.localStorage.setItem(GUEST_ROLE_KEY, role);
+  return role as AccountRole;
 }
 
 type GateStatus = 'checking' | 'ask' | 'ready' | 'redirecting';
@@ -35,14 +50,18 @@ export function useRoleGate() {
   const [target, setTarget] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // True once a redirect or link brought the person here with an answer: never send them back.
+  const arrived = useRef(false);
 
   useEffect(() => {
     if (loading) return;
+    if (takeArrivingRole()) arrived.current = true;
+    if (arrived.current) { setStatus('ready'); return; }
     if (!isSignedIn) {
       const saved = window.localStorage.getItem(GUEST_ROLE_KEY) as AccountRole | null;
       const isRole = ACCOUNT_ROLES.some(r => r.id === saved);
       if (isRole) {
-        const t = siteFor(sectionFor(saved as AccountRole), edition);
+        const t = siteFor(sectionFor(saved as AccountRole), edition, saved as AccountRole);
         if (t) { setTarget(t); setStatus('redirecting'); } else setStatus('ready');
         return;
       }
@@ -55,7 +74,7 @@ export function useRoleGate() {
       .then(d => {
         if (cancelled) return;
         if (d.signedIn && d.role) {
-          const t = siteFor(d.section, edition);
+          const t = siteFor(d.section, edition, d.role);
           if (t) { setTarget(t); setStatus('redirecting'); } else setStatus('ready');
           return;
         }
@@ -73,7 +92,7 @@ export function useRoleGate() {
     setError(null);
     if (!isSignedIn) {
       window.localStorage.setItem(GUEST_ROLE_KEY, role);
-      const t = siteFor(sectionFor(role), edition);
+      const t = siteFor(sectionFor(role), edition, role);
       if (t) { setTarget(t); setStatus('redirecting'); } else setStatus('ready');
       return;
     }
@@ -82,7 +101,7 @@ export function useRoleGate() {
       const res = await authFetch('/api/role', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }) });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'Could not save your answer.');
-      const t = siteFor(d.section, edition);
+      const t = siteFor(d.section, edition, role);
       if (t) { setTarget(t); setStatus('redirecting'); } else setStatus('ready');
     } catch (e: any) {
       setError(e?.message || 'Could not save your answer.');
@@ -169,7 +188,7 @@ export function ChangeRoleButton() {
     }
     setCurrent(role);
     setOpen(false);
-    const t = siteFor(sectionFor(role), edition);
+    const t = siteFor(sectionFor(role), edition, role);
     if (t) window.location.replace(t);
   };
 
