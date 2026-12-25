@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { authFetch } from '@/utils/authFetch';
 import { useAuth } from '@/hooks/useAuth';
-import { ACCOUNT_ROLES, type AccountRole, type AccountSection } from '@/utils/accountRole';
+import { ACCOUNT_ROLES, sectionFor, type AccountRole, type AccountSection } from '@/utils/accountRole';
 import { SITES, editionForSection, type Edition } from '@/utils/edition';
 import { useEdition } from '@/hooks/useEdition';
 
@@ -17,9 +17,13 @@ function goToSectionSite(section: AccountSection | null, edition: Edition) {
   return true;
 }
 
+/** A guest's answer, remembered in this browser only. Signed-in answers are saved to the account. */
+const GUEST_ROLE_KEY = 'neevv_guest_role';
+
 /**
- * Asked once, after sign-in, if the person has not said who they are.
- * Shows nothing for guests and for anyone who has already answered.
+ * Asked once on neevv.in. Guests are asked too; their answer is kept in this browser.
+ * Signed-in people are asked once and the answer is saved to their account.
+ * architects.neevv.in never asks.
  */
 export default function RoleQuestion() {
   const { user, loading } = useAuth();
@@ -29,14 +33,22 @@ export default function RoleQuestion() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (loading || !user) { setNeeded(false); return; }
+    if (loading) return;
+    if (!user) {
+      // Guest: redirect if they already chose an architect, otherwise ask on neevv.in.
+      const saved = window.localStorage.getItem(GUEST_ROLE_KEY) as AccountRole | null;
+      const isRole = ACCOUNT_ROLES.some(r => r.id === saved);
+      if (isRole && goToSectionSite(sectionFor(saved as AccountRole), edition)) return;
+      setNeeded(edition === 'personal' && !isRole);
+      return;
+    }
     let cancelled = false;
     authFetch('/api/role')
       .then(r => r.json())
       .then(d => {
         if (cancelled) return;
         if (d.signedIn && d.role && goToSectionSite(d.section, edition)) return;
-        // The architect site is for architects only: it never asks.
+        // The architect site never asks.
         if (edition === 'architect') { setNeeded(false); return; }
         setNeeded(!!d.signedIn && !d.role);
       })
@@ -47,6 +59,12 @@ export default function RoleQuestion() {
   if (!needed) return null;
 
   const choose = async (role: AccountRole) => {
+    if (!user) {
+      window.localStorage.setItem(GUEST_ROLE_KEY, role);
+      setNeeded(false);
+      if (goToSectionSite(sectionFor(role), edition)) return;
+      return;
+    }
     setSaving(true);
     setError(null);
     try {

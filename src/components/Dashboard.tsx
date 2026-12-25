@@ -222,7 +222,7 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [section, setSection] = useState<'overview' | 'projects' | 'restyles' | 'credits' | 'business'>('overview');
   const [shareFor, setShareFor] = useState<{ id: string; name: string } | null>(null);
-  const { user } = useAuth();
+  const { user, signInWithGoogle, signOut } = useAuth();
   const firstName = (user && !user.isAnonymous && user.displayName ? user.displayName.trim().split(/\s+/)[0] : '') || '';
 
   const fetchProjects = useCallback(async () => {
@@ -293,6 +293,21 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
           <Plus size={18} />
           New Project
         </button>
+      </div>
+
+      {/* Sign-in tab: keeps this dashboard's projects with the Google account */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '10px 16px', borderBottom: '1px solid #eee', background: '#fafafa', fontSize: 14 }}>
+        {user && !user.isAnonymous ? (
+          <>
+            <span style={{ color: '#444' }}>Signed in as {user.email || user.displayName || 'your Google account'}</span>
+            <button onClick={() => signOut()} style={{ border: '1px solid #ccc', borderRadius: 8, padding: '6px 12px', background: '#fff', cursor: 'pointer' }}>Sign out</button>
+          </>
+        ) : (
+          <>
+            <span style={{ color: '#444' }}>Sign in to keep your projects on your account.</span>
+            <button onClick={() => signInWithGoogle()} style={{ border: 'none', borderRadius: 8, padding: '6px 14px', background: BRAND_GREEN, color: '#fff', cursor: 'pointer', fontWeight: 600 }}>Sign in with Google</button>
+          </>
+        )}
       </div>
 
       <AppNav

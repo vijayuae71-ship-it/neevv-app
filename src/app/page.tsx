@@ -5,7 +5,6 @@ import { AppStep, ProjectRequirements, Layout, Column, BOQ, CustomRateSheet, Off
 import { STEPS, STAGES, stageOf } from '@/components/StepIndicator';
 import RoleQuestion from '@/components/RoleQuestion';
 import { useEdition } from '@/hooks/useEdition';
-import { isArchitectPath, stripArchitectPath, ARCHITECT_PREFIX } from '@/utils/edition';
 import AppNav, { type NavItem } from '@/components/AppNav';
 import { RequirementForm } from '@/components/RequirementForm';
 import { LayoutSelector } from '@/components/LayoutSelector';
@@ -56,11 +55,6 @@ function DesignStatusBadge({ status }: { status: DesignStatus }) {
   </span>;
 }
 
-/** The app's path with the /architects prefix removed, so the same screens work on both editions. */
-const appPath = () => stripArchitectPath(window.location.pathname);
-/** Keeps the /architects prefix when the app writes its own URLs. */
-const archPrefix = () => (isArchitectPath(window.location.pathname) ? ARCHITECT_PREFIX : '');
-
 export default function HomePage() {
   const { user, loading: authLoading, signInWithGoogle, signOut } = useAuth();
   const edition = useEdition();
@@ -81,12 +75,12 @@ export default function HomePage() {
       'landing': '/',
       'dashboard': '/',
     };
-    const newPath = archPrefix() + (modePathMap[newMode] || '/');
+    const newPath = modePathMap[newMode] || '/';
     // history is changed here, not inside the state updater (React may run an updater twice)
     if (newMode !== 'landing' && modeRef.current === 'landing') {
       window.history.pushState({ mode: newMode }, '', newPath);
     } else if (newMode === 'landing') {
-      window.history.replaceState({ mode: 'landing' }, '', archPrefix() + '/' + window.location.search);
+      window.history.replaceState({ mode: 'landing' }, '', '/' + window.location.search);
     }
     setModeRaw(newMode);
   }, []);
@@ -99,7 +93,7 @@ export default function HomePage() {
       '/room': 'room_design',
       '/upload': 'upload_drawing',
     };
-    const initialMode = pathModeMap[appPath().replace(/\/$/, '')];
+    const initialMode = pathModeMap[window.location.pathname.replace(/\/$/, '')];
     if (initialMode) {
       setModeRaw(initialMode);
       window.history.replaceState({ mode: initialMode }, '', window.location.pathname + window.location.search);
@@ -187,7 +181,7 @@ export default function HomePage() {
     // the URL-path useEffect above already set the correct mode. Skip restoring
     // a stale localStorage snapshot so it doesn't override the URL-based mode.
     const subRoutePaths = ['/interiors', '/office', '/room', '/upload'];
-    const isSubRoute = subRoutePaths.includes(appPath().replace(/\/$/, ''));
+    const isSubRoute = subRoutePaths.includes(window.location.pathname.replace(/\/$/, ''));
     if (isSubRoute) return; // URL route takes priority — don't restore saved project
 
     try {
@@ -197,7 +191,7 @@ export default function HomePage() {
         // Only restore if saved within last 24 hours
         if (data.savedAt && Date.now() - data.savedAt < 24 * 60 * 60 * 1000) {
           // On the home page, offer the saved project as a "Continue your project" banner instead of reopening it.
-          const isHome = appPath().replace(/\/$/, '') === '';
+          const isHome = window.location.pathname.replace(/\/$/, '') === '';
           if (isHome && !resumeRequested) { setHasSavedProject(true); return; }
           if (data.requirements) setRequirements(data.requirements);
           if (data.layouts?.length) setLayouts(data.layouts);
@@ -208,7 +202,7 @@ export default function HomePage() {
           if (data.mode && data.mode !== 'landing') {
             // Only restore sub-route modes if the URL matches; at root '/', only restore 'new_build' or 'dashboard'
             const restorable = ['new_build', 'dashboard'];
-            if (restorable.includes(data.mode) || appPath() !== '/') {
+            if (restorable.includes(data.mode) || window.location.pathname !== '/') {
               setMode(data.mode);
             }
           }
@@ -259,7 +253,7 @@ export default function HomePage() {
           '/room': 'room_design',
           '/upload': 'upload_drawing',
         };
-        const urlMode = pathModeMap[appPath().replace(/\/$/, '')];
+        const urlMode = pathModeMap[window.location.pathname.replace(/\/$/, '')];
         setModeRaw(urlMode || 'landing');
       }
     };
