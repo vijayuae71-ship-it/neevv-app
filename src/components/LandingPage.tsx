@@ -91,6 +91,8 @@ interface HowStep { icon: React.ReactNode; title: string; desc: string; }
 interface TabDataItem { label: string; items: string[]; }
 
 interface LandingPageProps {
+  /** open the "What would you like to design?" chooser straight away */
+  startWithChooser?: boolean;
   edition?: 'personal' | 'architect';
   heroCards: HeroCardData[];
   featureItems: FeatureItem[];
@@ -107,7 +109,7 @@ interface LandingPageProps {
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   edition = 'personal', heroCards, featureItems, showcaseItems, howSteps, tabData,
-  brandGreen, brandAccent,
+  brandGreen, brandAccent, startWithChooser = false,
   onUploadClick, onRoomDesignClick, onGetStarted, onDashboardClick,
 }) => {
   const studio = edition === 'architect';
@@ -118,7 +120,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const heroRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   // "Start designing" opens a chooser for the five entry flows (order matches heroCards in page.tsx).
-  const [chooserOpen, setChooserOpen] = useState(false);
+  const [chooserOpen, setChooserOpen] = useState(startWithChooser);
   const [chooserPick, setChooserPick] = useState<number | null>(null);
   const chooserOrder = edition === 'architect' ? ARCHITECT_CHOOSER_ORDER : [0, 1, 2, 3, 4];
   const CHOOSER: { label: string; desc: string }[] = [

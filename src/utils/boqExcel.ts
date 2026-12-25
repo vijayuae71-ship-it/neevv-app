@@ -170,3 +170,10 @@ export async function downloadBOQExcel(
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
+
+/** The building BOQ as a workbook, the same file from every screen that offers it. */
+export const downloadBuildingBOQ = (boq: { lineItems: BOQExcelLine[] }) =>
+  downloadBOQExcel(
+    boq.lineItems.map((li) => ({ sno: li.sno, category: li.category, description: li.description, quantity: li.quantity, unit: li.unit, rate: li.rate, amount: li.amount, remark: li.remark })),
+    'neevv-building-boq.xlsx', 'Building BOQ', { pct: 0.03, label: '3% contingency (as in the app total)' },
+  );

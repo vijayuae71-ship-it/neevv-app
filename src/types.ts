@@ -31,6 +31,8 @@ export interface FloorProgram {
 }
 
 export interface ProjectRequirements {
+  /** The firm's own name for the job, e.g. "Residence, Whitefield". Used in the project list. */
+  projectName?: string;
   city: string;
   state: string;
   plotWidthFt: number;
@@ -264,7 +266,7 @@ export interface BOQ {
   builtUpPerFloorSqFt?: number;
 }
 
-export type AppStep = 'requirements' | 'layouts' | 'isometric' | 'working' | 'rates' | 'boq' | 'verification' | 'interior';
+export type AppStep = 'requirements' | 'layouts' | 'present' | 'isometric' | 'working' | 'rates' | 'boq' | 'verification' | 'interior';
 
 export interface MaterialRate {
   id: string;

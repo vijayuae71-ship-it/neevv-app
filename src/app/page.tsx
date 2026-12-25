@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { AppStep, ProjectRequirements, Layout, Column, BOQ, CustomRateSheet, OfficeRequirements } from '@/types';
-import { STEPS, STAGES, stageOf } from '@/components/StepIndicator';
+import { AppStep, ProjectRequirements, Layout, BOQ, CustomRateSheet, OfficeRequirements } from '@/types';
+import { STEPS, STUDIO_STEPS, STAGES, stageOf } from '@/components/StepIndicator';
 import { RoleGate, useRoleGate } from '@/components/RoleQuestion';
 import { useEdition } from '@/hooks/useEdition';
 import AppNav, { type NavItem } from '@/components/AppNav';
@@ -35,9 +35,11 @@ import { useProjectAutoSave } from '@/hooks/useProjectAutoSave';
 import { Home, Palette, Upload, ArrowRight, CheckCircle, Zap, Users, Clock, Building, Hammer, Compass, Star, FileText, Eye, Building2, ShieldCheck, ClipboardList, Layers, FileStack, Lock, Sparkles, ChevronLeft, ChevronRight, Boxes, Wrench, HardHat, CheckCircle2, Award, Briefcase, Ruler, LayoutDashboard } from 'lucide-react';
 import { SHOWCASE_FLOORPLAN, SHOWCASE_ELEVATION, SHOWCASE_3DRENDER, SHOWCASE_ELECTRICAL, SHOWCASE_PLUMBING, SHOWCASE_STRUCTURAL, SHOWCASE_INTERIOR_PLAN, SHOWCASE_INTERIOR_ELEVATION, SHOWCASE_INTERIOR_3D } from '@/utils/showcaseImages';
 import { analytics } from '@/utils/analytics';
-import { designStructure, type StructuralDesignResult } from '@/utils/structuralEngine';
-import { generateBBS, type BBSResult } from '@/utils/bbsGenerator';
-import { getDefaultCityData } from '@/utils/indianCityData';
+import type { StructuralDesignResult } from '@/utils/structuralEngine';
+import type { BBSResult } from '@/utils/bbsGenerator';
+import { designProject } from '@/utils/projectEstimate';
+import StudioPresent from '@/components/StudioPresent';
+import { StudioLogo } from '@/components/StudioHero';
 
 type AppMode = 'landing' | 'new_build' | 'interior_only' | 'upload_drawing' | 'office_design' | 'room_design' | 'dashboard';
 
@@ -65,6 +67,9 @@ export default function HomePage() {
 function HomePageInner() {
   const { user, loading: authLoading, signInWithGoogle, signOut } = useAuth();
   const edition = useEdition();
+  const studio = edition === 'architect';
+  const stepAreaRef = useRef<HTMLDivElement>(null);
+  const [chooseOnLanding, setChooseOnLanding] = useState(false); // "Start a project" in the project list opens the chooser
 
   const [mode, setModeRaw] = useState<AppMode>('landing');
   const modeRef = useRef<AppMode>('landing');
@@ -85,7 +90,7 @@ function HomePageInner() {
     const newPath = modePathMap[newMode] || '/';
     // history is changed here, not inside the state updater (React may run an updater twice)
     if (newMode !== 'landing' && modeRef.current === 'landing') {
-      window.history.pushState({ mode: newMode }, '', newPath);
+      window.history.pushState({ mode: newMode }, '', newPath + window.location.search);
     } else if (newMode === 'landing') {
       window.history.replaceState({ mode: 'landing' }, '', '/' + window.location.search);
     }
@@ -281,6 +286,12 @@ function HomePageInner() {
     else window.history.pushState(next, '', window.location.pathname + window.location.search);
   }, [mode, step, officeStep]);
 
+  // Each step opens at its top, not where the last one was scrolled to.
+  useEffect(() => { stepAreaRef.current?.scrollTo(0, 0); }, [step]);
+
+  // The Present screen belongs to neevv studio; a project saved on it opens at 3D View on the homeowner site.
+  useEffect(() => { if (step === 'present' && !studio) setStep('isometric'); }, [step, studio]);
+
   const canNavigate = (target: AppStep): boolean => {
     if (mode === 'interior_only') {
       return target === 'interior' && selectedLayout !== null;
@@ -288,6 +299,7 @@ function HomePageInner() {
     switch (target) {
       case 'requirements': return true;
       case 'layouts': return layouts.length > 0 || (plannerSummary !== null && plannerSummary.status !== 'OK');
+      case 'present': return motherLayoutLocked && selectedLayout !== null && boq !== null;
       case 'isometric': return motherLayoutLocked && selectedLayout !== null;
       case 'working': return motherLayoutLocked && selectedLayout !== null;
       case 'rates': return motherLayoutLocked && selectedLayout !== null;
@@ -319,59 +331,7 @@ function HomePageInner() {
 
   const runStructuralDesign = useCallback((layout: Layout, req: ProjectRequirements) => {
     try {
-      const defaultCity = getDefaultCityData(req.city, req.state);
-      // A soil test from the intake replaces the city default; its soil type (if given) replaces the city's.
-      const cityData = req.siteSoil?.soilType ? { ...defaultCity, soilType: req.siteSoil.soilType as typeof defaultCity.soilType } : defaultCity;
-      const numFloors = req.floors.length;
-      
-      const result = designStructure({
-        layout: layout as any,
-        cityData,
-        numFloors,
-        floorHeightM: 3.0,
-        concreteGrade: 'M25',
-        steelGrade: 'Fe500D',
-        roofAccessible: true,
-        soilSBC: req.siteSoil?.sbcKnm2,
-      });
-
-      const bbs = generateBBS(result, numFloors);
-
-      // Reconcile the headline steel total: the bar bending schedule is the
-      // authoritative procurement quantity (it includes development length, laps,
-      // and cutting-waste allowances per IS 2502/IS 456 that the structural
-      // engine's theoretical design total intentionally omits). Reconciling here,
-      // in the one place both are generated together, means every downstream
-      // consumer that reads structuralResult.summary.totalSteelKg (BOQ, working
-      // drawings, verification) automatically reports the same number as the BBS
-      // grand total — instead of two different "total steel" figures in the app.
-      if (Number.isFinite(bbs.totalSteelKg) && bbs.totalSteelKg > 0 && result.summary.totalSteelKg > 0) {
-        const steelScale = bbs.totalSteelKg / result.summary.totalSteelKg;
-        result.summary.totalSteelKg = bbs.totalSteelKg;
-        (result.summary as typeof result.summary & { bbsReconciledSteelKg?: number }).bbsReconciledSteelKg = bbs.totalSteelKg;
-        result.summary.steelBreakdown = {
-          foundation: result.summary.steelBreakdown.foundation * steelScale,
-          columns: result.summary.steelBreakdown.columns * steelScale,
-          beams: result.summary.steelBreakdown.beams * steelScale,
-          slabs: result.summary.steelBreakdown.slabs * steelScale,
-          staircase: result.summary.steelBreakdown.staircase * steelScale,
-        };
-      }
-
-      // === SINGLE SOURCE OF TRUTH: sync structural column grid to layout ===
-      // The structural engine produces the authoritative column grid (rational ~5m spacing).
-      // The layout generator's placeColumns() placed columns at every wall junction (~39),
-      // but those are architectural markers, not structural members. Overwrite with the
-      // engineered grid so every consumer (verification, drawings, BOQ) sees the same columns.
-      const engineColumns: Column[] = result.columns.map((c: any) => ({
-        x: c.x,
-        y: c.y,
-        widthMM: c.widthMm,
-        depthMM: c.depthMm,
-      }));
-      for (const floor of layout.floors) {
-        floor.columns = engineColumns;
-      }
+      const { structuralResult: result, bbsResult: bbs } = designProject(layout, req);
 
       setStructuralResult(result);
       setBBSResult(bbs);
@@ -404,7 +364,7 @@ function HomePageInner() {
       setBOQ(b);
     }
     analytics.layoutSelected(layout.id);
-    setStep('isometric');
+    setStep(studio ? 'present' : 'isometric');
   };
 
   const handleApplyAlternative = (brief: Record<string, unknown>) => {
@@ -554,13 +514,13 @@ function HomePageInner() {
             title="Back to Home"
           >
             <span className="text-gray-400 text-lg">←</span>
-            <img src={BRAND_LOGO_URL} alt="neevv" className="h-7 sm:h-8" />
+            {studio ? <StudioLogo /> : <img src={BRAND_LOGO_URL} alt="neevv" className="h-7 sm:h-8" />}
           </button>
           <div className="h-6 w-px bg-gray-300 hidden sm:block" />
           <span className="text-xs opacity-80 tracking-wide uppercase hidden sm:inline">
             {mode === 'interior_only' ? 'Interior Design Studio' : mode === 'office_design' ? 'Office Design Studio' : 'Architecture • Structure • MEP • Interiors'}
           </span>
-          <span className="min-w-0 max-w-[8.5rem] sm:max-w-none overflow-hidden whitespace-nowrap">{statusBadge}</span>
+          <span className={`min-w-0 max-w-[8.5rem] sm:max-w-none overflow-hidden whitespace-nowrap ${studio ? 'hidden sm:inline' : ''}`}>{statusBadge}</span>
           <button
             onClick={() => setMode('dashboard')}
             title="My Projects"
@@ -674,6 +634,7 @@ const BRAND_GREEN = '#4f6f52';
     const cardsForEdition = heroCards;
     return <><WelcomeBanner /><LandingPage
       edition={edition}
+      startWithChooser={chooseOnLanding}
       heroCards={cardsForEdition}
       featureItems={featureItems}
       showcaseItems={showcaseItems}
@@ -684,7 +645,7 @@ const BRAND_GREEN = '#4f6f52';
       onUploadClick={() => { analytics.modeSelected('upload_drawing'); setMode('upload_drawing'); }}
       onRoomDesignClick={() => { analytics.modeSelected('room_design'); setMode('room_design'); }}
       onGetStarted={() => { analytics.modeSelected('new_build'); setMode('new_build'); }}
-      onDashboardClick={() => setMode('dashboard')}
+      onDashboardClick={() => { setChooseOnLanding(false); setMode('dashboard'); }}
     /></>;
   }
 
@@ -703,6 +664,7 @@ const BRAND_GREEN = '#4f6f52';
           <Dashboard
             onNewProject={() => {
               handleNewProject();
+              setChooseOnLanding(studio);
             }}
             onOpenProject={(project: SavedProject) => {
               setValidationPassed(false);
@@ -1014,8 +976,9 @@ const BRAND_GREEN = '#4f6f52';
   const projectLine = requirements ? (<>{requirements.plotWidthFt}×{requirements.plotDepthFt} ft • {requirements.facing}-Facing • {selectedLayout || requirements.floorsPreference === undefined ? (requirements.floors.length === 1 ? 'Single storey' : `G+${requirements.floors.length - 1}`) : requirements.floorsPreference === 'auto' ? 'Floors: recommended' : requirements.floorsPreference === 1 ? 'Single storey' : 'G+1'} • {requirements.bedroomsTotal ?? (requirements.floors.reduce((s: number, f: any) => s + (f.bedrooms || 0), 0) || 2)} BHK</>) : null;
   const projectLineText = requirements ? `${requirements.plotWidthFt}×${requirements.plotDepthFt} ft • ${requirements.facing}-Facing • ${requirements.bedroomsTotal ?? (requirements.floors.reduce((s: number, f: any) => s + (f.bedrooms || 0), 0) || 2)} BHK` : undefined;
   /* the left menu: one entry per step, with the Interior tabs under Interior */
-  const stepIndex = Math.max(0, STEPS.findIndex(x => x.id === step));
-  const navItems: NavItem[] = STEPS.map((x, i) => ({
+  const steps = studio ? STUDIO_STEPS : STEPS;
+  const stepIndex = Math.max(0, steps.findIndex(x => x.id === step));
+  const navItems: NavItem[] = steps.map((x, i) => ({
     id: x.id,
     label: x.label,
     state: x.id === step ? 'current' : !canNavigate(x.id) ? 'locked' : i < stepIndex ? 'done' : 'open',
@@ -1025,7 +988,7 @@ const BRAND_GREEN = '#4f6f52';
     if (childId) setInteriorTab(childId as InteriorTab);
     if (canNavigate(id as AppStep) || id === step) setStep(id as AppStep);
   };
-  const navHere = `Stage ${stageOf(step) + 1} of ${STAGES.length} · ${step === 'interior' ? (INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? 'Interior') : (STEPS[stepIndex]?.label ?? '')}`;
+  const navHere = `Stage ${stageOf(step) + 1} of ${STAGES.length} · ${step === 'interior' ? (INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? 'Interior') : (steps[stepIndex]?.label ?? '')}`;
 
   /* ============ MAIN APP ============ */
   return (
@@ -1038,17 +1001,20 @@ const BRAND_GREEN = '#4f6f52';
         {mode === 'new_build' && projectLine && (
           <div className="hidden md:block bg-gray-50 border-b border-gray-200 px-4 py-1.5 text-center"><span className="text-xs text-gray-500">{projectLine}</span></div>
         )}
-      <div className="flex-1 overflow-y-auto">
+      <div ref={stepAreaRef} className="flex-1 overflow-y-auto">
         {/* NEW BUILD MODE */}
         {mode === 'new_build' && (
           <>
-            {step === 'requirements' && <RequirementForm onSubmit={handleRequirements} initialValues={requirements} />}
+            {step === 'requirements' && <RequirementForm onSubmit={handleRequirements} initialValues={requirements} customRates={customRates} />}
             {step === 'layouts' && requirements && (
               <div>
-                <LayoutSelector layouts={layouts} onSelect={handleLayoutSelect} vastuEnabled={requirements.vastuCompliance} requirements={requirements} layoutLocked={motherLayoutLocked} planner={plannerSummary} onApplyAlternative={handleApplyAlternative} onEditRequirements={() => setStep('requirements')} />
+                <LayoutSelector studio={studio} customRates={customRates} layouts={layouts} onSelect={handleLayoutSelect} vastuEnabled={requirements.vastuCompliance} requirements={requirements} layoutLocked={motherLayoutLocked} planner={plannerSummary} onApplyAlternative={handleApplyAlternative} onEditRequirements={() => setStep('requirements')} />
               </div>
             )}
 
+            {step === 'present' && selectedLayout && requirements && boq && (
+              <StudioPresent layout={selectedLayout} requirements={requirements} boq={boq} projectId={autoSaveProjectId} saving={autoSaving} onSave={saveNow} onOpen={setStep} />
+            )}
             {step === 'isometric' && selectedLayout && requirements && (
               <IsometricView layout={selectedLayout} requirements={requirements} structuralResult={structuralResult} />
             )}

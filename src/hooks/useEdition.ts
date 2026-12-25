@@ -10,7 +10,10 @@ const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLa
 export function useEdition(): Edition {
   const [edition, setEdition] = useState<Edition>('personal');
   useBrowserLayoutEffect(() => {
-    setEdition(editionForHost(window.location.host, window.location.search));
+    const next = editionForHost(window.location.host, window.location.search);
+    // neevv studio colours and font for every screen (see globals.css)
+    document.documentElement.classList.toggle('studio', next === 'architect');
+    setEdition(next);
   }, []);
   return edition;
 }
