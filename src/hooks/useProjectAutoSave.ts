@@ -70,6 +70,7 @@ const WORK_MODES = ['new_build', 'interior_only', 'office_design', 'room_design'
 
 function generateProjectName(args: UseProjectAutoSaveArgs): string {
   const { mode, requirements, selectedLayout } = args;
+  if (requirements?.projectName?.trim()) return requirements.projectName.trim();
 
   const width = requirements?.plotWidthFt ?? selectedLayout?.plotWidthM;
   const depth = requirements?.plotDepthFt ?? selectedLayout?.plotDepthM;

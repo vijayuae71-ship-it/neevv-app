@@ -9,6 +9,7 @@ import { ARCHITECT_COPY, ARCHITECT_CHOOSER_ORDER } from '@/utils/edition';
 import { BRAND_LOGO_URL } from '@/utils/brand';
 import PlanRises from './PlanRises';
 import SiteFooter from './SiteFooter';
+import StudioHero, { StudioLogo } from './StudioHero';
 import { wordingFor } from '@/utils/wording';
 
 /* Scroll-reveal */
@@ -90,6 +91,8 @@ interface HowStep { icon: React.ReactNode; title: string; desc: string; }
 interface TabDataItem { label: string; items: string[]; }
 
 interface LandingPageProps {
+  /** open the "What would you like to design?" chooser straight away */
+  startWithChooser?: boolean;
   edition?: 'personal' | 'architect';
   heroCards: HeroCardData[];
   featureItems: FeatureItem[];
@@ -106,13 +109,18 @@ interface LandingPageProps {
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   edition = 'personal', heroCards, featureItems, showcaseItems, howSteps, tabData,
-  brandGreen: BRAND, brandAccent: ACCENT,
+  brandGreen, brandAccent, startWithChooser = false,
   onUploadClick, onRoomDesignClick, onGetStarted, onDashboardClick,
 }) => {
+  const studio = edition === 'architect';
+  const BRAND = studio ? '#2b3a55' : brandGreen;
+  const ACCENT = studio ? '#a97716' : brandAccent;
+  useEffect(() => { if (studio) document.title = 'neevv studio: plans, 3D and BOQ for architects and designers'; }, [studio]);
+  const logo = studio ? <StudioLogo /> : <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />;
   const heroRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   // "Start designing" opens a chooser for the five entry flows (order matches heroCards in page.tsx).
-  const [chooserOpen, setChooserOpen] = useState(false);
+  const [chooserOpen, setChooserOpen] = useState(startWithChooser);
   const [chooserPick, setChooserPick] = useState<number | null>(null);
   const chooserOrder = edition === 'architect' ? ARCHITECT_CHOOSER_ORDER : [0, 1, 2, 3, 4];
   const CHOOSER: { label: string; desc: string }[] = [
@@ -122,6 +130,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     { label: 'Design a room', desc: 'One room at a time' },
     { label: 'Upload a drawing', desc: 'Start from your own plan' },
   ];
+  const navLinks: [string, string][] = studio
+    ? [['#how-it-works', 'How it works'], ['#deliverables', 'Drawings'], ['#showcase', 'Sample project'], ['https://neevv.in/?role=Homeowner', 'For homeowners']]
+    : [['#showcase', 'Showcase'], ['#how-it-works', 'How it works'], ['#deliverables', 'What you get'], ['/blog', 'Blog']];
+  const menuLinks: [string, string][] = studio ? navLinks : [...navLinks, ['https://architects.neevv.in/?role=Architect', 'For architects & interior designers']];
   const openChooser = () => setChooserOpen(true);
   const closeChooser = () => { setChooserOpen(false); setChooserPick(null); };
   const continueChooser = () => {
@@ -153,7 +165,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen text-gray-900 antialiased bg-white flex flex-col">
+    <div className={`min-h-screen text-gray-900 antialiased bg-white flex flex-col ${studio ? 'studio' : ''}`}>
       {chooserOpen && (
         <div className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-4" onClick={closeChooser}>
           <div role="dialog" aria-modal="true" aria-labelledby="chooser-title" className="bg-white rounded-2xl w-full max-w-lg p-5 md:p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
@@ -187,18 +199,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <header className="sticky top-0 z-50 backdrop-blur-md bg-white/90 border-b border-gray-100">
         <div className="max-w-7xl mx-auto px-5 md:px-10 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />
-            <div className="h-6 w-px bg-gray-200 hidden 2xl:block" />
-            <span className="text-xs tracking-wide uppercase hidden 2xl:inline whitespace-nowrap" style={{ color: BRAND }}>
+            {logo}
+            {!studio && <div className="h-6 w-px bg-gray-200 hidden 2xl:block" />}
+            {!studio && <span className="text-xs tracking-wide uppercase hidden 2xl:inline whitespace-nowrap" style={{ color: BRAND }}>
               Architecture • Structure • MEP • Interiors
-            </span>
+            </span>}
           </div>
           <div className="flex items-center gap-4">
             <nav className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium text-gray-500 whitespace-nowrap">
-              <a href="#showcase" className="hover:text-gray-900 transition-colors">Showcase</a>
-              <a href="#how-it-works" className="hover:text-gray-900 transition-colors">How it works</a>
-              <a href="#deliverables" className="hover:text-gray-900 transition-colors">What you get</a>
-              <a href="/blog" className="hover:text-gray-900 transition-colors">Blog</a>
+              {navLinks.map(([href, label]) => <a key={label} href={href} className="hover:text-gray-900 transition-colors">{label}</a>)}
             </nav>
             <button aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="md:hidden h-10 w-10 flex items-center justify-center rounded-lg border border-gray-200 text-gray-700">
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
@@ -206,6 +215,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button onClick={onDashboardClick} className="whitespace-nowrap text-sm font-semibold px-3 sm:px-4 py-2 rounded-lg border transition-all hover:-translate-y-0.5" style={{ borderColor: BRAND, color: BRAND, background: 'transparent' }}>
               My Projects
             </button>
+            {studio && (
+              <button onClick={openChooser} className="hidden lg:inline-flex whitespace-nowrap text-sm font-semibold px-4 py-2 rounded-lg border text-white" style={{ borderColor: BRAND, backgroundColor: BRAND }}>Start a project</button>
+            )}
           </div>
         </div>
       </header>
@@ -213,33 +225,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {menuOpen && (
         <div className="fixed inset-0 z-[60] bg-white md:hidden flex flex-col" role="dialog" aria-label="Menu">
           <div className="h-14 px-5 flex items-center justify-between border-b border-gray-100">
-            <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />
+            {logo}
             <button aria-label="Close menu" onClick={() => setMenuOpen(false)} className="h-10 w-10 flex items-center justify-center rounded-lg border border-gray-200 text-gray-700 text-xl leading-none">×</button>
           </div>
           <nav className="flex-1 overflow-y-auto px-5 py-4 text-lg font-medium text-gray-900">
-            {[['#showcase', 'Showcase'], ['#how-it-works', 'How it works'], ['#deliverables', 'What you get'], ['/blog', 'Blog'], edition === 'architect' ? ['https://neevv.in', 'For homeowners'] : ['https://architects.neevv.in', 'For architects & interior designers']].map(([href, label]) => (
+            {menuLinks.map(([href, label]) => (
               <a key={label} href={href} onClick={() => setMenuOpen(false)} className="block py-4 border-b border-gray-100">{label}</a>
             ))}
             <button onClick={() => { setMenuOpen(false); onDashboardClick(); }} className="block w-full text-left py-4 border-b border-gray-100">My Projects</button>
           </nav>
           <div className="p-5 border-t border-gray-100">
-            <button onClick={() => { setMenuOpen(false); openChooser(); }} className="w-full py-3.5 rounded-lg text-sm font-bold text-white" style={{ backgroundColor: BRAND }}>Design my space</button>
+            <button onClick={() => { setMenuOpen(false); openChooser(); }} className="w-full py-3.5 rounded-lg text-sm font-bold text-white" style={{ backgroundColor: BRAND }}>{wordingFor(edition).sectionCta}</button>
           </div>
         </div>
       )}
 
       <main className="flex-1">
+        {studio ? <StudioHero onStart={openChooser} /> : <>
         {/* HERO */}
         <section ref={heroRef} className="relative overflow-hidden md:min-h-[680px] flex flex-col md:flex-row md:items-center bg-white">
           {/* House image — right side only on desktop, behind text on mobile */}
           <div className="absolute inset-0" aria-hidden="true">
-            {edition === 'architect' ? (
-              <img
-                src="/showcase/elevation.jpg"
-                alt="Front elevation drawing"
-                className="absolute right-0 top-0 h-full w-[65%] object-contain object-center bg-white hidden md:block"
-              />
-            ) : (
               <video
                 src="/landing/final-timelapse.mp4"
                 poster="/hero-poster.jpg"
@@ -247,19 +253,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 autoPlay muted loop playsInline preload="metadata"
                 aria-label="Timelapse from foundation to a furnished, lit home"
               />
-            )}
 
             {/* Desktop: white fade from left over image */}
             <div className="hidden md:block absolute inset-0" style={{ background: 'linear-gradient(90deg, #ffffff 38%, rgba(255,255,255,0.95) 45%, rgba(255,255,255,0.7) 55%, rgba(255,255,255,0.15) 70%, transparent 85%)' }} />
           </div>
           {/* phones: the house sits above the words, clear and uncovered */}
-          {edition === 'architect' ? (
-            <img
-              src="/showcase/elevation.jpg"
-              alt="Front elevation drawing"
-              className="md:hidden w-full h-56 object-contain object-center bg-white"
-            />
-          ) : (
             <video
               src="/landing/final-timelapse.mp4"
               poster="/hero-poster.jpg"
@@ -267,7 +265,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               autoPlay muted loop playsInline preload="metadata"
               aria-label="Timelapse from foundation to a furnished, lit home"
             />
-          )}
           <div className="relative z-10 w-full max-w-7xl mx-auto px-5 md:px-10 py-8 md:py-24">
             <div className="max-w-2xl">
               <Reveal instant>
@@ -275,17 +272,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </Reveal>
               <Reveal instant delay={60}>
                 <h1 className="text-4xl md:text-6xl lg:text-7xl font-black text-gray-950 leading-[1.02] tracking-[-0.04em]">
-                  {edition === 'architect' ? ARCHITECT_COPY.headline : 'See the home your family will live in. Today.'}
+                  See the home your family will live in. Today.
                 </h1>
               </Reveal>
               <Reveal instant delay={110}>
                 <p className="mt-6 max-w-xl text-base md:text-lg text-gray-700 leading-relaxed">
-                  {edition === 'architect' ? ARCHITECT_COPY.sub : 'Tell us your plot size and what you need. Preview your home in 3D, review the preliminary drawings with a licensed professional, and use the material list to discuss your builder’s quote.'}</p>
+                  Tell us your plot size and what you need. Preview your home in 3D, review the preliminary drawings with a licensed professional, and use the material list to discuss your builder’s quote.</p>
               </Reveal>
               <Reveal instant delay={160}>
                 <div className="mt-8 flex flex-col sm:flex-row items-start sm:items-center gap-3">
                   <button data-cta onClick={openChooser} className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-lg text-sm font-bold text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all" style={{ backgroundColor: BRAND }}>
-                    {edition === 'architect' ? ARCHITECT_COPY.cta : 'Design my space'} <ArrowRight className="w-4 h-4" />
+                    Design my space <ArrowRight className="w-4 h-4" />
                   </button>
                   <a href="#showcase" className="inline-flex items-center justify-center px-6 py-3.5 rounded-lg text-sm font-bold text-gray-800 border border-gray-800 hover:bg-gray-900 hover:text-white transition-colors">
                     See real drawings first
@@ -323,6 +320,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             ))}
           </div>
         </section>
+        </>}
 
         {/* DESIGN YOUR SPACE — one entry point; the chooser lists the five flows */}
         <section className="py-12 md:py-16 bg-white">

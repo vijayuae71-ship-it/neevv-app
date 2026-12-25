@@ -22,11 +22,17 @@ export const STEPS: { id: AppStep; label: string; short: string; icon: React.Rea
   { id: 'interior', label: 'Interior', short: 'Interior', icon: <Palette size={14} /> },
 ];
 
+/** neevv studio: the same steps, with a client-ready Present screen after the layout is chosen. */
+export const STUDIO_STEPS: typeof STEPS = STEPS.flatMap((s) =>
+  s.id === 'requirements' ? [{ ...s, label: 'Brief' }]
+    : s.id === 'layouts' ? [s, { id: 'present' as AppStep, label: 'Present', short: 'Present', icon: <Box size={14} /> }]
+    : s.id === 'verification' ? [{ ...s, label: 'Checks' }] : [s]);
+
 /** The four stages the landing page promises. Each stage groups app steps. */
 export const STAGES: { label: string; steps: AppStep[] }[] = [
   { label: 'Plot details', steps: ['requirements'] },
   { label: 'Pick a layout', steps: ['layouts'] },
-  { label: 'Review & lock', steps: ['isometric', 'verification'] },
+  { label: 'Review & lock', steps: ['present', 'isometric', 'verification'] },
   { label: 'Download everything', steps: ['working', 'rates', 'boq', 'interior'] },
 ];
 

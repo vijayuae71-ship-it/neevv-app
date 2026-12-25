@@ -2,15 +2,18 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { supportedBedrooms, MAX_BEDROOMS } from '../utils/layoutGenerator';
-import { ProjectRequirements, FloorProgram, Facing, ParkingType, BudgetRange, ArchitecturalStyle } from '../types';
+import { ProjectRequirements, FloorProgram, Facing, ParkingType, BudgetRange, ArchitecturalStyle, CustomRateSheet } from '../types';
+import StudioLivePlan, { useLivePlan } from './StudioLivePlan';
 import { MapPin, Ruler, Home, Compass, Car, Star, IndianRupee, Palette, ArrowLeft, ArrowRight } from 'lucide-react';
 import { BUILDING_TYPES, COUNTRIES, DESIGN_STYLES, REGIONS, type BuildingType, type DesignStyleId, type Region } from '../utils/designStyles';
 import { useEdition } from '@/hooks/useEdition';
 import { wordingFor } from '@/utils/wording';
+import { formatCostRange } from '@/utils/projectEstimate';
 
 interface Props {
   onSubmit: (req: ProjectRequirements) => void;
   initialValues?: ProjectRequirements | null;
+  customRates?: CustomRateSheet | null;
 }
 
 const STATES = [
@@ -42,8 +45,10 @@ export const STYLE_OPTIONS: { value: ArchitecturalStyle; label: string; emoji: s
 const SETBACK_DEFAULTS = { front: 1.5, rear: 1.5, left: 1.0, right: 1.0 };
 const MIN_W = 30, MIN_D = 40;
 
-export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) => {
+export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, customRates }) => {
   const edition = useEdition();
+  const studio = edition === 'architect';
+  const [projectName, setProjectName] = useState(initialValues?.projectName ?? '');
   // Defaults keep the engine working, but the summary only shows answers the user has actually picked.
   const [picked, setPicked] = useState<Record<string, boolean>>(() => (initialValues ? { plot: true, building: true, look: true, bedrooms: true, floors: true, vastu: true, parking: true } as Record<string, boolean> : {} as Record<string, boolean>));
   const pick = (k: string) => setPicked((p) => (p[k] ? p : { ...p, [k]: true }));
@@ -90,11 +95,12 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
     if (supported.length && !supported.includes(bedrooms)) setBedrooms([...supported].reverse().find((n) => n <= bedrooms) ?? supported[0]);
   }, [supported, bedrooms]);
 
-  const handleSubmit = () => {
-    if (plotInvalid || fsiInvalid || setbacksInvalid || soilInvalid || plotTooSmall) return;
+  const briefInvalid = plotInvalid || fsiInvalid || setbacksInvalid || soilInvalid || plotTooSmall;
+  const buildRequirements = (): ProjectRequirements => {
     // Placeholder programme until a plan is chosen; the chosen plan then defines floors and rooms.
     const floors: FloorProgram[] = [{ floorLabel: 'Ground Floor', bedrooms, halls: 1, kitchens: 1, hasDining: true, hasPuja: pooja }];
-    onSubmit({
+    return {
+      projectName: projectName.trim() || undefined,
       city,
       state,
       plotWidthFt: plotW,
@@ -116,8 +122,12 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
       buildingType: buildingType === 'independent' ? undefined : buildingType,
       designStyle: designStyle || undefined,
       country: 'IN',
-    });
+    };
   };
+  const handleSubmit = () => { if (!briefInvalid) onSubmit(buildRequirements()); };
+  // neevv studio: the plan and cost follow the brief as it is typed
+  const live = useLivePlan(studio && !briefInvalid ? buildRequirements() : null, customRates);
+
 
   const plotAreaSqFt = plotW * plotD;
   const plotAreaSqM = plotAreaSqFt * 0.0929;
@@ -142,12 +152,10 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
     ['Parking', picked.parking ? parking : undefined],
   ];
 
-  return (
-    <div className="p-4 space-y-5 max-w-2xl mx-auto">
-      <div className="text-sm font-semibold text-gray-700">{STEP_TITLES[step]}</div>
-
-      {/* Country: decides building rules, units, currency and rates */}
-      {step === 0 && (<>
+  /* The brief, one section per topic. Homeowners see one at a time; neevv studio shows them on one page. */
+  const sections: React.ReactNode[] = [
+    <React.Fragment key="0">
+      {!studio && (
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-2">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -165,13 +173,19 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
           <p className="text-[10px] text-gray-500">Building rules, room sizes, units, currency and rates follow the country. You can still pick any region&apos;s look below.</p>
         </div>
       </section>
+      )}
 
       {/* Location */}
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
-            <MapPin size={16} className="text-blue-600" /> Location
+            <MapPin size={16} className="text-blue-600" /> {studio ? 'Project' : 'Location'}
           </h3>
+          {studio && (
+            <label className="text-xs text-gray-600 block">Project name
+              <input className="input input-bordered input-sm w-full mt-1" value={projectName} maxLength={60} onChange={(e) => setProjectName(e.target.value)} placeholder="e.g. Residence, Whitefield" />
+            </label>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs text-gray-600 mb-1 block">City</label>
@@ -197,11 +211,8 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
           </div>
         </div>
       </section>
-
-      </>)}
-
-      {/* Plot */}
-      {step === 1 && (<>
+    </React.Fragment>,
+    <React.Fragment key="1">
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -254,7 +265,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
               {FACINGS.map((f) => (
                 <button
                   key={f}
-                  className={`btn btn-sm flex-1 ${facing === f ? 'btn-primary' : 'btn-outline'}`}
+                  className={`btn btn-sm flex-1 px-1.5 ${facing === f ? 'btn-primary' : 'btn-outline'}`}
                   onClick={() => { pick('plot'); setFacing(f); }}
                 >
                   <Compass size={14} /> {f}
@@ -264,11 +275,8 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
           </div>
         </div>
       </section>
-
-      </>)}
-
-      {/* Preferences */}
-      {step === 2 && (<>
+    </React.Fragment>,
+    <React.Fragment key="2">
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -323,11 +331,8 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
           </div>
         </div>
       </section>
-
-      </>)}
-
-      {/* Building type + exterior style */}
-      {step === 3 && (<>
+    </React.Fragment>,
+    <React.Fragment key="3">
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -365,11 +370,8 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
           </div>
         </div>
       </section>
-
-      </>)}
-
-      {/* Home Brief */}
-      {step === 4 && (<>
+    </React.Fragment>,
+    <React.Fragment key="4">
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -420,11 +422,8 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
           </div>
         </div>
       </section>
-
-      </>)}
-
-      {/* Soil test (optional) */}
-      {step === 5 && (<>
+    </React.Fragment>,
+    <React.Fragment key="5">
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -455,10 +454,8 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
           )}
         </div>
       </section>
-      </>)}
-
-      {/* Setbacks */}
-      {step === 6 && (<>
+    </React.Fragment>,
+    <React.Fragment key="6">
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -484,17 +481,57 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
           {setbacksInvalid && <div className="text-[11px] text-red-600">Each setback must be between 0 and 10 m.</div>}
         </div>
       </section>
+    </React.Fragment>,
+  ];
 
-      </>)}
-
-      {plotTooSmall && (
+  const smallPlotNote = plotTooSmall && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
           Compact plot designs (below {MIN_W}×{MIN_D} ft) are coming soon. Meanwhile you can{' '}
           <a href="/interiors" className="underline font-medium">design your home interiors</a>,{' '}
           <a href="/room" className="underline font-medium">design a single room</a> or{' '}
           <a href="/upload" className="underline font-medium">upload your existing plan</a>.
         </div>
-      )}
+      );
+
+  if (studio) {
+    return (
+      <div className="mx-auto grid max-w-6xl gap-x-8 px-4 pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:pb-8">
+        <div className="space-y-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[#16233b]">Client brief</h1>
+            <p className="mt-1 text-sm text-gray-600">The plan and cost update as you fill this in.</p>
+          </div>
+          {sections[0]}{sections[1]}{sections[4]}{sections[2]}
+          <details className="rounded-lg border border-gray-300 bg-white" open={setbacksCustom || siteSoilOn || !!designStyle || undefined}>
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Building type, look, soil test and setbacks</summary>
+            <div className="space-y-4 p-3 pt-0">{sections[3]}{sections[5]}{sections[6]}</div>
+          </details>
+          {smallPlotNote}
+        </div>
+        <div className="mt-5 lg:mt-0">
+          <div className="lg:sticky lg:top-5">
+            <StudioLivePlan live={live} facing={facing} vastu={vastu} />
+            <button className="btn btn-primary mt-4 hidden w-full lg:inline-flex" onClick={handleSubmit} disabled={briefInvalid}>Compare layouts <ArrowRight size={16} /></button>
+          </div>
+        </div>
+        <div className="sticky bottom-0 z-20 -mx-4 mt-5 flex items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 lg:hidden">
+          <div className="min-w-0 text-sm" aria-live="polite">
+            <div className="font-bold text-[#16233b]">{live.cost ? formatCostRange(live.cost) : live.layouts.length ? 'Plan ready' : 'No plan yet'}</div>
+            <div className="text-xs text-gray-600">{live.layouts.length === 1 ? '1 layout fits' : live.layouts.length ? `${live.layouts.length} layouts fit` : 'Check the plot and rooms'}</div>
+          </div>
+          <button className="btn btn-primary" onClick={handleSubmit} disabled={briefInvalid}>Compare layouts</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 space-y-5 max-w-2xl mx-auto">
+      <div className="text-sm font-semibold text-gray-700">{STEP_TITLES[step]}</div>
+
+      {sections[step]}
+
+      {smallPlotNote}
 
       {/* Live summary: what the plan is based on so far (hidden rows are skipped) */}
       <section className="card bg-white border border-gray-200">

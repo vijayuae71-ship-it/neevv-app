@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { Layout, ProjectRequirements } from '../types';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { CustomRateSheet, Layout, ProjectRequirements } from '../types';
+import { estimateLayoutCost, formatCostRange } from '../utils/projectEstimate';
 import { CheckCircle, AlertTriangle, ArrowRight, Loader2 } from 'lucide-react';
 import { authFetch } from '@/utils/authFetch';
 import { generateDesignSeed } from '../utils/drawingPrompts';
@@ -16,6 +17,9 @@ export interface PlannerSummary {
 }
 
 interface Props {
+  /** neevv studio: show the cost of each layout before one is chosen */
+  studio?: boolean;
+  customRates?: CustomRateSheet | null;
   layouts: Layout[];
   onSelect: (layout: Layout) => void;
   vastuEnabled: boolean;
@@ -81,8 +85,9 @@ IMPORTANT: Use building footprint (post-setback dimensions), not raw plot size f
 The Schedule of Openings table MUST appear clearly on every layout — position it in an empty area of the drawing.`;
 }
 
-export const LayoutSelector: React.FC<Props> = ({ layouts, onSelect, vastuEnabled, requirements, layoutLocked = false, planner, onApplyAlternative, onEditRequirements }) => {
+export const LayoutSelector: React.FC<Props> = ({ studio = false, customRates, layouts, onSelect, vastuEnabled, requirements, layoutLocked = false, planner, onApplyAlternative, onEditRequirements }) => {
   const isComputed = (l: Layout) => !!l.plannerVersion;
+  const costs = useMemo(() => (studio ? layouts.map((l) => (isComputed(l) ? estimateLayoutCost(l, requirements, customRates) : null)) : []), [studio, layouts, requirements, customRates]);
   const lockLayout = (layout: Layout) => onSelect({ ...layout, designSeed: generateDesignSeed(), openingsSchedule: layout.openingsSchedule ?? extractOpeningsSchedule(layout) });
   const [planImages, setPlanImages] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState<Record<string, boolean>>({});
@@ -166,7 +171,7 @@ export const LayoutSelector: React.FC<Props> = ({ layouts, onSelect, vastuEnable
                     <div className="text-[11px] text-gray-500">{a.note}</div>
                   </div>
                   {actionable && onApplyAlternative && (
-                    <button className="btn btn-xs text-white" style={{ backgroundColor: '#4f6f52' }} onClick={() => onApplyAlternative(a.brief)}>Use this</button>
+                    <button className="btn btn-xs text-white" style={{ backgroundColor: 'var(--color-primary)' }} onClick={() => onApplyAlternative(a.brief)}>Use this</button>
                   )}
                 </div>
               );
@@ -184,10 +189,10 @@ export const LayoutSelector: React.FC<Props> = ({ layouts, onSelect, vastuEnable
     <div className="p-4 space-y-4 max-w-6xl mx-auto">
       {/* Header: short. The plans come first; the checks text is one tap away */}
       <div className="text-center mb-2">
-        <h2 className="text-lg font-bold text-gray-800">{computedMode ? 'Pick your plan' : 'Pick your floor plan'}</h2>
-        <p className="text-sm text-gray-500 mt-1">Lock one. Drawings and BOQ follow it.</p>
+        <h2 className="text-lg font-bold text-gray-800">{studio ? 'Compare layouts' : computedMode ? 'Pick your plan' : 'Pick your floor plan'}</h2>
+        <p className="text-sm text-gray-500 mt-1">{studio ? 'Choose one to present. The drawings and BOQ follow it.' : 'Lock one. Drawings and BOQ follow it.'}</p>
         {computedMode && planner?.verdict && (
-          <p className="text-sm font-medium mt-2" style={{ color: '#4f6f52' }}>{planner.verdict}</p>
+          <p className="text-sm font-medium mt-2" style={{ color: 'var(--color-primary)' }}>{planner.verdict}</p>
         )}
         <details className="mt-2 text-left text-xs text-gray-400">
           <summary className="cursor-pointer text-center list-none underline decoration-dotted">How this was checked</summary>
@@ -208,16 +213,16 @@ export const LayoutSelector: React.FC<Props> = ({ layouts, onSelect, vastuEnable
       )}
 
       {/* Layout Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {layouts.map((layout) => {
+      <div className={`grid grid-cols-1 gap-4 ${studio && layouts.length < 3 ? (layouts.length === 1 ? 'max-w-2xl mx-auto' : 'lg:grid-cols-2') : 'lg:grid-cols-3'}`}>
+        {layouts.map((layout, index) => {
           const perFloorSqFt = layout.effectivePerFloorSqFt ?? Math.round(layout.builtUpAreaSqFt / (layout.numFloors || numFloors));
           return (
             <div
-              key={layout.id}
+              key={`${index}-${layout.id}`}
               className="bg-white border-2 rounded-xl overflow-hidden transition-all hover:shadow-lg cursor-pointer group"
               style={{ borderColor: '#e5e5e5', position: 'relative' }}
               onClick={() => (isComputed(layout) || !loading[layout.id]) && lockLayout(layout)}
-              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = '#4f6f52'; }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLElement).style.borderColor = 'var(--color-primary)'; }}
               onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.borderColor = '#e5e5e5'; }}
             >
               {/* Floor Plan Image */}
@@ -226,7 +231,7 @@ export const LayoutSelector: React.FC<Props> = ({ layouts, onSelect, vastuEnable
                   <PlanSketch layout={layout} facing={requirements.facing} compact />
                 ) : loading[layout.id] ? (
                   <div className="flex flex-col items-center gap-3 py-8">
-                    <Loader2 size={32} className="animate-spin" style={{ color: '#4f6f52' }} />
+                    <Loader2 size={32} className="animate-spin" style={{ color: 'var(--color-primary)' }} />
                     <p className="text-sm text-gray-500">Generating {layout.name}...</p>
                     <p className="text-[10px] text-gray-400">neevv Generation Pro is drafting your plan</p>
                   </div>
@@ -243,7 +248,7 @@ export const LayoutSelector: React.FC<Props> = ({ layouts, onSelect, vastuEnable
                     <p className="text-sm text-gray-500">{errors[layout.id]}</p>
                     <button
                       className="text-xs px-3 py-1 rounded-md text-white"
-                      style={{ backgroundColor: '#4f6f52' }}
+                      style={{ backgroundColor: 'var(--color-primary)' }}
                       onClick={(e) => { e.stopPropagation(); generatePlanImage(layout); }}
                     >
                       Retry
@@ -261,6 +266,13 @@ export const LayoutSelector: React.FC<Props> = ({ layouts, onSelect, vastuEnable
                   </div>
                   <ArrowRight size={16} className="text-green-600 mt-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
+
+                {studio && costs[index] && (
+                  <div className="flex items-baseline justify-between gap-2 border-y border-gray-200 py-2">
+                    <span className="text-xs text-gray-600">Estimated cost</span>
+                    <span className="text-lg font-bold text-[#16233b]">{formatCostRange(costs[index]!)}</span>
+                  </div>
+                )}
 
                 {/* Metrics Row */}
                 <div className="grid grid-cols-3 gap-1.5">
@@ -331,11 +343,11 @@ export const LayoutSelector: React.FC<Props> = ({ layouts, onSelect, vastuEnable
                 {/* Select Button */}
                 <button
                   className="w-full py-2 rounded-lg text-sm font-semibold transition-all text-white disabled:opacity-50"
-                  style={{ backgroundColor: '#4f6f52' }}
+                  style={{ backgroundColor: 'var(--color-primary)' }}
                   disabled={!isComputed(layout) && loading[layout.id]}
                   onClick={(e) => { e.stopPropagation(); lockLayout(layout); }}
                 >
-                  {!isComputed(layout) && loading[layout.id] ? 'Generating...' : '🔒 Lock This Layout →'}
+                  {!isComputed(layout) && loading[layout.id] ? 'Generating...' : studio ? 'Choose this layout' : '🔒 Lock This Layout →'}
                 </button>
               </div>
             </div>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/inter";
 import "../styles/tailwind.css";
 import "../styles/globals.css";
 import ClientProviders from '../components/ClientProviders';

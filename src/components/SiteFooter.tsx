@@ -3,6 +3,7 @@ import React from 'react';
 import { BRAND_LOGO_URL, CONTACT } from '@/utils/brand';
 import { useEdition } from '@/hooks/useEdition';
 import { wordingFor } from '@/utils/wording';
+import { StudioLogo } from './StudioHero';
 
 /** Footer for public pages. Contact lines appear only once the details are filled in (src/utils/brand.ts). */
 export default function SiteFooter() {
@@ -12,7 +13,7 @@ export default function SiteFooter() {
     <footer className="border-t border-gray-200 bg-white">
       <div className="max-w-6xl mx-auto px-5 md:px-10 py-10 grid gap-8 md:grid-cols-3 text-sm text-gray-600">
         <div className="space-y-3">
-          <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />
+          {edition === 'architect' ? <StudioLogo /> : <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />}
           <p className="text-gray-500">{wordingFor(edition).footerTagline}</p>
         </div>
         <div className="space-y-2">

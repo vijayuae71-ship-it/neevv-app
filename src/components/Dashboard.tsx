@@ -8,6 +8,8 @@ import ShareDialog from './ShareDialog';
 import AppNav, { type NavItem } from './AppNav';
 import { useAuth } from '@/hooks/useAuth';
 import { ChangeRoleButton } from '@/components/RoleQuestion';
+import { useEdition } from '@/hooks/useEdition';
+import StudioProjects from './StudioProjects';
 import { Layout, ProjectRequirements, BOQ } from '@/types';
 import {
   Home,
@@ -27,8 +29,8 @@ import {
   ChevronUp,
 } from 'lucide-react';
 
-const BRAND_GREEN = '#4f6f52';
-const BRAND_ORANGE = '#e8734a';
+const BRAND_GREEN = 'var(--color-primary)';
+const BRAND_ORANGE = 'var(--brand-accent, #e8734a)';
 
 export interface SavedProject {
   id: string;
@@ -102,7 +104,7 @@ function formatINRShort(amount: number): string {
   return '₹' + Math.round(amount).toLocaleString('en-IN');
 }
 
-function formatRelativeDate(iso: string): string {
+export function formatRelativeDate(iso: string): string {
   if (!iso) return '—';
   const date = new Date(iso);
   if (isNaN(date.getTime())) return '—';
@@ -141,7 +143,7 @@ function getProjectIcon(mode: string) {
   }
 }
 
-function getProjectTypeLabel(mode: string): string {
+export function getProjectTypeLabel(mode: string): string {
   switch (mode) {
     case 'new_build':
       return 'Residential Home';
@@ -167,7 +169,7 @@ function getStatus(project: SavedProject): { label: string; color: string; bg: s
   return { label: 'In Progress', color: '#555', bg: '#f0f0f0' };
 }
 
-function getDimensionsLabel(project: SavedProject): string {
+export function getDimensionsLabel(project: SavedProject): string {
   if (project.requirements) {
     const w = project.requirements.plotWidthFt;
     const d = project.requirements.plotDepthFt;
@@ -215,6 +217,7 @@ function formatStyleLabel(style: string): string {
 // ---------- component ----------
 
 export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
+  const studio = useEdition() === 'architect';
   const [projects, setProjects] = useState<SavedProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -223,6 +226,8 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [section, setSection] = useState<'overview' | 'projects' | 'restyles' | 'credits' | 'business'>('overview');
   const [shareFor, setShareFor] = useState<{ id: string; name: string } | null>(null);
+  // neevv studio opens on the project list
+  useEffect(() => { if (studio) setSection('projects'); }, [studio]);
   const { user, signInWithGoogle, signOut } = useAuth();
   const firstName = (user && !user.isAnonymous && user.displayName ? user.displayName.trim().split(/\s+/)[0] : '') || '';
 
@@ -288,11 +293,11 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
       <div style={styles.header}>
         <div style={styles.headerCenter}>
           <LayoutDashboard size={22} color={BRAND_GREEN} />
-          <h1 style={styles.title}>My dashboard</h1>
+          <h1 style={styles.title}>{studio ? 'Projects' : 'My dashboard'}</h1>
         </div>
         <button style={{ ...styles.newProjectBtn, whiteSpace: 'nowrap' }} onClick={onNewProject}>
           <Plus size={18} />
-          New Project
+          {studio ? 'Start a project' : 'New Project'}
         </button>
       </div>
 
@@ -366,17 +371,21 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
             </div>
             <h2 style={styles.emptyTitle}>No projects yet</h2>
             <p style={styles.emptyText}>
-              Start designing your first home, interior, office, or room layout and it will show up here automatically.
+              {studio ? 'Start with a client brief. Each project is saved here.' : 'Start designing your first home, interior, office, or room layout and it will show up here automatically.'}
             </p>
             <button style={styles.newProjectBtnLarge} onClick={onNewProject}>
               <Plus size={18} />
-              Create Your First Project
+              {studio ? 'Start a project' : 'Create Your First Project'}
             </button>
           </div>
         )}
 
+        {studio && !loading && !error && projects.length > 0 && (
+          <StudioProjects projects={projects} deletingId={deletingId} onOpen={onOpenProject} onShare={setShareFor} onDelete={handleDelete} />
+        )}
+
         {/* Project cards */}
-        {!loading && !error && projects.length > 0 && (
+        {!studio && !loading && !error && projects.length > 0 && (
           <div style={styles.grid}>
             {projects.map((project) => {
               const Icon = getProjectIcon(project.mode);
@@ -792,7 +801,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     cursor: 'pointer',
   },
   content: {
-    padding: '28px',
+    padding: 'clamp(16px, 4vw, 32px)',
     maxWidth: 1280,
     margin: '0 auto',
   },

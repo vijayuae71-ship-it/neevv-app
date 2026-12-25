@@ -83,3 +83,19 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 .press { transition: transform 0.15s ease, box-shadow 0.2s ease; }
 .press:active { transform: scale(0.97); }
+
+/* neevv studio, the professional site: navy, gold and one plain typeface on every screen */
+html.studio {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Inter Variable', system-ui, sans-serif;
+  --color-primary: #2b3a55;
+  --color-secondary: #a97716;
+  --color-accent: #a97716;
+  --brand-accent: #2b3a55;
+  --color-blue-50: #f3f5f9;
+  --color-blue-100: #e6ebf3;
+  --color-blue-200: #cdd6e4;
+  --color-blue-600: #2b3a55;
+  --color-blue-700: #16233b;
+  --color-blue-800: #16233b;
+}
