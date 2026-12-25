@@ -71,7 +71,7 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
       <section className="relative overflow-hidden bg-[#16233b] text-[#dfe5ee] [&_h1]:!text-white">
         {/* phones: the photo sits above the words; wide screens: it fills the right half */}
         <div className="aspect-[8/7] md:absolute md:inset-y-0 md:right-0 md:aspect-auto md:w-[48%]">
-          <img src="/studio/hero-meeting.webp" width={1500} height={1657} fetchPriority="high" alt="Two people at an architect’s desk looking at a building plan on a tablet" className="h-full w-full object-cover object-[50%_66%] md:object-[50%_60%]" />
+          <img src="/studio/hero-meeting.webp" width={1600} height={1397} fetchPriority="high" alt="An architect shows a client a floor plan on a tablet at a studio desk" className="h-full w-full object-cover object-[65%_30%]" />
         </div>
         <div className={`${WRAP} relative pb-11 pt-6 md:flex md:min-h-[560px] md:items-center md:py-14 lg:min-h-[620px]`}>
           <div className="md:max-w-[46%]">
