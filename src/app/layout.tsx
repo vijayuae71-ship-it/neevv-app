@@ -66,15 +66,10 @@ export default function RootLayout({
           src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"
           strategy="afterInteractive"
         />
-        {/* Three.js - loaded after page interactive, OrbitControls depends on THREE */}
+        {/* Three.js and its OrbitControls in one file (three.min.js + OrbitControls.js): as two scripts they could run in the wrong order */}
         <Script
           id="three-core"
-          src="/vendor/three-0.128.0/three.min.js"
-          strategy="afterInteractive"
-        />
-        <Script
-          id="three-orbit"
-          src="/vendor/three-0.128.0/OrbitControls.js"
+          src="/vendor/three-0.128.0/three-with-orbit.js"
           strategy="afterInteractive"
         />
         {/* Google Analytics */}
