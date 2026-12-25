@@ -7,7 +7,7 @@ import { editionForHost, type Edition } from '@/utils/edition';
 export function useEdition(): Edition {
   const [edition, setEdition] = useState<Edition>('personal');
   useEffect(() => {
-    setEdition(editionForHost(window.location.host, window.location.search, window.location.pathname));
+    setEdition(editionForHost(window.location.host, window.location.search));
   }, []);
   return edition;
 }
