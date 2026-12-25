@@ -1,28 +1,29 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Check, IndianRupee, MessagesSquare, PencilRuler, Send } from 'lucide-react';
 import { ARCHITECT_COPY } from '@/utils/edition';
 import StudioMeeting from './StudioMeeting';
 
 // Every line here describes what the app does today. Firm details appear on the client link, not on the drawings.
 const WHY = [
-  ['Settle the brief in the first meeting', 'The plan and cost change while the client decides.'],
-  ['Talk about cost before you draw', 'If budget and brief do not match, you know on day one.'],
-  ['Draft only what is agreed', 'Compare up to three layouts, then detail the one they choose.'],
-  ['Look prepared under your own name', 'Send a client link with your logo, colour and phone number.'],
+  { Icon: MessagesSquare, title: 'Settle the brief', text: 'The plan changes as the client talks' },
+  { Icon: IndianRupee, title: 'Agree the budget', text: 'A cost range on every layout' },
+  { Icon: PencilRuler, title: 'Draft what is agreed', text: 'Detail only the layout they choose' },
+  { Icon: Send, title: 'Look prepared', text: 'A client link with your own logo' },
 ];
+const MAKES = ['Layouts', '3D', 'Itemised BOQ'];
 const SCREENS = [
-  { id: 'brief', name: 'Brief', text: 'Plot, rooms and finish on one page, with the cost in view.', alt: 'The client brief with the live plan, Vastu score and cost beside it' },
-  { id: 'compare', name: 'Compare', text: 'Area, Vastu score, checks and cost for each layout.', alt: 'Two layouts side by side, each with its cost range, Vastu score and checks' },
-  { id: 'present', name: 'Present', text: 'The chosen plan and its cost, ready to share.', alt: 'The chosen plan beside its cost range and the share of each part of the work' },
-  { id: 'working-plan', name: 'Drawings', text: '25 draft sheets for your review, the BOQ in Excel, and CAD files (DXF and IFC) once we have checked your registration.', alt: 'A dimensioned ground floor working plan with room area schedule and title block' },
+  { id: 'brief', name: 'Brief', text: 'One page, with the cost in view.', alt: 'The client brief with the live plan, Vastu score and cost beside it' },
+  { id: 'compare', name: 'Compare', text: 'Area, Vastu, checks and cost.', alt: 'Two layouts side by side, each with its cost range, Vastu score and checks' },
+  { id: 'present', name: 'Present', text: 'Plan and cost, ready to share.', alt: 'The chosen plan beside its cost range and the share of each part of the work' },
+  { id: 'working-plan', name: 'Drawings', text: '25 draft sheets and the BOQ in Excel. CAD files after a registration check.', alt: 'A dimensioned ground floor working plan with room area schedule and title block' },
 ];
-const QUESTIONS = [
-  ['What stays my decision?', 'The layout, the design, the details and the materials, local bylaws and approvals, and what is signed and issued. neevv does the first pass: it fits rooms to the plot, checks sizes against NBC 2016 guidance, scores Vastu and counts quantities.'],
-  ['Can I build from these drawings?', 'No. They are preliminary drafts. A licensed architect and engineer must review and complete them before construction.'],
-  ['Can I use my own rates?', 'Yes. Change any material or labour rate and the BOQ follows. The starting rates are indicative market prices.'],
-  ['Can I start from a plan I already have?', 'Yes. Upload the drawing, correct what was read from it, and carry on from there.'],
+const QUESTIONS: [string, string[]][] = [
+  ['What stays my decision?', ['The layout, design, details and materials', 'Local bylaws and approvals', 'What is signed and issued']],
+  ['Can I build from these drawings?', ['No, they are preliminary drafts', 'A licensed architect and engineer must review and complete them']],
+  ['Can I use my own rates?', ['Yes, change any material or labour rate', 'Starting rates are indicative market prices']],
+  ['Can I start from a plan I already have?', ['Yes, upload the drawing', 'Correct what was read from it and carry on']],
 ];
 
 const WRAP = 'mx-auto max-w-6xl px-5 md:px-10';
@@ -70,6 +71,9 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
           <div className="md:max-w-[46%]">
             <h1 className="text-balance text-[35px] font-extrabold leading-[1.12] md:text-[32px] lg:text-[46px]">{ARCHITECT_COPY.headline}</h1>
             <p className="mt-4 max-w-[34em]">{ARCHITECT_COPY.sub}</p>
+            <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-semibold text-studio-ink">
+              {MAKES.map((x) => <li key={x} className="inline-flex items-center gap-1.5"><Check aria-hidden="true" className="h-4 w-4 text-studio-brass" />{x}</li>)}
+            </ul>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row md:flex-col lg:flex-row">
               <button data-cta onClick={onStart} className="hidden min-h-12 items-center justify-center gap-2 rounded-lg bg-studio-brand px-6 text-base font-semibold text-white hover:bg-studio-ink md:inline-flex">
                 {ARCHITECT_COPY.cta} <ArrowRight className="h-4 w-4" />
@@ -93,11 +97,14 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
       <section id="why" className={SECTION}>
         <div className={WRAP}>
           <h2 className={H2}>Why use neevv in your practice</h2>
-          <div className="mt-4 grid md:grid-cols-2 md:gap-x-14">
-            {WHY.map(([title, text]) => (
-              <div key={title} className="border-t border-studio-line py-3"><h3 className="text-[18px] font-bold leading-snug">{title}</h3><p className="mt-0.5 text-base">{text}</p></div>
+          <ul className="mt-5 grid gap-5 md:mt-8 md:grid-cols-4 md:gap-8">
+            {WHY.map(({ Icon, title, text }) => (
+              <li key={title} className="flex items-start gap-4 md:flex-col md:gap-3">
+                <Icon aria-hidden="true" strokeWidth={1.75} className="mt-0.5 h-7 w-7 shrink-0 text-studio-brass" />
+                <div><h3 className="text-lg font-bold leading-snug">{title}</h3><p className="text-base leading-snug">{text}</p></div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
@@ -115,11 +122,11 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
             {QUESTIONS.map(([q, a]) => (
               <details key={q} className="border-t border-studio-line">
                 <summary className="cursor-pointer py-3 font-bold text-studio-ink">{q}</summary>
-                <p className="max-w-[44em] pb-5">{a}</p>
+                <ul className="list-disc space-y-1 pb-4 pl-9 text-base">{a.map((x) => <li key={x}>{x}</li>)}</ul>
               </details>
             ))}
           </div>
-          <p className="mt-6">Built by a construction professional with 25+ years on sites, in materials and in project supervision.</p>
+          <p className="mt-6">Built by a construction professional with 25+ years’ experience.</p>
         </div>
       </section>
     </div>
