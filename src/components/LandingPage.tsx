@@ -132,7 +132,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     { label: 'Upload a drawing', desc: 'Start from your own plan' },
   ];
   const navLinks: [string, string][] = studio
-    ? [['#why', 'Why neevv'], ['#how-it-works', 'How it works'], ['#take-away', 'What you get'], ['https://neevv.in/?role=Homeowner', 'For homeowners']]
+    ? [['#why', 'Why neevv'], ['#how-it-works', 'How it works'], ['#questions', 'Questions'], ['https://neevv.in/?role=Homeowner', 'For homeowners']]
     : [['#showcase', 'Showcase'], ['#how-it-works', 'How it works'], ['#deliverables', 'What you get'], ['/blog', 'Blog']];
   const menuLinks: [string, string][] = studio ? navLinks : [...navLinks, ['https://architects.neevv.in/?role=Architect', 'For architects & interior designers']];
   const openChooser = () => setChooserOpen(true);
