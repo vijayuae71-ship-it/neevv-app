@@ -19,8 +19,8 @@ export function editionForHost(host: string, search = ''): Edition {
 export const ARCHITECT_CHOOSER_ORDER = [4, 2, 1, 3, 0];
 
 export const ARCHITECT_COPY = {
-  headline: 'From plot size to plans, 3D and an itemised BOQ, before the first client meeting',
-  sub: 'Settle the layout and a realistic cost range with your client first, then commit your drafting hours. Every drawing is a draft for your review.',
+  headline: 'Show your client a plan and a cost in the first meeting, in real time',
+  sub: 'Agree the plan and the budget before you start drafting. neevv studio turns the client’s plot and wish list into layouts, 3D and an itemised BOQ.',
   cta: 'Start a project',
 };
 

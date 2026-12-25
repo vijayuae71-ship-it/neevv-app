@@ -39,7 +39,7 @@ import type { StructuralDesignResult } from '@/utils/structuralEngine';
 import type { BBSResult } from '@/utils/bbsGenerator';
 import { designProject } from '@/utils/projectEstimate';
 import StudioPresent from '@/components/StudioPresent';
-import { StudioLogo } from '@/components/StudioHero';
+import { StudioLogo } from '@/components/StudioLogo';
 
 type AppMode = 'landing' | 'new_build' | 'interior_only' | 'upload_drawing' | 'office_design' | 'room_design' | 'dashboard';
 

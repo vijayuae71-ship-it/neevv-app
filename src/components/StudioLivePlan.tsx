@@ -34,7 +34,7 @@ export default function StudioLivePlan({ live, facing, vastu }: { live: LivePlan
   if (!layout) {
     return (
       <div className="rounded-lg border border-gray-300 bg-white p-6 text-sm text-gray-700">
-        <p className="font-semibold text-[#16233b]">No plan for this brief yet</p>
+        <p className="font-semibold text-studio-ink">No plan for this brief yet</p>
         <p className="mt-1">{live.verdict || 'Check the plot size, FSI and setbacks.'}</p>
         {live.reasons.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{live.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
       </div>
@@ -52,14 +52,14 @@ export default function StudioLivePlan({ live, facing, vastu }: { live: LivePlan
         <div className="flex border-b border-gray-200">
           {live.layouts.map((l, n) => (
             <button key={n} type="button" aria-pressed={n === i} onClick={() => setPick(n)}
-              className={`min-h-11 flex-1 text-sm font-semibold ${n === i ? 'border-b-2 border-[#2b3a55] text-[#16233b]' : 'text-gray-600'}`}>Layout {String.fromCharCode(65 + n)}</button>
+              className={`min-h-11 flex-1 text-sm font-semibold ${n === i ? 'border-b-2 border-studio-brand text-studio-ink' : 'text-gray-600'}`}>Layout {String.fromCharCode(65 + n)}</button>
           ))}
         </div>
       )}
       <div className="p-3"><PlanSketch layout={layout} facing={facing} compact /></div>
       <div className="flex flex-wrap justify-between gap-x-6 gap-y-3 border-t border-gray-200 px-4 py-3">
         {facts.map(([label, value]) => (
-          <div key={label}><div className="text-xs text-gray-600">{label}</div><div className="font-bold text-[#16233b]">{value}</div></div>
+          <div key={label}><div className="text-xs text-gray-600">{label}</div><div className="font-bold text-studio-ink">{value}</div></div>
         ))}
       </div>
     </section>

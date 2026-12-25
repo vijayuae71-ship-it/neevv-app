@@ -498,7 +498,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
       <div className="mx-auto grid max-w-6xl gap-x-8 px-4 pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:pb-8">
         <div className="space-y-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#16233b]">Client brief</h1>
+            <h1 className="text-2xl font-bold text-studio-ink">Client brief</h1>
             <p className="mt-1 text-sm text-gray-600">The plan and cost update as you fill this in.</p>
           </div>
           {sections[0]}{sections[1]}{sections[4]}{sections[2]}
@@ -516,7 +516,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
         </div>
         <div className="sticky bottom-0 z-20 -mx-4 mt-5 flex items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 lg:hidden">
           <div className="min-w-0 text-sm" aria-live="polite">
-            <div className="font-bold text-[#16233b]">{live.cost ? formatCostRange(live.cost) : live.layouts.length ? 'Plan ready' : 'No plan yet'}</div>
+            <div className="font-bold text-studio-ink">{live.cost ? formatCostRange(live.cost) : live.layouts.length ? 'Plan ready' : 'No plan yet'}</div>
             <div className="text-xs text-gray-600">{live.layouts.length === 1 ? '1 layout fits' : live.layouts.length ? `${live.layouts.length} layouts fit` : 'Check the plot and rooms'}</div>
           </div>
           <button className="btn btn-primary" onClick={handleSubmit} disabled={briefInvalid}>Compare layouts</button>
