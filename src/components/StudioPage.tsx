@@ -68,18 +68,32 @@ function Screens() {
 export default function StudioPage({ onStart }: { onStart: () => void }) {
   return (
     <div className="text-[17px] leading-relaxed text-[#334155] [&_h1]:text-[#16233b] [&_h2]:text-[#16233b] [&_h3]:text-[#16233b]">
-      <section className="border-b border-[#dfe3ea] bg-[#f7f6f2] py-9 lg:py-14">
-        <div className={`${WRAP} grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] lg:items-center lg:gap-14`}>
-          <div>
-            <h1 className="text-balance text-[36px] font-extrabold leading-[1.12] lg:text-[46px]">{ARCHITECT_COPY.headline}</h1>
-            <p className="mt-4 max-w-[36em]">{ARCHITECT_COPY.sub}</p>
+      <section className="relative overflow-hidden bg-[#0b1530] text-[#dfe5ee] [&_h1]:!text-white">
+        {/* phones: the house sits above the words, uncovered; wide screens: it fills the right and fades into the navy */}
+        <div className="relative h-48 sm:h-80 lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[66%]">
+          <img src="/hero-poster.jpg" width={1364} height={768} fetchPriority="high" alt="A two-storey house at dusk with its lights on" className="h-full w-full object-cover object-center" />
+          <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(0deg,#0b1530_0%,rgba(11,21,48,0)_30%)] lg:bg-[linear-gradient(90deg,#0b1530_0%,rgba(11,21,48,0.75)_22%,rgba(11,21,48,0)_50%)]" />
+        </div>
+        <div className={`${WRAP} relative pb-11 pt-5 lg:flex lg:min-h-[620px] lg:items-center lg:py-16`}>
+          <div className="lg:max-w-[540px]">
+            <h1 className="text-balance text-[35px] font-extrabold leading-[1.12] lg:text-[50px]">{ARCHITECT_COPY.headline}</h1>
+            <p className="mt-4 max-w-[34em]">{ARCHITECT_COPY.sub}</p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <button data-cta onClick={onStart} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#2b3a55] px-6 text-base font-semibold text-white hover:bg-[#16233b]">
+              <button data-cta onClick={onStart} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-6 text-base font-semibold text-[#16233b] hover:bg-[#e8ecf3]">
                 {ARCHITECT_COPY.cta} <ArrowRight className="h-4 w-4" />
               </button>
-              <a href="#how-it-works" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-[#b9c1ce] bg-white px-6 text-base font-semibold text-[#16233b] hover:border-[#2b3a55]">See the screens</a>
+              <a href="#try" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/50 bg-[#0b1530]/60 px-6 text-base font-semibold text-white hover:border-white">Try a client meeting</a>
             </div>
-            <p className="mt-4 text-sm text-[#5b6678]">For architects, interior designers and design-build firms. Free during beta.</p>
+            <p className="mt-4 text-sm text-[#c3ccdb]">For architects, interior designers and design-build firms. Free during beta.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="try" className={`${SECTION} bg-[#f7f6f2]`}>
+        <div className={`${WRAP} grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] lg:items-center lg:gap-14`}>
+          <div>
+            <h2 className={H2}>The client asks. The plan answers.</h2>
+            <p className="mt-2.5 max-w-[34em]">This is the real planner, not a picture. Tap what a client might say and watch the plan and the cost change.</p>
           </div>
           <StudioMeeting onStart={onStart} />
         </div>

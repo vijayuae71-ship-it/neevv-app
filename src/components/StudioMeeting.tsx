@@ -41,7 +41,7 @@ export default function StudioMeeting({ onStart }: { onStart: () => void }) {
   return (
     <section aria-label="Try a client meeting" className="overflow-hidden rounded-xl border border-[#cdd4df] bg-white text-base shadow-[0_18px_40px_rgba(22,35,59,0.12)]">
       <div className="p-4 pb-3">
-        <p className="text-sm font-semibold text-[#5b6678]">Try it: tap what the client says</p>
+        <p className="text-sm font-semibold text-[#5b6678]">Tap what the client says</p>
         <div className="mt-2.5 grid gap-2">
           {turns.map((t, i) => (
             <button key={t.says} type="button" aria-pressed={i === at} onClick={() => setAt(i)}
