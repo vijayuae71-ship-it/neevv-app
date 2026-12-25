@@ -160,11 +160,18 @@ function HomePageInner() {
   useEffect(() => { setDrawingsGenerated(generatedDrawingTypes.length); }, [generatedDrawingTypes]);
 
 
+  // The design tool last used. The home page and the project list are places to visit, never the place to return to.
+  const workModeRef = useRef<AppMode>('new_build');
+  if (mode !== 'landing' && mode !== 'dashboard' && mode !== 'upload_drawing') workModeRef.current = mode;
+
   // Auto-save to localStorage
   useEffect(() => {
     if (requirements || selectedLayout || boq) {
       const saveData = {
-        mode,
+        mode: workModeRef.current,
+        officeRequirements,
+        officeStep,
+        room: { type: roomDesignType, width: roomDesignWidth, depth: roomDesignDepth, style: roomDesignStyle, door: roomDoorWall, window: roomWindowWall },
         step,
         requirements,
         layouts,
@@ -181,7 +188,7 @@ function HomePageInner() {
         console.warn('Auto-save failed:', e);
       }
     }
-  }, [mode, step, requirements, layouts, selectedLayout, boq, customRates, drawingsGenerated, generatedDrawingTypes]);
+  }, [mode, step, requirements, layouts, selectedLayout, boq, customRates, drawingsGenerated, generatedDrawingTypes, officeRequirements, officeStep, roomDesignType, roomDesignWidth, roomDesignDepth, roomDesignStyle, roomDoorWall, roomWindowWall]);
 
   // "Continue your project" on the home page: the saved project is offered, and restored only when the user asks.
   const [resumeRequested, setResumeRequested] = useState(false);
@@ -211,13 +218,14 @@ function HomePageInner() {
           if (data.selectedLayout) setMotherLayoutLocked(true);
           if (data.boq) setBOQ(data.boq);
           if (data.customRates) setCustomRates(data.customRates);
-          if (data.mode && data.mode !== 'landing') {
-            // Only restore sub-route modes if the URL matches; at root '/', only restore 'new_build' or 'dashboard'
-            const restorable = ['new_build', 'dashboard'];
-            if (restorable.includes(data.mode) || window.location.pathname !== '/') {
-              setMode(data.mode);
-            }
+          if (data.officeRequirements) setOfficeRequirements(data.officeRequirements);
+          if (data.officeRequirements && data.officeStep) setOfficeStep(data.officeStep);
+          if (data.room?.type) {
+            setRoomDesignType(data.room.type); setRoomDesignWidth(data.room.width); setRoomDesignDepth(data.room.depth);
+            setRoomDesignStyle(data.room.style); setRoomDoorWall(data.room.door); setRoomWindowWall(data.room.window);
           }
+          // saves made before this was fixed can say "dashboard" or "landing": those were home designs
+          setMode(['interior_only', 'office_design', 'room_design'].includes(data.mode) ? data.mode : 'new_build');
           if (data.step) setStep(data.step);
           if (typeof data.drawingsGenerated === 'number') setDrawingsGenerated(data.drawingsGenerated);
           if (data.generatedDrawingTypes?.length) setGeneratedDrawingTypes(data.generatedDrawingTypes);
