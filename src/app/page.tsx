@@ -665,7 +665,7 @@ const BRAND_GREEN = '#4f6f52';
     ];
 
     const cardsForEdition = heroCards;
-    return <><WelcomeBanner /><LandingPage
+    return <><WelcomeBanner /><RoleQuestion /><LandingPage
       edition={edition}
       heroCards={cardsForEdition}
       featureItems={featureItems}
@@ -685,6 +685,7 @@ const BRAND_GREEN = '#4f6f52';
   if (mode === 'dashboard') {
     return (
       <div className="flex flex-col h-screen bg-gray-50">
+        <RoleQuestion />
         <Navbar showBack />
         <div className="flex-1 overflow-auto">
           {hasSavedProject && !resumeRequested && (
