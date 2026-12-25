@@ -166,7 +166,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   };
 
   return (
-    <div className={`min-h-screen text-gray-900 antialiased bg-white flex flex-col ${studio ? 'studio' : ''}`}>
+    <div className={`min-h-screen text-gray-900 antialiased bg-sand flex flex-col ${studio ? 'studio' : ''}`}>
       {chooserOpen && (
         <div className="fixed inset-0 z-[70] bg-black/40 flex items-center justify-center p-4" onClick={closeChooser}>
           <div role="dialog" aria-modal="true" aria-labelledby="chooser-title" className="bg-white rounded-2xl w-full max-w-lg p-5 md:p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
@@ -197,7 +197,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       )}
       {/* HEADER */}
-      <header className="sticky top-0 z-50 backdrop-blur-md bg-white/90 border-b border-gray-100">
+      <header className="sticky top-0 z-50 backdrop-blur-md bg-sand/90 border-b border-gray-100">
         <div className="max-w-7xl mx-auto px-5 md:px-10 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
             {logo}
@@ -224,7 +224,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </header>
 
       {menuOpen && (
-        <div className="fixed inset-0 z-[60] bg-white md:hidden flex flex-col" role="dialog" aria-label="Menu">
+        <div className="fixed inset-0 z-[60] bg-sand md:hidden flex flex-col" role="dialog" aria-label="Menu">
           <div className="h-14 px-5 flex items-center justify-between border-b border-gray-100">
             {logo}
             <button aria-label="Close menu" onClick={() => setMenuOpen(false)} className="h-10 w-10 flex items-center justify-center rounded-lg border border-gray-200 text-gray-700 text-xl leading-none">×</button>
@@ -244,7 +244,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <main className="flex-1">
         {studio ? <StudioPage onStart={openChooser} /> : <>
         {/* HERO */}
-        <section ref={heroRef} className="relative overflow-hidden md:min-h-[680px] flex flex-col md:flex-row md:items-center bg-white">
+        <section ref={heroRef} className="relative overflow-hidden md:min-h-[680px] flex flex-col md:flex-row md:items-center bg-sand">
           {/* House image — right side only on desktop, behind text on mobile */}
           <div className="absolute inset-0" aria-hidden="true">
               <video
@@ -256,7 +256,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               />
 
             {/* Desktop: white fade from left over image */}
-            <div className="hidden md:block absolute inset-0" style={{ background: 'linear-gradient(90deg, #ffffff 38%, rgba(255,255,255,0.95) 45%, rgba(255,255,255,0.7) 55%, rgba(255,255,255,0.15) 70%, transparent 85%)' }} />
+            <div className="hidden md:block absolute inset-0" style={{ background: 'linear-gradient(90deg, #f1eadf 38%, rgba(241,234,223,0.95) 45%, rgba(241,234,223,0.7) 55%, rgba(241,234,223,0.15) 70%, transparent 85%)' }} />
           </div>
           {/* phones: the house sits above the words, clear and uncovered */}
             <video
@@ -269,7 +269,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="relative z-10 w-full max-w-7xl mx-auto px-5 md:px-10 py-8 md:py-24">
             <div className="max-w-2xl">
               <Reveal instant>
-                <p className="inline-block mb-3 md:mb-5 text-xs md:text-sm font-bold tracking-[0.18em] uppercase" style={{ color: ACCENT }}>FREE WHILE WE ARE IN BETA</p>
+                <p className="inline-block mb-3 md:mb-5 text-xs md:text-sm font-bold tracking-[0.18em] uppercase" style={{ color: '#ad4413' }}>FREE WHILE WE ARE IN BETA</p>
               </Reveal>
               <Reveal instant delay={60}>
                 <h1 className="text-4xl md:text-6xl lg:text-7xl font-black text-gray-950 leading-[1.02] tracking-[-0.04em]">
@@ -315,7 +315,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <Reveal key={item.value} delay={i * 50}>
                 <div className="text-left md:text-center">
                   <div className="text-base md:text-lg font-extrabold text-white">{item.value}</div>
-                  <div className="mt-1 text-xs leading-relaxed text-gray-400">{item.label}</div>
+                  <div className="mt-1 text-xs leading-relaxed text-gray-300">{item.label}</div>
                 </div>
               </Reveal>
             ))}
@@ -323,7 +323,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* DESIGN YOUR SPACE — one entry point; the chooser lists the five flows */}
-        <section className="py-12 md:py-16 bg-white">
+        <section className="py-12 md:py-16 bg-sand">
           <div className="max-w-3xl mx-auto px-5 md:px-10 text-center">
             <h2 className="text-2xl md:text-3xl font-bold text-gray-900">{wordingFor(edition).sectionTitle}</h2>
             <p className="mt-3 text-sm md:text-base text-gray-600">Homes, interiors, offices, a single room, or your own drawing.</p>
@@ -335,7 +335,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* TRUST BANNER */}
-        <section className="py-10 md:py-12" style={{ backgroundColor: '#f9faf9' }}>
+        <section className="py-10 md:py-12 bg-sand">
           <div className="max-w-5xl mx-auto px-5 md:px-10">
             <Reveal>
               <div className="rounded-2xl overflow-hidden border border-gray-200 shadow-sm">
@@ -372,7 +372,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* SHOWCASE */}
-        <section id="showcase" className="scroll-mt-16 py-14 md:py-18 bg-white">
+        <section id="showcase" className="scroll-mt-16 py-14 md:py-18 bg-sand">
           <div className="max-w-6xl mx-auto px-5 md:px-10">
             <Reveal>
               <div className="text-center mb-8">
@@ -421,7 +421,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* HOW IT WORKS */}
-        <section id="how-it-works" className="scroll-mt-16 py-14 md:py-18" style={{ backgroundColor: '#f9faf9' }}>
+        <section id="how-it-works" className="scroll-mt-16 py-14 md:py-18 bg-sand">
           <div className="max-w-5xl mx-auto px-5 md:px-10">
             <Reveal><div className="text-center mb-10"><h2 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">How it works</h2><p className="mt-2 text-gray-500 text-sm md:text-base">Four simple steps. That&apos;s it.</p></div></Reveal>
             <div className="hidden md:grid grid-cols-4 gap-3">
@@ -457,7 +457,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* DELIVERABLES */}
-        <section id="deliverables" className="scroll-mt-16 py-14 md:py-18 bg-white">
+        <section id="deliverables" className="scroll-mt-16 py-14 md:py-18 bg-sand">
           <div className="max-w-4xl mx-auto px-5 md:px-10">
             <Reveal><div className="text-center mb-8"><h2 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">Preliminary documents for professional review</h2><p className="mt-2 text-gray-500 text-sm md:text-base">21+ coordinated drawings from one locked layout</p></div></Reveal>
             <Reveal delay={60}>
@@ -471,7 +471,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </Reveal>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {tabData[activeTab].items.map((item) => (
-                <div key={item} className="flex items-center gap-3 rounded-xl p-3.5 border border-gray-200 bg-[#f9faf9]">
+                <div key={item} className="flex items-center gap-3 rounded-xl p-3.5 border border-gray-200 bg-white">
                   <CheckCircle2 className="w-4 h-4 flex-shrink-0" style={{ color: BRAND }} />
                   <span className="text-sm font-medium text-gray-800">{item}</span>
                 </div>
@@ -481,7 +481,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </section>
 
         {/* WHY TRUST */}
-        <section className="py-14 md:py-18" style={{ backgroundColor: '#f9faf9' }}>
+        <section className="py-14 md:py-18 bg-sand">
           <div className="max-w-4xl mx-auto px-5 md:px-10">
             <Reveal><div className="text-center mb-10"><h2 className="text-2xl md:text-4xl font-extrabold text-gray-900 tracking-tight">Your designs, engineered for accuracy</h2><p className="mt-2 text-gray-500 text-sm md:text-base">Computed values for preliminary review; verify all assumptions locally</p></div></Reveal>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
@@ -501,8 +501,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
             <Reveal delay={280}>
               <div className="rounded-xl border-2 border-dashed p-4 text-center flex items-center justify-center gap-2 max-w-2xl mx-auto" style={{ borderColor: `${ACCENT}40` }}>
-                <Clock className="w-4 h-4 flex-shrink-0" style={{ color: ACCENT }} />
-                <p className="text-xs tracking-wider" style={{ color: '#999' }}>
+                <Clock className="w-4 h-4 flex-shrink-0" style={{ color: '#ad4413' }} />
+                <p className="text-xs tracking-wider text-gray-500">
                   Preliminary design for professional review
                 </p>
               </div>
@@ -522,7 +522,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       {/* STICKY MOBILE CTA */}
       <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden transition-transform duration-300" >
-        <div className="backdrop-blur-md bg-white/90 border-t border-gray-200 px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+        <div className="backdrop-blur-md bg-sand/90 border-t border-gray-200 px-4 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
           <button onClick={openChooser} className="w-full flex items-center justify-center gap-2 text-sm font-bold py-3 rounded-lg text-white shadow-sm" style={{ backgroundColor: BRAND }}>
             {edition === 'architect' ? ARCHITECT_COPY.cta : 'Design my space'} <ArrowRight className="w-4 h-4" />
           </button>

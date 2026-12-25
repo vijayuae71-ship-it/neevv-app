@@ -495,7 +495,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
   const stepSheet = (dir: 1 | -1) => setActiveDrawing(orderedTabs[(sheetIndex + dir + orderedTabs.length) % orderedTabs.length].id);
 
   return (
-    <div className="flex flex-col h-full bg-white relative">
+    <div className="flex flex-col h-full bg-sand relative">
       {/* Top bar: current sheet, status and everything else behind the menu */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-200 bg-white">
         <div className="flex-1 min-w-0">

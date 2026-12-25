@@ -45,7 +45,7 @@ export default function StudioMeeting({ onStart }: { onStart: () => void }) {
         <div className="mt-2.5 grid gap-2">
           {turns.map((t, i) => (
             <button key={t.says} type="button" aria-pressed={i === at} onClick={() => setAt(i)}
-              className={`min-h-11 w-fit max-w-full rounded-2xl rounded-bl-sm px-4 py-2 text-left text-[15px] font-medium leading-snug ${i === at ? 'bg-studio-brand text-white' : i < at ? 'bg-studio-sky text-studio-ink' : 'bg-studio-sand text-studio-ink hover:bg-studio-line'}`}>“{t.says}”</button>
+              className={`min-h-11 w-fit max-w-full rounded-2xl rounded-bl-sm px-4 py-2 text-left text-[15px] font-medium leading-snug ${i === at ? 'bg-studio-brand text-white' : i < at ? 'bg-studio-sky text-studio-ink' : 'bg-sand text-studio-ink hover:bg-studio-line'}`}>“{t.says}”</button>
           ))}
         </div>
       </div>
@@ -58,7 +58,7 @@ export default function StudioMeeting({ onStart }: { onStart: () => void }) {
         <div className="shrink-0 text-right text-sm leading-snug text-studio-body">{req.plotWidthFt} × {req.plotDepthFt} ft, {floors === 1 ? 'one floor' : `G+${floors - 1}`}<br />{layout.builtUpAreaSqFt.toLocaleString('en-IN')} sq ft<br />Vastu {layout.vastuScore}%</div>
       </div>
       <div className="border-t border-studio-line px-3 pt-2"><PlanSketch layout={layout} facing={req.facing} compact /></div>
-      <button type="button" onClick={onStart} className="hidden min-h-12 w-full border-t border-studio-line text-[15px] font-semibold text-studio-ink hover:bg-studio-cream md:block">Now try your own client’s plot</button>
+      <button type="button" onClick={onStart} className="hidden min-h-12 w-full border-t border-studio-line text-[15px] font-semibold text-studio-ink hover:bg-gray-50 md:block">Now try your own client’s plot</button>
     </section>
   );
 }

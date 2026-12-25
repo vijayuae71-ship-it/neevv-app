@@ -58,7 +58,7 @@ export default function RootLayout({
 }>) {
   return (
     <html data-theme="alfred-light">
-      <body className="bg-white text-gray-900">
+      <body className="bg-sand text-gray-900">
         {/* Google model-viewer for AR/3D */}
         <Script
           id="model-viewer"

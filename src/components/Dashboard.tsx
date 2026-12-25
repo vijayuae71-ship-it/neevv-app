@@ -302,7 +302,7 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
       </div>
 
       {/* Sign-in tab: keeps this dashboard's projects with the Google account */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '10px 16px', borderBottom: '1px solid #eee', background: '#fafafa', fontSize: 14 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', padding: '10px 16px', borderBottom: '1px solid #eee', background: '#faf7f1', fontSize: 14 }}>
         {user && !user.isAnonymous ? (
           <>
             <span style={{ color: '#444' }}>Signed in as {user.email || user.displayName || 'your Google account'}</span>
@@ -741,7 +741,7 @@ function SkeletonCard() {
 const styles: { [key: string]: React.CSSProperties } = {
   page: {
     minHeight: '100vh',
-    backgroundColor: '#ffffff',
+    backgroundColor: '#f1eadf',
     fontFamily:
       '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
   },
@@ -750,8 +750,8 @@ const styles: { [key: string]: React.CSSProperties } = {
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: '14px 28px',
-    borderBottom: '1px solid #eee',
-    backgroundColor: '#ffffff',
+    borderBottom: '1px solid #ddd3c3',
+    backgroundColor: '#f1eadf',
     position: 'sticky',
     top: 0,
     zIndex: 10,

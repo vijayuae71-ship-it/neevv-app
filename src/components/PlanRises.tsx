@@ -41,7 +41,7 @@ export default function PlanRises({ accent = '#4f6f52' }: { accent?: string }) {
   const ease = t * t * (3 - 2 * t);
   const gap = ease * 1.7;
   return (
-    <section ref={ref} className="relative bg-[#faf8f4]" style={{ height: reduced ? 'auto' : '220vh' }} aria-label="Your plan rising into a 3D home">
+    <section ref={ref} className="relative bg-sand" style={{ height: reduced ? 'auto' : '220vh' }} aria-label="Your plan rising into a 3D home">
       <div className={reduced ? 'py-16' : 'sticky top-14 h-[calc(100vh-3.5rem)]'}>
         <div className="max-w-6xl mx-auto h-full px-5 md:px-10 grid md:grid-cols-2 items-center gap-6">
           <div className="pt-8 md:pt-0">
@@ -62,7 +62,7 @@ export default function PlanRises({ accent = '#4f6f52' }: { accent?: string }) {
                 transition: reduced ? undefined : 'transform 0.08s linear',
               }}
             >
-              <div className="absolute inset-0 rounded-sm" style={{ background: '#efe8da', boxShadow: `0 ${ease * 40}px ${ease * 60}px rgba(0,0,0,${0.08 + ease * 0.12})` }} />
+              <div className="absolute inset-0 rounded-sm" style={{ background: '#ffffff', boxShadow: `0 ${ease * 40}px ${ease * 60}px rgba(0,0,0,${0.08 + ease * 0.12})` }} />
               {Array.from({ length: LAYERS }).map((_, i) => (
                 <div key={i} className="absolute inset-0" style={{ transform: `translateZ(${i * gap}px)`, opacity: i === LAYERS - 1 ? 1 : 0.55 + (i / LAYERS) * 0.4 }}>
                   <Walls stroke={i === LAYERS - 1 ? accent : '#3b3b3b'} sw={i === LAYERS - 1 ? 5 : 4} />

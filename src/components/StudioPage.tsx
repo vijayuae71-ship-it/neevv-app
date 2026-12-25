@@ -62,7 +62,7 @@ function Screens() {
 export default function StudioPage({ onStart }: { onStart: () => void }) {
   return (
     <div className="text-[17px] leading-relaxed text-studio-body [&_h1]:text-studio-ink [&_h2]:text-studio-ink [&_h3]:text-studio-ink">
-      <section className="relative overflow-hidden bg-studio-sand">
+      <section className="relative overflow-hidden bg-sand">
         {/* phones: the photo sits above the words; wide screens: it fills the right half */}
         <div className="aspect-[5/4] md:absolute md:inset-y-0 md:right-0 md:aspect-auto md:w-[48%]">
           <img src="/studio/hero-meeting.webp" width={1600} height={1397} fetchPriority="high" alt="An architect shows a client a floor plan on a tablet at a studio desk" className="h-full w-full object-cover object-[65%_30%]" />
@@ -85,7 +85,7 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
         </div>
       </section>
 
-      <section id="try" className={`${SECTION} bg-studio-cream`}>
+      <section id="try" className={`${SECTION} bg-sand`}>
         <div className={`${WRAP} grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] lg:items-center lg:gap-14`}>
           <div>
             <h2 className={H2}>The client asks. The plan answers.</h2>
@@ -94,7 +94,7 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
         </div>
       </section>
 
-      <section id="why" className={SECTION}>
+      <section id="why" className={`${SECTION} bg-sand`}>
         <div className={WRAP}>
           <h2 className={H2}>Why use neevv in your practice</h2>
           <ul className="mt-5 grid gap-5 md:mt-8 md:grid-cols-4 md:gap-8">
@@ -108,14 +108,14 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
         </div>
       </section>
 
-      <section id="how-it-works" className={`${SECTION} bg-studio-sky`}>
+      <section id="how-it-works" className={`${SECTION} bg-sand`}>
         <div className={WRAP}>
           <h2 className={H2}>From brief to drawings, in four screens</h2>
           <Screens />
         </div>
       </section>
 
-      <section id="questions" className={`${SECTION} bg-studio-cream`}>
+      <section id="questions" className={`${SECTION} bg-sand`}>
         <div className={WRAP}>
           <h2 className={H2}>Common questions</h2>
           <div className="mt-5 border-b border-studio-line">
