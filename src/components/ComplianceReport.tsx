@@ -513,8 +513,8 @@ export const ComplianceReport: React.FC<Props> = ({ layout, vastuEnabled, facing
                 ))}
               </div>
 
-              <div className="mt-3 p-2 bg-blue-50 rounded-lg">
-                <div className="text-[10px] text-blue-700">
+              <div className="mt-3 p-2 bg-sky-50 rounded-lg">
+                <div className="text-[10px] text-sky-700">
                   <strong>Note:</strong> In case of conflict between Vastu and NBC Safety
                   (e.g., fire ventilation requirements), NBC Safety takes priority.
                 </div>
@@ -561,11 +561,11 @@ export const ComplianceReport: React.FC<Props> = ({ layout, vastuEnabled, facing
                 </div>
               ))}
               {fireInfo.map((issue, idx) => (
-                <div key={`fi-${idx}`} className="flex items-start gap-2 p-2 bg-blue-50 rounded-lg">
-                  <Info size={14} className="text-blue-600 flex-shrink-0 mt-0.5" />
+                <div key={`fi-${idx}`} className="flex items-start gap-2 p-2 bg-sky-50 rounded-lg">
+                  <Info size={14} className="text-sky-600 flex-shrink-0 mt-0.5" />
                   <div>
-                    <div className="text-xs font-semibold text-blue-700">{issue.room}</div>
-                    <div className="text-[11px] text-blue-600">{issue.issue}</div>
+                    <div className="text-xs font-semibold text-sky-700">{issue.room}</div>
+                    <div className="text-[11px] text-sky-600">{issue.issue}</div>
                   </div>
                 </div>
               ))}

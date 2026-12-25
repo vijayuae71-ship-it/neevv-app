@@ -445,7 +445,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
   const GROUP_TEXT: Record<string, string> = {
     Architecture: 'text-amber-700',
     Site: 'text-emerald-700',
-    Structure: 'text-blue-700',
+    Structure: 'text-sky-700',
     Finishes: 'text-rose-700',
     MEP: 'text-teal-700',
     Office: 'text-gray-700',
@@ -634,7 +634,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
       )}
 
       {/* Canvas area */}
-      <div className="flex-1 overflow-auto min-h-0 bg-neutral-100 p-2">
+      <div className="flex-1 overflow-auto min-h-0 bg-sand p-2">
         {isLoadingCurrent ? (
           /* Loading state — this drawing is being generated */
           <div className="flex flex-col items-center justify-center h-full gap-4">

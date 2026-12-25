@@ -281,7 +281,7 @@ export const BOQReport: React.FC<Props> = ({ boq, layout, steelByDia }) => {
                     const val = rawVal as number;
                     const pct = val / boq.concreteVolumeM3 * 100;
                     const colors: Record<string, string> = {
-                      foundation: 'bg-amber-500', columns: 'bg-blue-500', beams: 'bg-green-500',
+                      foundation: 'bg-amber-500', columns: 'bg-sky-600', beams: 'bg-green-500',
                       slabs: 'bg-purple-500', staircase: 'bg-red-400', lintels: 'bg-orange-400',
                     };
                     return (

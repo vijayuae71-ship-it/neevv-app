@@ -95,7 +95,11 @@ html.studio {
   --color-blue-50: #f3f6f9;
   --color-blue-100: #e4ebf1;
   --color-blue-200: #c9d7e3;
+  --color-blue-300: #a5bacd;
+  --color-blue-400: #7f9bb5;
+  --color-blue-500: #5d7d9d;
   --color-blue-600: #3f6184;
   --color-blue-700: #355373;
   --color-blue-800: #24384d;
+  --color-blue-900: #1b2a3a;
 }

@@ -21,6 +21,20 @@
   --color-gray-500: #5a616c;
 }
 
+/* The app's action colour is written as blue-*. On neevv it is the brand green; html.studio in globals.css makes it studio blue. */
+@theme {
+  --color-blue-50: #f0f4ee;
+  --color-blue-100: #e0e9de;
+  --color-blue-200: #c5d4c3;
+  --color-blue-300: #a3b9a3;
+  --color-blue-400: #7d9a7f;
+  --color-blue-500: #628365;
+  --color-blue-600: #4f6f52;
+  --color-blue-700: #405b43;
+  --color-blue-800: #334936;
+  --color-blue-900: #28392b;
+}
+
 /* neevv studio's own colours, taken from its hero photo: sand wall, brass lamp, soft blue. Used as bg-studio-brand and so on. */
 @theme {
   --color-studio-ink: #24384d;

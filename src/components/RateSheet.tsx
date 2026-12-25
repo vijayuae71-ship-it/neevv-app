@@ -435,19 +435,19 @@ export const RateSheet: React.FC<Props> = ({ onSave, onSkip, initialRateSheet })
         </div>
       )}
 
-      {/* Bottom Actions */}
-      <div className="sticky bottom-0 bg-white border-t border-gray-200 rounded-b-xl px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
+      {/* Bottom Actions (the space on the right keeps the floating Feedback button off Save) */}
+      <div className="sticky bottom-0 bg-white border-t border-gray-200 rounded-b-xl px-5 md:pr-36 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
         <p className="text-xs text-gray-400">
           {editedCount > 0
             ? `${editedCount} custom rate${editedCount > 1 ? 's' : ''} will be applied to BOQ`
             : 'Using base rates, adjusted in the BOQ for your city and finish level. Customize any rate above.'}
         </p>
-        <div className="flex gap-2">
-          <button onClick={onSkip} className="btn btn-sm border-gray-300 text-gray-600 bg-white hover:bg-gray-50">
-            Skip — Use Defaults →
+        <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+          <button onClick={onSkip} className="btn btn-sm min-h-11 border-gray-300 sm:min-h-0 text-gray-600 bg-white hover:bg-gray-50">
+            Use default rates
           </button>
-          <button onClick={handleSave} className="btn btn-sm bg-blue-600 text-white hover:bg-blue-700 border-0">
-            ✓ Save Rates & Proceed to BOQ
+          <button onClick={handleSave} className="btn btn-sm min-h-11 bg-blue-600 text-white hover:bg-blue-700 border-0 sm:min-h-0">
+            Save rates and see BOQ
           </button>
         </div>
       </div>
