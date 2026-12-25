@@ -68,21 +68,20 @@ function Screens() {
 export default function StudioPage({ onStart }: { onStart: () => void }) {
   return (
     <div className="text-[17px] leading-relaxed text-[#334155] [&_h1]:text-[#16233b] [&_h2]:text-[#16233b] [&_h3]:text-[#16233b]">
-      <section className="relative overflow-hidden bg-[#0b1530] text-[#dfe5ee] [&_h1]:!text-white">
-        {/* phones: the house sits above the words, uncovered; wide screens: it fills the right and fades into the navy */}
-        <div className="relative h-48 sm:h-80 lg:absolute lg:inset-y-0 lg:right-0 lg:h-auto lg:w-[66%]">
-          <img src="/hero-poster.jpg" width={1364} height={768} fetchPriority="high" alt="A two-storey house at dusk with its lights on" className="h-full w-full object-cover object-center" />
-          <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(0deg,#0b1530_0%,rgba(11,21,48,0)_30%)] lg:bg-[linear-gradient(90deg,#0b1530_0%,rgba(11,21,48,0.75)_22%,rgba(11,21,48,0)_50%)]" />
+      <section className="relative overflow-hidden bg-[#16233b] text-[#dfe5ee] [&_h1]:!text-white">
+        {/* phones: the photo sits above the words; wide screens: it fills the right half */}
+        <div className="aspect-[8/7] md:absolute md:inset-y-0 md:right-0 md:aspect-auto md:w-[48%]">
+          <img src="/studio/hero-meeting.webp" width={1500} height={1657} fetchPriority="high" alt="Two people at an architect’s desk looking at a building plan on a tablet" className="h-full w-full object-cover object-[50%_66%] md:object-[50%_60%]" />
         </div>
-        <div className={`${WRAP} relative pb-11 pt-5 lg:flex lg:min-h-[620px] lg:items-center lg:py-16`}>
-          <div className="lg:max-w-[540px]">
-            <h1 className="text-balance text-[35px] font-extrabold leading-[1.12] lg:text-[50px]">{ARCHITECT_COPY.headline}</h1>
+        <div className={`${WRAP} relative pb-11 pt-6 md:flex md:min-h-[560px] md:items-center md:py-14 lg:min-h-[620px]`}>
+          <div className="md:max-w-[46%]">
+            <h1 className="text-balance text-[35px] font-extrabold leading-[1.12] md:text-[32px] lg:text-[46px]">{ARCHITECT_COPY.headline}</h1>
             <p className="mt-4 max-w-[34em]">{ARCHITECT_COPY.sub}</p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row md:flex-col lg:flex-row">
               <button data-cta onClick={onStart} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-6 text-base font-semibold text-[#16233b] hover:bg-[#e8ecf3]">
                 {ARCHITECT_COPY.cta} <ArrowRight className="h-4 w-4" />
               </button>
-              <a href="#try" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/50 bg-[#0b1530]/60 px-6 text-base font-semibold text-white hover:border-white">Try a client meeting</a>
+              <a href="#try" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/50 bg-[#16233b]/60 px-6 text-base font-semibold text-white hover:border-white">Try a client meeting</a>
             </div>
             <p className="mt-4 text-sm text-[#c3ccdb]">For architects, interior designers and design-build firms. Free during beta.</p>
           </div>
