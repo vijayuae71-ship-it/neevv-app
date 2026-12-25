@@ -13,7 +13,9 @@ export default function SiteFooter() {
     <footer className="border-t border-gray-200 bg-sand">
       <div className="max-w-6xl mx-auto px-5 md:px-10 py-10 grid gap-8 md:grid-cols-3 text-sm text-gray-600">
         <div className="space-y-3">
-          {edition === 'architect' ? <StudioLogo /> : <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />}
+          <a href="/" aria-label={`${edition === 'architect' ? 'neevv studio' : 'neevv'} home`} className="inline-flex min-h-11 items-center transition-opacity hover:opacity-80">
+            {edition === 'architect' ? <StudioLogo /> : <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />}
+          </a>
           <p className="text-gray-500">{wordingFor(edition).footerTagline}</p>
         </div>
         <div className="space-y-2">

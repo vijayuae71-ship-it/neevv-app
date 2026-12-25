@@ -384,14 +384,11 @@ function HomePageInner() {
     setStep('interior');
   };
 
+  // No question asked: the design stays as it is, and the browser's Back returns to it.
   const handleLogoClick = () => {
-    if (requirements !== null) {
-      if (window.confirm('Return to home page? Your current project will be saved.')) {
-        setMode('landing');
-      }
-    } else {
-      setMode('landing');
-    }
+    window.history.pushState({ mode: 'landing' }, '', '/' + window.location.search); // its own entry, so Back opens this same screen
+    setChooseOnLanding(false);
+    setMode('landing');
   };
 
   const handleNewProject = () => {

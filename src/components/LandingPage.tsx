@@ -117,7 +117,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const BRAND = studio ? '#3f6184' : brandGreen;
   const ACCENT = studio ? '#946519' : brandAccent;
   useEffect(() => { if (studio) document.title = 'neevv studio: plans, 3D and BOQ for architects and designers'; }, [studio]);
-  const logo = studio ? <StudioLogo /> : <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />;
+  // already on the home page: the logo goes back to its top
+  const logo = (
+    <button
+      type="button"
+      onClick={() => { setMenuOpen(false); setChooserOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+      aria-label={`${studio ? 'neevv studio' : 'neevv'} home`}
+      className="flex min-h-11 cursor-pointer items-center transition-opacity hover:opacity-80"
+    >
+      {studio ? <StudioLogo /> : <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />}
+    </button>
+  );
   const heroRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   // "Start designing" opens a chooser for the five entry flows (order matches heroCards in page.tsx).
