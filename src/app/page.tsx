@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AppStep, ProjectRequirements, Layout, Column, BOQ, CustomRateSheet, OfficeRequirements } from '@/types';
 import { STEPS, STAGES, stageOf } from '@/components/StepIndicator';
-import RoleQuestion from '@/components/RoleQuestion';
+import { RoleGate, useRoleGate } from '@/components/RoleQuestion';
 import { useEdition } from '@/hooks/useEdition';
 import AppNav, { type NavItem } from '@/components/AppNav';
 import { RequirementForm } from '@/components/RequirementForm';
@@ -55,7 +55,14 @@ function DesignStatusBadge({ status }: { status: DesignStatus }) {
   </span>;
 }
 
+/** Asks "Who are you?" before the site shows, then shows the site. */
 export default function HomePage() {
+  const gate = useRoleGate();
+  if (gate.status !== 'ready') return <RoleGate gate={gate} />;
+  return <HomePageInner />;
+}
+
+function HomePageInner() {
   const { user, loading: authLoading, signInWithGoogle, signOut } = useAuth();
   const edition = useEdition();
 
@@ -665,7 +672,7 @@ const BRAND_GREEN = '#4f6f52';
     ];
 
     const cardsForEdition = heroCards;
-    return <><WelcomeBanner /><RoleQuestion /><LandingPage
+    return <><WelcomeBanner /><LandingPage
       edition={edition}
       heroCards={cardsForEdition}
       featureItems={featureItems}
@@ -685,7 +692,6 @@ const BRAND_GREEN = '#4f6f52';
   if (mode === 'dashboard') {
     return (
       <div className="flex flex-col h-screen bg-gray-50">
-        <RoleQuestion />
         <Navbar showBack />
         <div className="flex-1 overflow-auto">
           {hasSavedProject && !resumeRequested && (
@@ -1024,7 +1030,6 @@ const BRAND_GREEN = '#4f6f52';
   /* ============ MAIN APP ============ */
   return (
     <div className="flex flex-col h-screen bg-white">
-      <RoleQuestion />
       <Navbar showBack />
 
 
