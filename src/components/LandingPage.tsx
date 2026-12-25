@@ -216,7 +216,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button aria-label="Close menu" onClick={() => setMenuOpen(false)} className="h-10 w-10 flex items-center justify-center rounded-lg border border-gray-200 text-gray-700 text-xl leading-none">×</button>
           </div>
           <nav className="flex-1 overflow-y-auto px-5 py-4 text-lg font-medium text-gray-900">
-            {[['#showcase', 'Showcase'], ['#how-it-works', 'How it works'], ['#deliverables', 'What you get'], ['/blog', 'Blog'], edition === 'architect' ? ['https://neevv.in', 'For homeowners'] : ['https://architects.neevv.in', 'For architects & interior designers']].map(([href, label]) => (
+            {[['#showcase', 'Showcase'], ['#how-it-works', 'How it works'], ['#deliverables', 'What you get'], ['/blog', 'Blog'], edition === 'architect' ? ['https://neevv.in', 'For homeowners'] : ['https://neevv.in/architects', 'For architects & interior designers']].map(([href, label]) => (
               <a key={label} href={href} onClick={() => setMenuOpen(false)} className="block py-4 border-b border-gray-100">{label}</a>
             ))}
             <button onClick={() => { setMenuOpen(false); onDashboardClick(); }} className="block w-full text-left py-4 border-b border-gray-100">My Projects</button>

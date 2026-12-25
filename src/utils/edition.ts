@@ -4,14 +4,29 @@
  */
 export type Edition = 'personal' | 'architect';
 
+/** One site: the architect edition lives under /architects on neevv.in. */
+export const ARCHITECT_PREFIX = '/architects';
+
 export const SITES: Record<Edition, string> = {
   personal: 'https://neevv.in',
-  architect: 'https://architects.neevv.in',
+  architect: 'https://neevv.in/architects',
 };
 
-export function editionForHost(host: string, search = ''): Edition {
+export function isArchitectPath(pathname: string): boolean {
+  return pathname === ARCHITECT_PREFIX || pathname.startsWith(ARCHITECT_PREFIX + '/');
+}
+
+/** The app's own path, with the /architects prefix removed (/architects/interiors -> /interiors). */
+export function stripArchitectPath(pathname: string): string {
+  if (!isArchitectPath(pathname)) return pathname;
+  return pathname.slice(ARCHITECT_PREFIX.length) || '/';
+}
+
+/** Legacy architects.* hosts are architect too; ?edition= overrides for testing. */
+export function editionForHost(host: string, search = '', pathname = ''): Edition {
   const override = new URLSearchParams(search).get('edition');
   if (override === 'architect' || override === 'personal') return override;
+  if (isArchitectPath(pathname)) return 'architect';
   return host.toLowerCase().startsWith('architects.') ? 'architect' : 'personal';
 }
 
