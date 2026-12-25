@@ -7,6 +7,7 @@ import ProBusiness from './ProBusiness';
 import ShareDialog from './ShareDialog';
 import AppNav, { type NavItem } from './AppNav';
 import { useAuth } from '@/hooks/useAuth';
+import { ChangeRoleButton } from '@/components/RoleQuestion';
 import { Layout, ProjectRequirements, BOQ } from '@/types';
 import {
   Home,
@@ -300,12 +301,18 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
         {user && !user.isAnonymous ? (
           <>
             <span style={{ color: '#444' }}>Signed in as {user.email || user.displayName || 'your Google account'}</span>
-            <button onClick={() => signOut()} style={{ border: '1px solid #ccc', borderRadius: 8, padding: '6px 12px', background: '#fff', cursor: 'pointer' }}>Sign out</button>
+            <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <ChangeRoleButton />
+              <button onClick={() => signOut()} style={{ border: '1px solid #ccc', borderRadius: 8, padding: '6px 12px', background: '#fff', cursor: 'pointer' }}>Sign out</button>
+            </span>
           </>
         ) : (
           <>
             <span style={{ color: '#444' }}>Sign in to keep your projects on your account.</span>
-            <button onClick={() => signInWithGoogle()} style={{ border: 'none', borderRadius: 8, padding: '6px 14px', background: BRAND_GREEN, color: '#fff', cursor: 'pointer', fontWeight: 600 }}>Sign in with Google</button>
+            <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <ChangeRoleButton />
+              <button onClick={() => signInWithGoogle()} style={{ border: 'none', borderRadius: 8, padding: '6px 14px', background: BRAND_GREEN, color: '#fff', cursor: 'pointer', fontWeight: 600 }}>Sign in with Google</button>
+            </span>
           </>
         )}
       </div>
