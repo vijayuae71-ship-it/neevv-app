@@ -232,25 +232,41 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <section ref={heroRef} className="relative overflow-hidden md:min-h-[680px] flex flex-col md:flex-row md:items-center bg-white">
           {/* House image — right side only on desktop, behind text on mobile */}
           <div className="absolute inset-0" aria-hidden="true">
-            <video
-              src="/landing/final-timelapse.mp4"
-              poster="/hero-poster.jpg"
-              className="absolute right-0 top-0 h-full w-[65%] object-cover object-center hidden md:block"
-              autoPlay muted loop playsInline preload="metadata"
-              aria-label="Timelapse from foundation to a furnished, lit home"
-            />
+            {edition === 'architect' ? (
+              <img
+                src="/showcase/elevation.jpg"
+                alt="Front elevation drawing"
+                className="absolute right-0 top-0 h-full w-[65%] object-contain object-center bg-white hidden md:block"
+              />
+            ) : (
+              <video
+                src="/landing/final-timelapse.mp4"
+                poster="/hero-poster.jpg"
+                className="absolute right-0 top-0 h-full w-[65%] object-cover object-center hidden md:block"
+                autoPlay muted loop playsInline preload="metadata"
+                aria-label="Timelapse from foundation to a furnished, lit home"
+              />
+            )}
 
             {/* Desktop: white fade from left over image */}
             <div className="hidden md:block absolute inset-0" style={{ background: 'linear-gradient(90deg, #ffffff 38%, rgba(255,255,255,0.95) 45%, rgba(255,255,255,0.7) 55%, rgba(255,255,255,0.15) 70%, transparent 85%)' }} />
           </div>
           {/* phones: the house sits above the words, clear and uncovered */}
-          <video
-            src="/landing/final-timelapse.mp4"
-            poster="/hero-poster.jpg"
-            className="md:hidden w-full h-56 object-cover object-center"
-            autoPlay muted loop playsInline preload="metadata"
-            aria-label="Timelapse from foundation to a furnished, lit home"
-          />
+          {edition === 'architect' ? (
+            <img
+              src="/showcase/elevation.jpg"
+              alt="Front elevation drawing"
+              className="md:hidden w-full h-56 object-contain object-center bg-white"
+            />
+          ) : (
+            <video
+              src="/landing/final-timelapse.mp4"
+              poster="/hero-poster.jpg"
+              className="md:hidden w-full h-56 object-cover object-center"
+              autoPlay muted loop playsInline preload="metadata"
+              aria-label="Timelapse from foundation to a furnished, lit home"
+            />
+          )}
           <div className="relative z-10 w-full max-w-7xl mx-auto px-5 md:px-10 py-8 md:py-24">
             <div className="max-w-2xl">
               <Reveal instant>
