@@ -65,7 +65,7 @@ export const IsometricView: React.FC<Props> = ({ layout, requirements, structura
 
   const [showFloor, setShowFloor] = useState<number | 'all'>('all');
   const [cutaway, setCutaway] = useState(false);
-  const [showDimensions, setShowDimensions] = useState(true);
+  const [showDimensions, setShowDimensions] = useState(() => typeof window === 'undefined' || window.innerWidth >= 640); // on phones the panel would cover the house
   const [viewMode, setViewMode] = useState<'plan' | '3d' | 'walk' | 'ai' | 'ar'>(layout.plannerVersion ? 'plan' : '3d');
 
   // Setup scene once on mount / layout change
@@ -131,9 +131,29 @@ export const IsometricView: React.FC<Props> = ({ layout, requirements, structura
 
     // Camera
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 200);
-    const plotDiag = Math.sqrt(layout.plotWidthM ** 2 + layout.plotDepthM ** 2);
-    camera.position.set(plotDiag * 0.8, plotDiag * 0.7, plotDiag * 0.8);
-    camera.lookAt(layout.plotWidthM / 2, 1.5, layout.plotDepthM / 2);
+    // Step back until every corner of the plot and roof is in view, whatever the shape of the screen
+    const houseH = (layout.numFloors ?? layout.floors.length) * 3 + 2.5;
+    const target = new THREE.Vector3(layout.plotWidthM / 2, houseH * 0.4, layout.plotDepthM / 2);
+    const fitHouse = () => {
+      const back = new THREE.Vector3(0.8, 0.6, 0.8).normalize();
+      const right = new THREE.Vector3(0, 1, 0).cross(back).normalize();
+      const up = back.clone().cross(right);
+      const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const tanH = tanV * camera.aspect;
+      let dist = 0;
+      for (const x of [0, layout.plotWidthM]) for (const y of [0, houseH]) for (const z of [0, layout.plotDepthM]) {
+        const p = new THREE.Vector3(x, y, z).sub(target);
+        dist = Math.max(dist, p.dot(back) + Math.max(Math.abs(p.dot(right)) / tanH, Math.abs(p.dot(up)) / tanV));
+      }
+      dist *= 1.04;
+      camera.position.copy(target).addScaledVector(back, dist);
+      camera.far = Math.max(200, dist * 4);
+      camera.lookAt(target);
+      camera.updateProjectionMatrix();
+      scene.fog.near = Math.max(50, dist * 1.6);
+      scene.fog.far = Math.max(100, dist * 3.2);
+    };
+    fitHouse();
     cameraRef.current = camera;
 
     // Renderer
@@ -149,12 +169,14 @@ export const IsometricView: React.FC<Props> = ({ layout, requirements, structura
 
     // Controls
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
-    controls.target.set(layout.plotWidthM / 2, 1.5, layout.plotDepthM / 2);
+    controls.target.copy(target);
     controls.enableDamping = true;
     controls.dampingFactor = 0.05;
     controls.maxPolarAngle = Math.PI / 2.1;
     controls.update();
     controlsRef.current = controls;
+    let touched = false; // once the person turns the model, a resize must not move it
+    controls.addEventListener('start', () => { touched = true; });
 
     // Build scene
     buildScene(scene, layout, requirements, { showFloor: 'all', cutaway: false });
@@ -172,7 +194,7 @@ export const IsometricView: React.FC<Props> = ({ layout, requirements, structura
       const w = container.clientWidth;
       const h = container.clientHeight;
       camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      if (touched) camera.updateProjectionMatrix(); else fitHouse();
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
@@ -330,7 +352,7 @@ export const IsometricView: React.FC<Props> = ({ layout, requirements, structura
               />
             </label>
             <div className="flex-1" />
-            <span className="text-xs text-gray-500">Drag to rotate • Scroll to zoom</span>
+            <span className="text-xs text-gray-500">Drag to turn • Pinch or scroll to zoom</span>
           </div>
           {/* 3D Canvas Container */}
           <div

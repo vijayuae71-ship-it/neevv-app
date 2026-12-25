@@ -108,7 +108,7 @@ const STATUS_ICONS: Record<ProjectStatus, IconType> = {
 };
 
 const STAT_COLORS = {
-  blue: { bg: 'bg-blue-50', border: 'border-blue-100', icon: 'text-blue-600', text: 'text-blue-900' },
+  blue: { bg: 'bg-sky-50', border: 'border-sky-100', icon: 'text-sky-600', text: 'text-sky-900' },
   emerald: { bg: 'bg-emerald-50', border: 'border-emerald-100', icon: 'text-emerald-600', text: 'text-emerald-900' },
   amber: { bg: 'bg-amber-50', border: 'border-amber-100', icon: 'text-amber-600', text: 'text-amber-900' },
   red: { bg: 'bg-red-50', border: 'border-red-100', icon: 'text-red-600', text: 'text-red-900' },
@@ -305,9 +305,9 @@ const IssueCard: React.FC<{
                   {issue.generatedValue}
                 </div>
               </div>
-              <div className="sm:col-span-2 bg-blue-50 border border-blue-200 rounded-lg p-2.5">
-                <div className="text-blue-600 uppercase tracking-wide text-[10px] font-bold mb-1">What you can do</div>
-                <div className="text-blue-800 font-medium break-words">{issue.suggestion}</div>
+              <div className="sm:col-span-2 bg-sky-50 border border-sky-200 rounded-lg p-2.5">
+                <div className="text-sky-600 uppercase tracking-wide text-[10px] font-bold mb-1">What you can do</div>
+                <div className="text-sky-800 font-medium break-words">{issue.suggestion}</div>
               </div>
             </div>
           </div>
