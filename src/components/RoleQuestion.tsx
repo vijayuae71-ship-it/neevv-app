@@ -36,6 +36,8 @@ export default function RoleQuestion() {
       .then(d => {
         if (cancelled) return;
         if (d.signedIn && d.role && goToSectionSite(d.section, edition)) return;
+        // The architect site is for architects only: it never asks.
+        if (edition === 'architect') { setNeeded(false); return; }
         setNeeded(!!d.signedIn && !d.role);
       })
       .catch(() => { if (!cancelled) setNeeded(false); });
