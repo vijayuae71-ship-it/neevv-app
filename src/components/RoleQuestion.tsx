@@ -124,3 +124,84 @@ export function RoleGate({ gate }: { gate: Gate }) {
     </div>
   );
 }
+
+/** "Change role" for the dashboard: shows the current answer and reopens the four choices. */
+export function ChangeRoleButton() {
+  const { user, loading } = useAuth();
+  const edition = useEdition();
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState<AccountRole | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (loading) return;
+    if (!user) {
+      const saved = window.localStorage.getItem(GUEST_ROLE_KEY);
+      setCurrent(ACCOUNT_ROLES.some(r => r.id === saved) ? (saved as AccountRole) : null);
+      return;
+    }
+    authFetch('/api/role').then(r => r.json()).then(d => {
+      setCurrent(ACCOUNT_ROLES.some(r => r.id === d.role) ? (d.role as AccountRole) : null);
+    }).catch(() => setCurrent(null));
+  }, [user, loading]);
+
+  const choose = async (role: AccountRole) => {
+    setError(null);
+    if (!user) {
+      window.localStorage.setItem(GUEST_ROLE_KEY, role);
+    } else {
+      setSaving(true);
+      try {
+        const res = await authFetch('/api/role', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role }) });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'Could not save your answer.');
+      } catch (e: any) {
+        setError(e?.message || 'Could not save your answer.');
+        setSaving(false);
+        return;
+      }
+      setSaving(false);
+    }
+    setCurrent(role);
+    setOpen(false);
+    const t = siteFor(sectionFor(role), edition);
+    if (t) window.location.replace(t);
+  };
+
+  const label = current ? ACCOUNT_ROLES.find(r => r.id === current)?.label : null;
+
+  return (
+    <>
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        {label && <span style={{ color: '#555' }}>Your answer: <b>{label}</b></span>}
+        <button type="button" onClick={() => setOpen(true)} style={{ border: '1px solid #ccc', borderRadius: 8, padding: '6px 12px', background: '#fff', cursor: 'pointer', fontWeight: 600 }}>
+          Change role
+        </button>
+      </span>
+      {open && (
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="change-role-title">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+            <h2 id="change-role-title" className="text-lg font-bold text-gray-900">Who are you?</h2>
+            <p className="mt-1 text-sm text-gray-500">This sets up the right workspace for you. You can change it later.</p>
+            <div className="mt-4 grid grid-cols-1 gap-2">
+              {ACCOUNT_ROLES.map(r => (
+                <button
+                  key={r.id}
+                  type="button"
+                  disabled={saving}
+                  onClick={() => choose(r.id)}
+                  className={`w-full rounded-lg border px-4 py-3 text-left text-sm font-semibold disabled:opacity-60 ${r.id === current ? 'border-green-700 bg-green-50 text-gray-900' : 'border-gray-300 text-gray-800 hover:bg-gray-50'}`}
+                >
+                  {r.label}{r.id === current ? ' (current)' : ''}
+                </button>
+              ))}
+            </div>
+            {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+            <button type="button" onClick={() => setOpen(false)} className="mt-3 w-full text-sm text-gray-600 py-2">Cancel</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
