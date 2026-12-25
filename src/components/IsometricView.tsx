@@ -279,7 +279,7 @@ export const IsometricView: React.FC<Props> = ({ layout, requirements, structura
       {viewMode === 'plan' && layout.plannerVersion ? (
         <div className="flex-1 overflow-auto space-y-3">
           <div className="bg-white border border-gray-200 rounded-lg p-2">
-            <PlanSketch layout={layout} facing={requirements.facing} />
+            <PlanSketch layout={layout} facing={requirements.facing} sheet />
           </div>
           <ProfessionalExport layout={layout} />
           <div className="text-[11px] text-gray-500 px-1">
