@@ -119,10 +119,10 @@ type Gate = ReturnType<typeof useRoleGate>;
 export function RoleGate({ gate }: { gate: Gate }) {
   const logo = <img src={BRAND_LOGO_URL} alt="neevv" className="h-8 mx-auto" />;
   if (gate.status !== 'ask') {
-    return <div className="min-h-screen flex items-center justify-center bg-white">{logo}</div>;
+    return <div className="min-h-screen flex items-center justify-center bg-sand">{logo}</div>;
   }
   return (
-    <div className="min-h-screen bg-white flex items-center justify-center p-4">
+    <div className="min-h-screen bg-sand flex items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl border border-gray-100" role="dialog" aria-modal="true" aria-labelledby="role-question-title">
         <div className="flex justify-center mb-4">{logo}</div>
         <h2 id="role-question-title" className="text-lg font-bold text-gray-900">Who are you?</h2>

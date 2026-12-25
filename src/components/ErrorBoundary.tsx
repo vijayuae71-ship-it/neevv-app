@@ -29,7 +29,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-white p-6">
+        <div className="min-h-screen flex items-center justify-center bg-sand p-6">
           <div className="max-w-md text-center space-y-4">
             <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mx-auto">
               <AlertTriangle size={32} className="text-red-500" />

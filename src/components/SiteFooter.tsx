@@ -10,7 +10,7 @@ export default function SiteFooter() {
   const edition = useEdition();
   const year = new Date().getFullYear();
   return (
-    <footer className="border-t border-gray-200 bg-white">
+    <footer className="border-t border-gray-200 bg-sand">
       <div className="max-w-6xl mx-auto px-5 md:px-10 py-10 grid gap-8 md:grid-cols-3 text-sm text-gray-600">
         <div className="space-y-3">
           {edition === 'architect' ? <StudioLogo /> : <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />}

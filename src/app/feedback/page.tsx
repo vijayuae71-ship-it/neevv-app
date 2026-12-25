@@ -52,7 +52,7 @@ export default function FeedbackPage() {
 
   if (submitted) {
     return (
-      <main className="min-h-screen bg-[#f5f5f5] px-4 py-10 sm:py-16">
+      <main className="min-h-screen bg-sand px-4 py-10 sm:py-16">
         <div className="mx-auto flex max-w-lg flex-col items-center rounded-2xl bg-white px-6 py-12 text-center shadow-sm sm:px-10">
           <img src={BRAND_LOGO_URL} alt="neevv" className="mb-10 h-10 w-auto object-contain" />
           <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#e8f0e8] text-3xl text-[#4f6f52]" aria-hidden="true">✓</div>
@@ -65,7 +65,7 @@ export default function FeedbackPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f5f5f5] px-4 py-8 sm:py-12">
+    <main className="min-h-screen bg-sand px-4 py-8 sm:py-12">
       <div className="mx-auto max-w-lg rounded-2xl bg-white px-5 py-7 shadow-sm sm:px-9 sm:py-9">
         <div className="mb-8 text-center">
           <img src={BRAND_LOGO_URL} alt="neevv" className="mx-auto mb-7 h-10 w-auto object-contain" />

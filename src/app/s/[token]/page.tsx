@@ -37,8 +37,8 @@ export default async function SharePage({ params }: { params: { token: string } 
   const planUri = s.planSvg ? 'data:image/svg+xml;base64,' + Buffer.from(s.planSvg).toString('base64') : '';
   const wa = phone ? `https://wa.me/91${phone}?text=${encodeURIComponent(`Hi ${s.pro?.businessName ?? ''}, I saw the design you shared (${s.title}). I would like to talk about it.`)}` : '';
   return (
-    <div className="min-h-screen bg-[#faf9f5] text-gray-900">
-      <header className="border-b border-gray-200 bg-white">
+    <div className="min-h-screen bg-sand text-gray-900">
+      <header className="border-b border-gray-200 bg-sand">
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-4">
           {s.pro?.logo && /* eslint-disable-next-line @next/next/no-img-element */ <img src={s.pro.logo} alt="" className="h-12 w-12 rounded-lg object-contain" />}
           <div className="min-w-0 flex-1">
@@ -118,7 +118,7 @@ export default async function SharePage({ params }: { params: { token: string } 
         <p className="text-xs text-gray-500">This is a preliminary design for discussion. It must be checked by a licensed professional and your local authority before building.</p>
       </main>
 
-      <footer className="border-t border-gray-200 bg-white py-6 text-center text-sm text-gray-500">
+      <footer className="border-t border-gray-200 bg-sand py-6 text-center text-sm text-gray-500">
         Made with <a href="https://neevv.in" className="font-semibold text-gray-800 underline">neevv</a>. Plan your own home free at neevv.in
       </footer>
     </div>

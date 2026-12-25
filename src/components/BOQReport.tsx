@@ -55,7 +55,7 @@ export const BOQReport: React.FC<Props> = ({ boq, layout, steelByDia }) => {
   });
 
   return (
-    <div className="flex flex-col h-full bg-white relative">
+    <div className="flex flex-col h-full bg-sand relative">
       {/* Tabs: one bar with a popup list, like the drawings "All sheets" */}
       <div className="relative">
         <div className="flex items-center gap-2 p-2 bg-gray-100 border-b border-gray-200">

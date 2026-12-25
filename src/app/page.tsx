@@ -506,7 +506,7 @@ function HomePageInner() {
     }
     // App mode light navbar
     return (
-      <div className="bg-white shadow-sm border-b border-gray-200 px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0 min-w-0">
+      <div className="bg-sand shadow-sm border-b border-gray-200 px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0 min-w-0">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             onClick={handleLogoClick}
@@ -652,7 +652,7 @@ const BRAND_GREEN = '#4f6f52';
   /* ============ DASHBOARD MODE ============ */
   if (mode === 'dashboard') {
     return (
-      <div className="flex flex-col h-screen bg-gray-50">
+      <div className="flex flex-col h-screen bg-sand">
         <Navbar showBack />
         <div className="flex-1 overflow-auto">
           {hasSavedProject && !resumeRequested && (
@@ -720,7 +720,7 @@ const BRAND_GREEN = '#4f6f52';
   if (mode === 'room_design') {
     if (step === 'interior' && selectedLayout && requirements) {
       return (
-        <div className="flex flex-col h-screen bg-white">
+        <div className="flex flex-col h-screen bg-sand">
           <Navbar showBack />
           <AppNav
             items={[
@@ -759,7 +759,7 @@ const BRAND_GREEN = '#4f6f52';
     ];
 
     return (
-      <div className="flex flex-col h-screen bg-white">
+      <div className="flex flex-col h-screen bg-sand">
         <Navbar showBack />
         <div className="flex-1 overflow-y-auto">
           <div className="max-w-2xl mx-auto px-4 py-8">
@@ -854,7 +854,7 @@ const BRAND_GREEN = '#4f6f52';
   /* ============ UPLOAD DRAWING MODE ============ */
   if (mode === 'upload_drawing') {
     return (
-      <div className="flex flex-col h-screen bg-white">
+      <div className="flex flex-col h-screen bg-sand">
         <Navbar showBack />
         <div className="flex-1 overflow-auto">
           <DrawingUpload onConversionComplete={handleUploadConversion} onBack={handleNewProject} />
@@ -889,7 +889,7 @@ const BRAND_GREEN = '#4f6f52';
     const officeHere = `Step ${officeIdx + 1} of ${officeSteps.length} · ${officeStepLabels[officeStep].replace(/^\S+\s/, '')}${officeStep === 'interior' ? ` · ${INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? ''}` : ''}`;
 
     return (
-      <div className="flex flex-col h-screen bg-white">
+      <div className="flex flex-col h-screen bg-sand">
         <Navbar showBack />
 
         {/* Office Project Context Bar */}
@@ -992,7 +992,7 @@ const BRAND_GREEN = '#4f6f52';
 
   /* ============ MAIN APP ============ */
   return (
-    <div className="flex flex-col h-screen bg-white">
+    <div className="flex flex-col h-screen bg-sand">
       <Navbar showBack />
 
 

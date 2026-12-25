@@ -166,7 +166,7 @@ export default function DrawingUpload({ onConversionComplete, onBack }: DrawingU
   /* ===================== RENDER ===================== */
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-8">
+    <div className="min-h-screen bg-sand p-4 md:p-8">
       {/* Header */}
       <div className="max-w-4xl mx-auto mb-6">
         <button onClick={onBack} className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-4">

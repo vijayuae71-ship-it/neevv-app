@@ -20,7 +20,7 @@ export const ARCHITECT_CHOOSER_ORDER = [4, 2, 1, 3, 0];
 
 export const ARCHITECT_COPY = {
   headline: 'Show your client a plan and a cost in the first meeting, in real time',
-  sub: 'Agree the plan and the budget before you start drafting. neevv studio turns the client’s plot and wish list into layouts, 3D and an itemised BOQ.',
+  sub: 'Agree the plan and the budget before you start drafting.',
   cta: 'Start a project',
 };
 

@@ -1,44 +1,34 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Check, IndianRupee, MessagesSquare, PencilRuler, Send } from 'lucide-react';
 import { ARCHITECT_COPY } from '@/utils/edition';
 import StudioMeeting from './StudioMeeting';
 
 // Every line here describes what the app does today. Firm details appear on the client link, not on the drawings.
 const WHY = [
-  ['Settle the brief in the first meeting', 'Type the plot and rooms while the client watches. The plan and the cost change as they decide.'],
-  ['Talk about cost before you draw', 'Every layout shows a cost range from its own quantities. If the budget and the brief do not match, you find out on day one.'],
-  ['Spend drafting hours on work that is agreed', 'Compare up to three layouts with the client first. Detail only the one they choose.'],
-  ['Look prepared under your own name', 'Send a link with your logo, colour and phone number. The client sees the plan, cost and pictures without an account.'],
+  { Icon: MessagesSquare, title: 'Settle the brief', text: 'The plan changes as the client talks' },
+  { Icon: IndianRupee, title: 'Agree the budget', text: 'A cost range on every layout' },
+  { Icon: PencilRuler, title: 'Draft what is agreed', text: 'Detail only the layout they choose' },
+  { Icon: Send, title: 'Look prepared', text: 'A client link with your own logo' },
 ];
+const MAKES = ['Layouts', '3D', 'Itemised BOQ'];
 const SCREENS = [
-  { id: 'brief', name: 'Brief', text: 'Plot, rooms and finish on one page. The plan and cost stay in view while you fill it in.', alt: 'The client brief with the live plan, Vastu score and cost beside it' },
-  { id: 'compare', name: 'Compare', text: 'Put the layouts side by side: area, Vastu score, checks and cost. Let the client choose.', alt: 'Two layouts side by side, each with its cost range, Vastu score and checks' },
-  { id: 'present', name: 'Present', text: 'The chosen plan and its cost on one screen, with 3D, interiors, drawings, Excel and the client link one tap away.', alt: 'The chosen plan beside its cost range and the share of each part of the work' },
+  { id: 'brief', name: 'Brief', text: 'One page, with the cost in view.', alt: 'The client brief with the live plan, Vastu score and cost beside it' },
+  { id: 'compare', name: 'Compare', text: 'Area, Vastu, checks and cost.', alt: 'Two layouts side by side, each with its cost range, Vastu score and checks' },
+  { id: 'present', name: 'Present', text: 'Plan and cost, ready to share.', alt: 'The chosen plan beside its cost range and the share of each part of the work' },
+  { id: 'working-plan', name: 'Drawings', text: '25 draft sheets and the BOQ in Excel. CAD files after a registration check.', alt: 'A dimensioned ground floor working plan with room area schedule and title block' },
 ];
-const TAKE_AWAY = [
-  ['Architecture', 'Working plan, site plan, elevations, sections, door and window schedule'],
-  ['Structure', 'Foundation, columns, beams and slab, staircase, bar bending schedule'],
-  ['Services and finishes', 'Electrical, plumbing, water tank, tiling, waterproofing'],
-  ['BOQ in Excel', 'Itemised, with rates you can change'],
-  ['CAD files', 'DXF and IFC, once we have checked your registration'],
-];
-const SPLIT = [
-  { title: 'neevv does the first pass', items: ['Fits rooms to the plot and setbacks', 'Checks room sizes against NBC 2016 guidance', 'Scores Vastu', 'Counts quantities and applies rates'] },
-  { title: 'You decide', items: ['Which layout is right for this client', 'Local bylaws, site conditions and approvals', 'The design, the details and the materials', 'What is signed and issued'] },
-];
-const QUESTIONS = [
-  ['Can I build from these drawings?', 'No. They are preliminary drafts. A licensed architect and engineer must review and complete them before construction.'],
-  ['Can I use my own rates?', 'Yes. Change any material or labour rate and the BOQ follows. The starting rates are indicative market prices.'],
-  ['Can I start from a plan I already have?', 'Yes. Upload the drawing, correct what was read from it, and carry on from there.'],
-  ['Does it replace my CAD work?', 'No. It covers the stage before it. Approved professionals can download DXF and IFC and carry on in their own software.'],
-  ['What does it cost?', 'It is free during beta.'],
+const QUESTIONS: [string, string[]][] = [
+  ['What stays my decision?', ['The layout, design, details and materials', 'Local bylaws and approvals', 'What is signed and issued']],
+  ['Can I build from these drawings?', ['No, they are preliminary drafts', 'A licensed architect and engineer must review and complete them']],
+  ['Can I use my own rates?', ['Yes, change any material or labour rate', 'Starting rates are indicative market prices']],
+  ['Can I start from a plan I already have?', ['Yes, upload the drawing', 'Correct what was read from it and carry on']],
 ];
 
 const WRAP = 'mx-auto max-w-6xl px-5 md:px-10';
-const SECTION = 'scroll-mt-14 py-14 md:py-20';
-const H2 = 'text-balance text-[28px] font-extrabold leading-tight md:text-[38px]';
+const SECTION = 'scroll-mt-14 py-10 md:py-16';
+const H2 = 'text-balance text-[27px] font-extrabold leading-tight md:text-[36px]';
 const FRAME = 'overflow-hidden rounded-xl border border-studio-line bg-white';
 
 /** One real screen at a time: the laptop view on wide screens, the phone view on phones, so the text stays readable. */
@@ -47,19 +37,23 @@ function Screens() {
   const s = SCREENS[at];
   return (
     <div className="mt-6">
-      <div role="group" aria-label="Choose a screen" className="grid grid-cols-3 gap-1 rounded-xl bg-white/70 p-1 md:max-w-md">
+      <div role="group" aria-label="Choose a screen" className="grid grid-cols-4 gap-1 rounded-xl bg-white/70 p-1 md:max-w-xl">
         {SCREENS.map((x, i) => (
           <button key={x.id} type="button" aria-pressed={i === at} onClick={() => setAt(i)}
-            className={`min-h-11 rounded-lg text-base font-semibold ${i === at ? 'bg-studio-brand text-white' : 'text-studio-ink hover:bg-white'}`}>{x.name}</button>
+            className={`min-h-11 rounded-lg text-[15px] font-semibold ${i === at ? 'bg-studio-brand text-white' : 'text-studio-ink hover:bg-white'}`}>{x.name}</button>
         ))}
       </div>
-      <p className="mt-4 max-w-[40em] md:min-h-14" aria-live="polite">{s.text}</p>
-      <div className={`${FRAME} mx-auto mt-5 max-w-[390px] md:max-w-none`}>
-        <picture key={s.id}>
-          <source media="(min-width: 768px)" srcSet={`/studio/${s.id}-wide.webp`} width={1920} height={1125} />
-          <img src={`/studio/${s.id}.webp`} width={780} height={1688} alt={s.alt} className="block h-auto w-full" />
-        </picture>
-      </div>
+      <p className="mt-3 max-w-[40em]" aria-live="polite">{s.text}</p>
+      {s.id === 'working-plan' ? (
+        <div className={`${FRAME} mx-auto mt-4 max-w-[780px]`}><img src="/studio/working-plan.webp" width={780} height={528} alt={s.alt} className="block h-auto w-full" /></div>
+      ) : (
+        <div className={`${FRAME} mx-auto mt-4 max-w-[390px] md:max-w-none`}>
+          <picture key={s.id}>
+            <source media="(min-width: 768px)" srcSet={`/studio/${s.id}-wide.webp`} width={1920} height={1125} />
+            <img src={`/studio/${s.id}.webp`} width={780} height={1688} alt={s.alt} className="block aspect-square w-full object-cover object-bottom md:aspect-auto md:h-auto" />
+          </picture>
+        </div>
+      )}
     </div>
   );
 }
@@ -68,17 +62,20 @@ function Screens() {
 export default function StudioPage({ onStart }: { onStart: () => void }) {
   return (
     <div className="text-[17px] leading-relaxed text-studio-body [&_h1]:text-studio-ink [&_h2]:text-studio-ink [&_h3]:text-studio-ink">
-      <section className="relative overflow-hidden bg-studio-sand">
+      <section className="relative overflow-hidden bg-sand">
         {/* phones: the photo sits above the words; wide screens: it fills the right half */}
-        <div className="aspect-[8/7] md:absolute md:inset-y-0 md:right-0 md:aspect-auto md:w-[48%]">
+        <div className="aspect-[5/4] md:absolute md:inset-y-0 md:right-0 md:aspect-auto md:w-[48%]">
           <img src="/studio/hero-meeting.webp" width={1600} height={1397} fetchPriority="high" alt="An architect shows a client a floor plan on a tablet at a studio desk" className="h-full w-full object-cover object-[65%_30%]" />
         </div>
         <div className={`${WRAP} relative pb-11 pt-6 md:flex md:min-h-[560px] md:items-center md:py-14 lg:min-h-[620px]`}>
           <div className="md:max-w-[46%]">
             <h1 className="text-balance text-[35px] font-extrabold leading-[1.12] md:text-[32px] lg:text-[46px]">{ARCHITECT_COPY.headline}</h1>
             <p className="mt-4 max-w-[34em]">{ARCHITECT_COPY.sub}</p>
+            <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-semibold text-studio-ink">
+              {MAKES.map((x) => <li key={x} className="inline-flex items-center gap-1.5"><Check aria-hidden="true" className="h-4 w-4 text-studio-brass" />{x}</li>)}
+            </ul>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row md:flex-col lg:flex-row">
-              <button data-cta onClick={onStart} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-studio-brand px-6 text-base font-semibold text-white hover:bg-studio-ink">
+              <button data-cta onClick={onStart} className="hidden min-h-12 items-center justify-center gap-2 rounded-lg bg-studio-brand px-6 text-base font-semibold text-white hover:bg-studio-ink md:inline-flex">
                 {ARCHITECT_COPY.cta} <ArrowRight className="h-4 w-4" />
               </button>
               <a href="#try" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-studio-brand bg-white px-6 text-base font-semibold text-studio-ink hover:border-studio-ink">Try a client meeting</a>
@@ -88,79 +85,48 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
         </div>
       </section>
 
-      <section id="try" className={`${SECTION} bg-studio-cream`}>
+      <section id="try" className={`${SECTION} bg-sand`}>
         <div className={`${WRAP} grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] lg:items-center lg:gap-14`}>
           <div>
             <h2 className={H2}>The client asks. The plan answers.</h2>
-            <p className="mt-2.5 max-w-[34em]">This is the real planner, not a picture. Tap what a client might say and watch the plan and the cost change.</p>
           </div>
           <StudioMeeting onStart={onStart} />
         </div>
       </section>
 
-      <section id="why" className={SECTION}>
+      <section id="why" className={`${SECTION} bg-sand`}>
         <div className={WRAP}>
           <h2 className={H2}>Why use neevv in your practice</h2>
-          <div className="mt-6 grid md:grid-cols-2 md:gap-x-14">
-            {WHY.map(([title, text]) => (
-              <div key={title} className="border-t border-studio-line py-5"><h3 className="text-[19px] font-bold leading-snug">{title}</h3><p className="mt-1.5">{text}</p></div>
+          <ul className="mt-5 grid gap-5 md:mt-8 md:grid-cols-4 md:gap-8">
+            {WHY.map(({ Icon, title, text }) => (
+              <li key={title} className="flex items-start gap-4 md:flex-col md:gap-3">
+                <Icon aria-hidden="true" strokeWidth={1.75} className="mt-0.5 h-7 w-7 shrink-0 text-studio-brass" />
+                <div><h3 className="text-lg font-bold leading-snug">{title}</h3><p className="text-base leading-snug">{text}</p></div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
 
-      <section id="how-it-works" className={`${SECTION} bg-studio-sky`}>
+      <section id="how-it-works" className={`${SECTION} bg-sand`}>
         <div className={WRAP}>
-          <h2 className={H2}>Three screens take you from brief to client</h2>
+          <h2 className={H2}>From brief to drawings, in four screens</h2>
           <Screens />
         </div>
       </section>
 
-      <section id="take-away" className={SECTION}>
-        <div className={`${WRAP} grid gap-7 lg:grid-cols-[1fr_1.15fr] lg:items-center lg:gap-14`}>
-          <div>
-            <h2 className={H2}>What you take away</h2>
-            <p className="mt-2.5">25 sheets for a home, all from the layout your client chose. Every one is a draft for your review.</p>
-            <dl className="mt-5">
-              {TAKE_AWAY.map(([title, text]) => (
-                <div key={title} className="border-t border-studio-line py-3.5"><dt className="font-bold text-studio-ink">{title}</dt><dd>{text}</dd></div>
-              ))}
-            </dl>
-          </div>
-          <div className={FRAME}><img src="/studio/working-plan.webp" width={780} height={528} loading="lazy" alt="A dimensioned ground floor working plan with room area schedule and title block" className="block h-auto w-full" /></div>
-        </div>
-      </section>
-
-      <section className={`${SECTION} bg-studio-cream`}>
+      <section id="questions" className={`${SECTION} bg-sand`}>
         <div className={WRAP}>
-          <h2 className={H2}>You stay the architect</h2>
-          <div className="mt-6 grid gap-7 md:grid-cols-2 md:gap-14">
-            {SPLIT.map((col) => (
-              <div key={col.title}><h3 className="text-[19px] font-bold">{col.title}</h3><ul className="mt-2 list-disc space-y-2 pl-5">{col.items.map((x) => <li key={x}>{x}</li>)}</ul></div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className={SECTION}>
-        <div className={WRAP}>
-          <h2 className={H2}>Before you try it</h2>
+          <h2 className={H2}>Common questions</h2>
           <div className="mt-5 border-b border-studio-line">
-            {QUESTIONS.map(([q, a], i) => (
-              <details key={q} open={i === 0} className="border-t border-studio-line">
-                <summary className="cursor-pointer py-4 font-bold text-studio-ink">{q}</summary>
-                <p className="max-w-[44em] pb-5">{a}</p>
+            {QUESTIONS.map(([q, a]) => (
+              <details key={q} className="border-t border-studio-line">
+                <summary className="cursor-pointer py-3 font-bold text-studio-ink">{q}</summary>
+                <ul className="list-disc space-y-1 pb-4 pl-9 text-base">{a.map((x) => <li key={x}>{x}</li>)}</ul>
               </details>
             ))}
           </div>
-        </div>
-      </section>
-
-      <section className={`${SECTION} bg-studio-sand text-center`}>
-        <div className={WRAP}>
-          <h2 className={H2}>Try it on your next client’s plot</h2>
-          <p className="mx-auto mb-6 mt-2.5 max-w-[34em]">Built by a construction professional with 25+ years on sites, in materials and in project supervision.</p>
-          <button onClick={onStart} className="inline-flex min-h-12 items-center rounded-lg bg-studio-brand px-6 text-base font-semibold text-white hover:bg-studio-ink">{ARCHITECT_COPY.cta}</button>
+          <p className="mt-6">Built by a construction professional with 25+ years’ experience.</p>
         </div>
       </section>
     </div>

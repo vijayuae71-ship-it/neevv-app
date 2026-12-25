@@ -10,15 +10,24 @@
   --font-display: "Bricolage Grotesque Variable", "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
-/* neevv studio's own colours, taken from its hero photo: sand wall, brass lamp, soft blue. Used as bg-studio-sand and so on. */
+/* The page background on both sites is sand. Panels on it are cream, cards and drawing sheets stay white,
+   and the light greys are warmed so lines and small text still read on sand. */
+@theme {
+  --color-sand: #f1eadf;
+  --color-gray-50: #faf7f1;
+  --color-gray-100: #f8f4ec;
+  --color-gray-200: #ddd3c3;
+  --color-gray-400: #646a74;
+  --color-gray-500: #5a616c;
+}
+
+/* neevv studio's own colours, taken from its hero photo: sand wall, brass lamp, soft blue. Used as bg-studio-brand and so on. */
 @theme {
   --color-studio-ink: #24384d;
   --color-studio-body: #44525f;
   --color-studio-mute: #5b6670;
   --color-studio-brand: #3f6184;
   --color-studio-brass: #946519;
-  --color-studio-sand: #f1eadf;
-  --color-studio-cream: #faf7f1;
   --color-studio-sky: #dfe8ef;
   --color-studio-line: #ddd3c3;
 }

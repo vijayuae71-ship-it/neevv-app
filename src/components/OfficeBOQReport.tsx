@@ -75,7 +75,7 @@ export function OfficeBOQReport({ layout, officeReq }: Props) {
   };
 
   return (
-    <div className="min-h-full bg-white text-gray-900">
+    <div className="min-h-full bg-sand text-gray-900">
       <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">

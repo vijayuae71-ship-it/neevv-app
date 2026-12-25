@@ -489,7 +489,7 @@ export const OfficeWorkingDrawings: React.FC<Props> = ({ layout, officeReq }) =>
   const generatedCount = useMemo(() => Object.keys(images).length, [images]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', backgroundColor: '#ffffff' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', width: '100%', backgroundColor: '#f1eadf' }}>
       {/* Header */}
       <div
         style={{
