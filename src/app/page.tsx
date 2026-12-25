@@ -6,6 +6,7 @@ import { STEPS, STUDIO_STEPS, STAGES, stageOf } from '@/components/StepIndicator
 import { RoleGate, useRoleGate } from '@/components/RoleQuestion';
 import { useEdition } from '@/hooks/useEdition';
 import AppNav, { type NavItem, type NavMove } from '@/components/AppNav';
+import StudioFrame, { FrameAction, type MenuLink } from '@/components/StudioFrame';
 import { RequirementForm } from '@/components/RequirementForm';
 import { LayoutSelector } from '@/components/LayoutSelector';
 
@@ -590,7 +591,18 @@ function HomePageInner() {
     );
   };
 
-const BRAND_GREEN = '#4f6f52';
+  /* neevv studio: everything besides the steps, listed under them */
+  const studioLinks: MenuLink[] = [
+    { label: 'My projects', onSelect: () => setMode('dashboard') },
+    ...(user ? [{ label: autoSaving ? 'Saving…' : 'Save', onSelect: () => { handleSave(); }, disabled: autoSaving }] : []),
+    ...(!authLoading && (!user || user.isAnonymous) ? [{ label: 'Sign in with Google', onSelect: () => { signInWithGoogle().catch(() => {}); } }] : []),
+    { label: 'New project', onSelect: () => { if (window.confirm('Start a new project? Current progress will be saved until you begin a new one.')) handleNewProject(); } },
+    ...(selectedLayout ? [{ label: 'Print this page', onSelect: () => { analytics.pdfExported('full_project'); setTimeout(() => window.print(), 100); } }] : []),
+    { label: 'Send feedback', onSelect: () => { window.location.href = '/feedback'; } },
+    ...(user && !user.isAnonymous ? [{ label: 'Sign out', onSelect: () => { signOut(); } }] : []),
+  ];
+
+  const BRAND_GREEN = '#4f6f52';
   const BRAND_ACCENT = '#E86C2C';
 
   /* ============ LANDING PAGE ============ */
@@ -909,20 +921,7 @@ const BRAND_GREEN = '#4f6f52';
       return { label: officeStepLabels[to].replace(/^\S+\s/, ''), go: () => { if (to === 'interior') setInteriorTab(INTERIOR_TABS[dir > 0 ? 0 : INTERIOR_TABS.length - 1].id); setOfficeStep(to); } };
     };
 
-    return (
-      <div className="flex flex-col h-screen bg-sand">
-        <Navbar showBack />
-
-        {/* Office Project Context Bar */}
-        {officeRequirements && officeStep !== 'requirements' && (
-          <div className="bg-gray-50 border-b border-gray-200 px-4 py-1.5 text-center">
-            <span className="text-xs text-gray-500">
-              🏢 {officeRequirements.companyName || 'Office'} • {officeRequirements.plotWidthFt}×{officeRequirements.plotDepthFt} ft • {officeRequirements.facing}-Facing • {officeRequirements.employeeCount} employees • {officeRequirements.floors.length === 1 ? 'Single Floor' : `${officeRequirements.floors.length} Floors`}
-            </span>
-          </div>
-        )}
-
-        <AppNav items={officeNavItems} onSelect={handleOfficeNav} here={officeHere} context={`Step ${officeIdx + 1} of ${officeSteps.length}`} back={officeMove(-1)} next={officeMove(1)}>
+    const officeScreen = (
         <div ref={stepAreaRef} className="flex-1 overflow-y-auto">
           {officeStep === 'requirements' && (
             <OfficeRequirementForm
@@ -989,6 +988,27 @@ const BRAND_GREEN = '#4f6f52';
             </div>
           )}
         </div>
+    );
+    if (studio) return (
+      <StudioFrame title={officeRequirements?.companyName || 'New office'} items={officeNavItems} onSelect={handleOfficeNav} back={officeMove(-1)} next={officeMove(1)} links={studioLinks} onHome={handleLogoClick}>
+        {officeScreen}
+      </StudioFrame>
+    );
+    return (
+      <div className="flex flex-col h-screen bg-sand">
+        <Navbar showBack />
+
+        {/* Office Project Context Bar */}
+        {officeRequirements && officeStep !== 'requirements' && (
+          <div className="bg-gray-50 border-b border-gray-200 px-4 py-1.5 text-center">
+            <span className="text-xs text-gray-500">
+              🏢 {officeRequirements.companyName || 'Office'} • {officeRequirements.plotWidthFt}×{officeRequirements.plotDepthFt} ft • {officeRequirements.facing}-Facing • {officeRequirements.employeeCount} employees • {officeRequirements.floors.length === 1 ? 'Single Floor' : `${officeRequirements.floors.length} Floors`}
+            </span>
+          </div>
+        )}
+
+        <AppNav items={officeNavItems} onSelect={handleOfficeNav} here={officeHere} context={`Step ${officeIdx + 1} of ${officeSteps.length}`} back={officeMove(-1)} next={officeMove(1)}>
+        {officeScreen}
         </AppNav>
       </div>
     );
@@ -996,12 +1016,14 @@ const BRAND_GREEN = '#4f6f52';
 
   const projectLineText = requirements ? `${requirements.plotWidthFt}×${requirements.plotDepthFt} ft • ${requirements.facing}-Facing • ${requirements.bedroomsTotal ?? (requirements.floors.reduce((s: number, f: any) => s + (f.bedrooms || 0), 0) || 2)} BHK` : undefined;
   /* the left menu: one entry per step, with the Interior tabs under Interior */
-  const steps = studio ? STUDIO_STEPS : STEPS;
+  const steps: { id: AppStep; label: string; group?: string }[] = studio ? STUDIO_STEPS : STEPS;
   const stepIndex = Math.max(0, steps.findIndex(x => x.id === step));
   const navItems: NavItem[] = steps.map((x, i) => ({
     id: x.id,
     label: x.label,
-    state: x.id === step ? 'current' : !canNavigate(x.id) ? 'locked' : i < stepIndex ? 'done' : 'open',
+    group: x.group,
+    // studio: only the brief and the layout are ever finished; the other screens are opened as needed
+    state: x.id === step ? 'current' : !canNavigate(x.id) ? 'locked' : i < stepIndex && (!studio || i < 2) ? 'done' : 'open',
     children: x.id === 'interior' ? INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
   }));
   const handleNavSelect = (id: string, childId?: string) => {
@@ -1020,25 +1042,15 @@ const BRAND_GREEN = '#4f6f52';
   const flat = mode === 'interior_only' && selectedLayout !== null;
   const flatDesign = flat && step === 'interior'; // otherwise the flat's form, reopened
 
-  /* ============ MAIN APP ============ */
-  return (
-    <div className="flex flex-col h-screen bg-sand">
-      <Navbar showBack />
+  const shellItems: NavItem[] = flat ? [
+    { id: 'flat', label: 'Flat and rooms', state: flatDesign ? 'done' : 'current' },
+    { id: 'interior', label: 'Design your flat', state: flatDesign ? 'current' : 'open', children: INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) },
+  ] : mode === 'new_build' ? navItems : [];
+  const shellSelect = flat ? (id: string, childId?: string) => { if (childId) setInteriorTab(childId as InteriorTab); setStep(id === 'flat' ? 'requirements' : 'interior'); } : handleNavSelect;
+  const shellBack = flat ? flatDesign ? (tabMove(-1) ?? { label: 'Flat and rooms', go: () => setStep('requirements') }) : undefined : stepMove(-1);
+  const shellNext = flat ? (flatDesign ? tabMove(1) : { label: 'Design your flat', go: () => setStep('interior') }) : stepMove(1);
 
-
-      {/* Steps: a left panel on laptops, a menu on phones (new build only) */}
-      <AppNav
-        enabled={mode === 'new_build' || flat}
-        items={flat ? [
-          { id: 'flat', label: 'Flat and rooms', state: flatDesign ? 'done' : 'current' },
-          { id: 'interior', label: 'Design your flat', state: flatDesign ? 'current' : 'open', children: INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) },
-        ] : navItems}
-        onSelect={flat ? (id, childId) => { if (childId) setInteriorTab(childId as InteriorTab); setStep(id === 'flat' ? 'requirements' : 'interior'); } : handleNavSelect}
-        here={flat && !flatDesign ? 'Flat and rooms' : navHere}
-        context={flat ? `Step ${flatDesign ? 2 : 1} of 2` : navContext}
-        back={flat ? flatDesign ? (tabMove(-1) ?? { label: 'Flat and rooms', go: () => setStep('requirements') }) : undefined : stepMove(-1)}
-        next={flat ? (flatDesign ? tabMove(1) : { label: 'Design your flat', go: () => setStep('interior') }) : stepMove(1)}
-      >
+  const screen = (
       <div ref={stepAreaRef} className="flex-1 overflow-y-auto">
         {/* NEW BUILD MODE */}
         {mode === 'new_build' && (
@@ -1107,6 +1119,34 @@ const BRAND_GREEN = '#4f6f52';
           <InteriorDesign layout={selectedLayout} requirements={requirements} tab={interiorTab} onTabChange={setInteriorTab} />
         )}
       </div>
+  );
+
+  /* ============ MAIN APP ============ */
+  if (studio) return (
+    <StudioFrame
+      title={requirements?.projectName || (mode === 'interior_only' ? 'Flat interiors' : 'New project')}
+      items={shellItems} onSelect={shellSelect} back={shellBack} next={shellNext}
+      hint={mode === 'new_build' && !motherLayoutLocked ? 'The rest opens once a layout is chosen.' : undefined}
+      links={studioLinks} onHome={handleLogoClick}
+    >
+      {screen}
+    </StudioFrame>
+  );
+  return (
+    <div className="flex flex-col h-screen bg-sand">
+      <Navbar showBack />
+
+      {/* Steps: a left panel on laptops, a menu on phones (new build only) */}
+      <AppNav
+        enabled={mode === 'new_build' || flat}
+        items={shellItems}
+        onSelect={shellSelect}
+        here={flat && !flatDesign ? 'Flat and rooms' : navHere}
+        context={flat ? `Step ${flatDesign ? 2 : 1} of 2` : navContext}
+        back={shellBack}
+        next={shellNext}
+      >
+        {screen}
       </AppNav>
     </div>
   );

@@ -7,6 +7,8 @@ export type NavItem = {
   id: string;
   label: string;
   icon?: React.ReactNode;
+  /** neevv studio: the heading this step sits under */
+  group?: string;
   /** done: finished; current: where you are; open: can be opened; locked: not available yet */
   state: 'done' | 'current' | 'open' | 'locked';
   /** shown under this item while it is the current one (e.g. the Interior tabs) */

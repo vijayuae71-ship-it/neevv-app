@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useDeferredValue, useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo } from 'react';
 import type { CustomRateSheet, Layout, ProjectRequirements } from '@/types';
 import { generateLayoutsDetailed } from '@/utils/layoutGenerator';
-import { estimateLayoutCost, formatCostRange } from '@/utils/projectEstimate';
+import { estimateLayoutCost } from '@/utils/projectEstimate';
 import { PlanSketch } from './PlanSketch';
 
 export type LivePlan = { layouts: Layout[]; costs: (number | null)[]; verdict: string; reasons: string[]; cost: number | null };
@@ -26,42 +26,23 @@ export function useLivePlan(req: ProjectRequirements | null, customRates?: Custo
   }, [key, customRates]);
 }
 
-/** The first plan that fits the brief, with a switch to the others. */
+/** The first plan that fits the brief, drawn again as the client answers. */
 export default function StudioLivePlan({ live, facing, vastu }: { live: LivePlan; facing: string; vastu: boolean }) {
-  const [pick, setPick] = useState(0);
-  const i = Math.min(pick, live.layouts.length - 1);
-  const layout = live.layouts[i];
+  const layout = live.layouts[0];
   if (!layout) {
     return (
-      <div className="rounded-lg border border-gray-300 bg-white p-6 text-sm text-gray-700">
-        <p className="font-semibold text-studio-ink">No plan for this brief yet</p>
-        <p className="mt-1">{live.verdict || 'Check the plot size, FSI and setbacks.'}</p>
+      <section aria-label="Live plan" className="min-w-0 flex-1 px-4 py-6 md:px-7 lg:sticky lg:top-0 lg:self-start">
+        <h2 className="text-xl font-bold">No plan for this brief yet</h2>
+        <p className="mt-1 text-studio-body">{live.verdict || 'Check the plot size, FSI and setbacks.'}</p>
         {live.reasons.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{live.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
-      </div>
+      </section>
     );
   }
-  const cost = live.costs[i];
-  const facts: [string, string][] = [
-    ['Built-up', `${layout.builtUpAreaSqFt.toLocaleString('en-IN')} sq ft`],
-    ...(vastu ? [['Vastu', `${layout.vastuScore}%`] as [string, string]] : []),
-    ['Estimated cost', cost ? formatCostRange(cost) : 'Not available'],
-  ];
+  const floors = layout.floors.length;
   return (
-    <section aria-label="Live plan" className="overflow-hidden rounded-lg border border-gray-300 bg-white">
-      {live.layouts.length > 1 && (
-        <div className="flex border-b border-gray-200">
-          {live.layouts.map((l, n) => (
-            <button key={n} type="button" aria-pressed={n === i} onClick={() => setPick(n)}
-              className={`min-h-11 flex-1 text-sm font-semibold ${n === i ? 'border-b-2 border-studio-brand text-studio-ink' : 'text-gray-600'}`}>Layout {String.fromCharCode(65 + n)}</button>
-          ))}
-        </div>
-      )}
-      <div className="p-3"><PlanSketch layout={layout} facing={facing} compact /></div>
-      <div className="flex flex-wrap justify-between gap-x-6 gap-y-3 border-t border-gray-200 px-4 py-3">
-        {facts.map(([label, value]) => (
-          <div key={label}><div className="text-xs text-gray-600">{label}</div><div className="font-bold text-studio-ink">{value}</div></div>
-        ))}
-      </div>
+    <section aria-label="Live plan" className="min-w-0 flex-1 px-4 py-6 md:px-7 lg:sticky lg:top-0 lg:self-start">
+      <PlanSketch layout={layout} facing={facing} />
+      <p className="mt-5 border-t border-studio-line pt-4" aria-live="polite">{layout.builtUpAreaSqFt.toLocaleString('en-IN')} sq ft built-up on {floors === 1 ? 'one floor' : floors === 2 ? 'two floors' : `${floors} floors`}.{vastu && ` Vastu ${layout.vastuScore}%.`}</p>
     </section>
   );
 }

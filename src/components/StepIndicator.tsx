@@ -22,11 +22,18 @@ export const STEPS: { id: AppStep; label: string; short: string; icon: React.Rea
   { id: 'interior', label: 'Interior', short: 'Interior', icon: <Palette size={14} /> },
 ];
 
-/** neevv studio: the same steps, with a client-ready Present screen after the layout is chosen. */
-export const STUDIO_STEPS: typeof STEPS = STEPS.flatMap((s) =>
-  s.id === 'requirements' ? [{ ...s, label: 'Brief' }]
-    : s.id === 'layouts' ? [s, { id: 'present' as AppStep, label: 'Present', short: 'Present', icon: <Box size={14} /> }]
-    : s.id === 'verification' ? [{ ...s, label: 'Checks' }] : [s]);
+/** neevv studio: the same steps with a client-ready Present screen, grouped by what the architect is doing. */
+export const STUDIO_STEPS: { id: AppStep; label: string; group: string }[] = [
+  { id: 'requirements', label: 'Brief', group: 'Agree with client' },
+  { id: 'layouts', label: 'Layouts', group: 'Agree with client' },
+  { id: 'present', label: 'Present', group: 'Agree with client' },
+  { id: 'isometric', label: '3D view', group: 'Develop' },
+  { id: 'working', label: 'Drawings', group: 'Develop' },
+  { id: 'interior', label: 'Interior', group: 'Develop' },
+  { id: 'rates', label: 'Rates', group: 'Cost and check' },
+  { id: 'boq', label: 'BOQ and cost', group: 'Cost and check' },
+  { id: 'verification', label: 'Checks', group: 'Cost and check' },
+];
 
 /** The four stages the landing page promises. Each stage groups app steps. */
 export const STAGES: { label: string; steps: AppStep[] }[] = [
