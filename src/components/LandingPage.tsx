@@ -9,6 +9,7 @@ import { ARCHITECT_COPY, ARCHITECT_CHOOSER_ORDER } from '@/utils/edition';
 import { BRAND_LOGO_URL } from '@/utils/brand';
 import PlanRises from './PlanRises';
 import SiteFooter from './SiteFooter';
+import { wordingFor } from '@/utils/wording';
 
 /* Scroll-reveal */
 function useRevealOnScroll() {
@@ -216,7 +217,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button aria-label="Close menu" onClick={() => setMenuOpen(false)} className="h-10 w-10 flex items-center justify-center rounded-lg border border-gray-200 text-gray-700 text-xl leading-none">×</button>
           </div>
           <nav className="flex-1 overflow-y-auto px-5 py-4 text-lg font-medium text-gray-900">
-            {[['#showcase', 'Showcase'], ['#how-it-works', 'How it works'], ['#deliverables', 'What you get'], ['/blog', 'Blog'], edition === 'architect' ? ['https://neevv.in', 'For homeowners'] : ['https://architects.neevv.in', 'For architects & interior designers']].map(([href, label]) => (
+            {[['#showcase', 'Showcase'], ['#how-it-works', 'How it works'], ['#deliverables', 'What you get'], ['/blog', 'Blog'], edition === 'architect' ? ['https://neevv.in', 'For homeowners'] : ['https://neevv.in/architects', 'For architects & interior designers']].map(([href, label]) => (
               <a key={label} href={href} onClick={() => setMenuOpen(false)} className="block py-4 border-b border-gray-100">{label}</a>
             ))}
             <button onClick={() => { setMenuOpen(false); onDashboardClick(); }} className="block w-full text-left py-4 border-b border-gray-100">My Projects</button>
@@ -232,25 +233,41 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <section ref={heroRef} className="relative overflow-hidden md:min-h-[680px] flex flex-col md:flex-row md:items-center bg-white">
           {/* House image — right side only on desktop, behind text on mobile */}
           <div className="absolute inset-0" aria-hidden="true">
-            <video
-              src="/landing/final-timelapse.mp4"
-              poster="/hero-poster.jpg"
-              className="absolute right-0 top-0 h-full w-[65%] object-cover object-center hidden md:block"
-              autoPlay muted loop playsInline preload="metadata"
-              aria-label="Timelapse from foundation to a furnished, lit home"
-            />
+            {edition === 'architect' ? (
+              <img
+                src="/showcase/elevation.jpg"
+                alt="Front elevation drawing"
+                className="absolute right-0 top-0 h-full w-[65%] object-contain object-center bg-white hidden md:block"
+              />
+            ) : (
+              <video
+                src="/landing/final-timelapse.mp4"
+                poster="/hero-poster.jpg"
+                className="absolute right-0 top-0 h-full w-[65%] object-cover object-center hidden md:block"
+                autoPlay muted loop playsInline preload="metadata"
+                aria-label="Timelapse from foundation to a furnished, lit home"
+              />
+            )}
 
             {/* Desktop: white fade from left over image */}
             <div className="hidden md:block absolute inset-0" style={{ background: 'linear-gradient(90deg, #ffffff 38%, rgba(255,255,255,0.95) 45%, rgba(255,255,255,0.7) 55%, rgba(255,255,255,0.15) 70%, transparent 85%)' }} />
           </div>
           {/* phones: the house sits above the words, clear and uncovered */}
-          <video
-            src="/landing/final-timelapse.mp4"
-            poster="/hero-poster.jpg"
-            className="md:hidden w-full h-56 object-cover object-center"
-            autoPlay muted loop playsInline preload="metadata"
-            aria-label="Timelapse from foundation to a furnished, lit home"
-          />
+          {edition === 'architect' ? (
+            <img
+              src="/showcase/elevation.jpg"
+              alt="Front elevation drawing"
+              className="md:hidden w-full h-56 object-contain object-center bg-white"
+            />
+          ) : (
+            <video
+              src="/landing/final-timelapse.mp4"
+              poster="/hero-poster.jpg"
+              className="md:hidden w-full h-56 object-cover object-center"
+              autoPlay muted loop playsInline preload="metadata"
+              aria-label="Timelapse from foundation to a furnished, lit home"
+            />
+          )}
           <div className="relative z-10 w-full max-w-7xl mx-auto px-5 md:px-10 py-8 md:py-24">
             <div className="max-w-2xl">
               <Reveal instant>
@@ -310,10 +327,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {/* DESIGN YOUR SPACE — one entry point; the chooser lists the five flows */}
         <section className="py-12 md:py-16 bg-white">
           <div className="max-w-3xl mx-auto px-5 md:px-10 text-center">
-            <h2 className="text-2xl md:text-3xl font-bold text-gray-900">Design your space</h2>
+            <h2 className="text-2xl md:text-3xl font-bold text-gray-900">{wordingFor(edition).sectionTitle}</h2>
             <p className="mt-3 text-sm md:text-base text-gray-600">Homes, interiors, offices, a single room, or your own drawing.</p>
             <button data-cta onClick={openChooser} className="mt-6 inline-flex items-center gap-2 px-7 py-3.5 rounded-lg text-sm font-bold text-white shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5" style={{ backgroundColor: BRAND }}>
-              Design my space <ArrowRight className="w-4 h-4" />
+              {wordingFor(edition).sectionCta} <ArrowRight className="w-4 h-4" />
             </button>
             <p className="mt-3 text-xs text-gray-400">Free while in beta</p>
           </div>

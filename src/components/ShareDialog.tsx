@@ -2,12 +2,15 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { authFetch } from '@/utils/authFetch';
+import { useEdition } from '@/hooks/useEdition';
+import { wordingFor } from '@/utils/wording';
 
 const GREEN = '#3f6a4c';
 type Restyle = { id: string; roomName: string; style: string };
 type Link = { token: string; url: string; views: number; createdAt?: string };
 
 export default function ShareDialog({ projectId, projectName, onClose }: { projectId: string; projectName: string; onClose: () => void }) {
+  const edition = useEdition();
   const [restyles, setRestyles] = useState<Restyle[]>([]);
   const [pick, setPick] = useState<string[]>([]);
   const [links, setLinks] = useState<Link[]>([]);
@@ -82,7 +85,7 @@ export default function ShareDialog({ projectId, projectName, onClose }: { proje
             <div style={{ fontSize: 12, color: '#888', margin: '4px 0 8px' }}>{l.views} view{l.views === 1 ? '' : 's'}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button onClick={() => copy(l.url)} style={btn}>{copied === l.url ? 'Copied' : 'Copy'}</button>
-              <a href={`https://wa.me/?text=${encodeURIComponent(`Here is your home design: ${full(l.url)}`)}`} target="_blank" rel="noreferrer" style={{ ...btn, textDecoration: 'none', color: '#222' }}>WhatsApp</a>
+              <a href={`https://wa.me/?text=${encodeURIComponent(`${wordingFor(edition).shareMessage}: ${full(l.url)}`)}`} target="_blank" rel="noreferrer" style={{ ...btn, textDecoration: 'none', color: '#222' }}>WhatsApp</a>
               <button onClick={() => stop(l.token)} style={{ ...btn, color: '#b3261e' }}>Stop sharing</button>
             </div>
           </div>
