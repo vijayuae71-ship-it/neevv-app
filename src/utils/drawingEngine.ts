@@ -2,7 +2,7 @@
 
 import type { Layout, Room, ProjectRequirements, BOQ, Column, Setbacks, LayoutOpening, RoomInterior, FurnitureItem } from '../types';
 import { planCircuits, circuitDemand, ASSUMED_FOUNDING_DEPTH_M, PARAPET_HEIGHT_MM, ELEC_KINDS, electricalBreakdown, electricalPoints, fixturesFor, fixtureTotals, isNiche, WALL_EXTERNAL_MM, WALL_INTERNAL_MM } from './quantityRules';
-import { COMPOUND_WALL_HEIGHT_MM, COMPOUND_WALL_THICKNESS_MM, FLOOR_TO_FLOOR_MM, PLINTH_HEIGHT_MM, STAIR_HEAD_ROOM_MM, floorLevelMm, gateCentreM, gateWidthM, mainDoorCentreM, ohtPlacement, ohtTanks, rainwaterPipes, roofLevelMm, sumpPlacement, sumpSizeM, waterStorage } from './buildingModel';
+import { COMPOUND_WALL_HEIGHT_MM, COMPOUND_WALL_THICKNESS_MM, FLOOR_TO_FLOOR_MM, PLINTH_HEIGHT_MM, STAIR_HEAD_ROOM_MM, floorLevelMm, gateCentreM, gateWidthM, mainDoorCentreM, ohtPlacement, ohtTanks, rainwaterPipes, roofLevelMm, sumpPlacement, sumpSizeM, waterStorage, neighboursOn, openSpans, stairMouth } from './buildingModel';
 import { VectorContext, type VectorSheet } from './vectorCanvas';
 import { officeServices, isOfficeLayout, type ServicePoint } from './officeServices';
 import { getDefaultFurniture, mapRoomTypeToFinish } from './interiorTemplates';
@@ -615,7 +615,6 @@ function openingLegend(k: Context, x: number, y: number): void {
 const WALL_PLAN_INT_MM = 150;
 const RAIL_MM = 100;
 type PSide = 'front' | 'rear' | 'left' | 'right';
-const OPP: Record<PSide, PSide> = { front: 'rear', rear: 'front', left: 'right', right: 'left' };
 const INWARD: Record<PSide, number> = { front: 1, rear: -1, left: 1, right: -1 };
 function onBuildingEdge(k: Context, r: ModelRoom, side: PSide): boolean {
   const b = k.g.building, e = 40;
@@ -627,28 +626,26 @@ function onBuildingEdge(k: Context, r: ModelRoom, side: PSide): boolean {
 /** Intervals (model mm, along the side) where this side has no wall because the rooms are open to each other. */
 function openIntervals(k: Context, r: ModelRoom, side: PSide): [number, number][] {
   if (onBuildingEdge(k, r, side)) return [];
-  const own = !!r.source.openTo?.includes(side);
   const out: [number, number][] = [];
-  // only public rooms flow into each other without a wall (living ↔ dining ↔ lobby/lounge); bedrooms, baths, kitchen, stair keep walls
-  const PUBLIC = ['hall', 'dining', 'passage'];
-  if (!PUBLIC.includes(r.source.type)) return out;
-  for (const n of selected(k)) {
-    if (n === r || isNiche(n.source) || !PUBLIC.includes(n.source.type)) continue;
-    if (!own && !n.source.openTo?.includes(OPP[side])) continue;
-    const touch = side === 'front' ? Math.abs(n.y + n.d - r.y) < 5 : side === 'rear' ? Math.abs(n.y - (r.y + r.d)) < 5
-      : side === 'left' ? Math.abs(n.x + n.w - r.x) < 5 : Math.abs(n.x - (r.x + r.w)) < 5;
-    if (!touch) continue;
-    const [a0, a1, b0, b1] = side === 'front' || side === 'rear' ? [r.x, r.x + r.w, n.x, n.x + n.w] : [r.y, r.y + r.d, n.y, n.y + n.d];
-    const lo = Math.max(a0, b0), hi = Math.min(a1, b1);
-    if (hi - lo > 300) out.push([lo, hi]);
-  }
+  // the shared rule: living ↔ dining ↔ lobby, a stair to its lobby, a verandah round its court
+  const toModel = modelAlong(r, side);
+  for (const [a, b] of openSpans(r.source, selected(k).map(v => v.source), side)) out.push([toModel(a), toModel(b)]);
   return out;
 }
+/** Stretches (model mm, along the side) where the wall stands between a room and an open balcony: an outside wall, 230 mm. */
+function balconyIntervals(k: Context, r: ModelRoom, side: PSide): [number, number][] {
+  if (onBuildingEdge(k, r, side)) return [];
+  const open = openIntervals(k, r, side), toModel = modelAlong(r, side);
+  return neighboursOn(r.source, selected(k).map(v => v.source), side).filter(n => (n.room.type === 'balcony') !== (r.source.type === 'balcony'))
+    .map(n => [toModel(n.a), toModel(n.b)] as [number, number]).filter(([a, b]) => !open.some(([u, v]) => a < v - 1 && b > u + 1));
+}
+const modelAlong = (r: ModelRoom, side: PSide) => (m: number) => side === 'front' || side === 'rear' ? r.x + (m - r.source.x) * 1000 : r.y + (m - r.source.y) * 1000;
 function sideInset(k: Context, r: ModelRoom, side: PSide): number {
   if (onBuildingEdge(k, r, side)) return r.source.type === 'balcony' ? RAIL_MM : WALL_EXTERNAL_MM;
   const len = side === 'front' || side === 'rear' ? r.w : r.d;
   const open = openIntervals(k, r, side).reduce((s, [a, b]) => s + b - a, 0);
-  return open >= len - 10 ? 0 : WALL_PLAN_INT_MM / 2;
+  if (open >= len - 10) return 0;
+  return balconyIntervals(k, r, side).reduce((s, [a, b]) => s + b - a, 0) >= len - 10 ? WALL_EXTERNAL_MM / 2 : WALL_PLAN_INT_MM / 2;
 }
 /** Clear (inside-finish) rectangle of a room, model mm. */
 function clearRect(k: Context, r: ModelRoom): Bounds {
@@ -672,6 +669,13 @@ function drawPlanWalls(k: Context, mode: 'solid' | 'light' | 'brick' = 'solid'):
     const t = WALL_PLAN_INT_MM / 2 + 2;
     const q = box(k, h ? { x: a + WALL_PLAN_INT_MM / 2, y: fixed - t, w: b - a - WALL_PLAN_INT_MM, h: 2 * t } : { x: fixed - t, y: a + WALL_PLAN_INT_MM / 2, w: 2 * t, h: b - a - WALL_PLAN_INT_MM });
     drawRect(c, q.x, q.y, q.w, q.h, { fill: '#fff' });
+  }
+  // a wall onto a balcony is 230 mm on its line, also where it is only part of a room's side
+  for (const r of rooms) if (r.source.type === 'balcony') for (const side of ['front', 'rear', 'left', 'right'] as PSide[]) for (const [a, b] of balconyIntervals(k, r, side)) {
+    const o = side === 'front' ? r.y : side === 'rear' ? r.y + r.d : side === 'left' ? r.x : r.x + r.w, h = side === 'front' || side === 'rear', t = WALL_EXTERNAL_MM / 2;
+    const q = box(k, h ? { x: a, y: o - t, w: b - a, h: 2 * t } : { x: o - t, y: a, w: 2 * t, h: b - a });
+    drawRect(c, q.x, q.y, q.w, q.h, { fill });
+    if (mode === 'brick') drawHatch(c, q.x, q.y, q.w, q.h, 45, 7);
   }
   c.strokeStyle = COLORS.wall; c.lineWidth = pen; c.lineCap = 'square';
   for (const r of rooms) {
@@ -709,7 +713,7 @@ function drawPlanWalls(k: Context, mode: 'solid' | 'light' | 'brick' = 'solid'):
 }
 /** Across-wall band (model mm) of an opening. */
 function openingBand(o: OpeningPlacement): [number, number] {
-  if (o.face === 'internal') return [o.fixed - WALL_PLAN_INT_MM / 2, o.fixed + WALL_PLAN_INT_MM / 2];
+  if (o.face === 'internal') { const t = (o.room.source.type === 'balcony' ? WALL_EXTERNAL_MM : WALL_PLAN_INT_MM) / 2; return [o.fixed - t, o.fixed + t]; }
   return INWARD[o.face] > 0 ? [o.fixed, o.fixed + WALL_EXTERNAL_MM] : [o.fixed - WALL_EXTERNAL_MM, o.fixed];
 }
 /** Door, window or ventilator cut through the wall band, drawn per SP 46 (jambs, frame, leaf + swing). */
@@ -1002,7 +1006,8 @@ function stairPlanSymbol(k: Context, r: ModelRoom): void {
   const risers = Math.max(4, Math.round(positive(st.numRisers, 18))), half = Math.ceil(risers / 2);
   const landing = Math.min(Wd, positive(st.flightWidthMm, 1000)) , fw = (Wd - 100) / 2;
   const treads = half - 1, run = Math.min(L - landing, treads * positive(st.treadMm, 270));
-  const P = (u: number, v: number) => alongX ? at(k, cr.x + u, cr.y + v) : at(k, cr.x + v, cr.y + u);
+  const mouth = stairMouth(r.source), back = mouth === 'right' || mouth === 'rear'; // the climb starts at the end open to the lobby
+  const P = (u0: number, v: number) => { const u = back ? L - u0 : u0; return alongX ? at(k, cr.x + u, cr.y + v) : at(k, cr.x + v, cr.y + u); };
   const ln = (u0: number, v0: number, u1: number, v1: number, w = PEN.thin) => { const a = P(u0, v0), e = P(u1, v1); drawLine(c, a.x, a.y, e.x, e.y, w); };
   const lStart = L - landing;
   ln(lStart, 0, lStart, Wd, PEN.thin);
@@ -1712,6 +1717,13 @@ function levelMark(c: CanvasRenderingContext2D, x: number, y: number, textValue:
   label(c, textValue, x + 8, y - 9, 13, 'left', COLORS.text);
 }
 const fmtLvl = (mm: number) => `${mm >= 0 ? '+' : '−'}${(Math.abs(mm) / 1000).toFixed(3)}`;
+/** Half the thickness of the wall that a section cuts between two rooms: 0 where they are open to each other, more onto a balcony. */
+function cutWallHalf(p: ModelRoom | undefined, q: ModelRoom | undefined, side: PSide, rooms: ModelRoom[], cut: number): number {
+  if (!p || !q) return 75;
+  const m = side === 'right' ? p.source.y + (cut - p.y) / 1000 : p.source.x + (cut - p.x) / 1000;
+  if (openSpans(p.source, rooms.map(v => v.source), side).some(([a, b]) => m > a && m < b)) return 0;
+  return (p.source.type === 'balcony') !== (q.source.type === 'balcony') ? WALL_EXTERNAL_MM / 2 : 75;
+}
 function sectionAA(k: Context): void {
   const c = k.c, b = k.g.building, floors = Math.min(k.g.floors, 5);
   const FD = ASSUMED_FOUNDING_DEPTH_M * 1000, H = FLOOR_TO_FLOOR_MM, PL = PLINTH_HEIGHT_MM;
@@ -1764,7 +1776,9 @@ function sectionAA(k: Context): void {
     const rooms = sectionRooms(k, story, cutY);
     for (const x of intervalCuts(rooms, b).slice(1, -1)) {
       if (Math.abs(x - b.x) < 230 || Math.abs(x - b.x - b.w) < 230) continue;
-      const xx = project(x, 0).x; hatchBox(c, { x: xx - 75 * s, y: wallTop, w: 150 * s, h: baseY - wallTop }, '#eeeae4', -45, 9, PEN.cut);
+      const p = rooms.find(r => Math.abs(r.x + r.w - x) < 5), q = rooms.find(r => Math.abs(r.x - x) < 5), half = cutWallHalf(p, q, 'right', rooms, cutY);
+      if (!half) continue;
+      const xx = project(x, 0).x; hatchBox(c, { x: xx - half * s, y: wallTop, w: 2 * half * s, h: baseY - wallTop }, '#eeeae4', -45, 9, PEN.cut);
     }
     for (const room of rooms) {
       if (room.source.type === 'staircase') continue;
@@ -1782,20 +1796,23 @@ function sectionAA(k: Context): void {
     if (sr) {
       const stD = stair(k), risers = Math.max(4, Math.round(positive(stD.numRisers, 18))), half = Math.ceil(risers / 2);
       const rz = H / risers, landingW = Math.min(positive(stD.flightWidthMm, 1000), sr.w * 0.4);
-      const x0 = sr.x + (Math.abs(sr.x - b.x) < 40 ? WALL_EXTERNAL_MM : 75), x1 = sr.x + sr.w - (Math.abs(sr.x + sr.w - b.x - b.w) < 40 ? WALL_EXTERNAL_MM : 75);
+      const wallAt = (x: number) => Math.abs(x - b.x) < 40 || Math.abs(x - b.x - b.w) < 40 ? WALL_EXTERNAL_MM : 75;
+      const mouth = stairMouth(sr.source), xa = sr.x + (mouth === 'left' ? 0 : wallAt(sr.x)), xb = sr.x + sr.w - (mouth === 'right' ? 0 : wallAt(sr.x + sr.w));
+      // the climb starts at the end open to the lobby: x0 is that end, and sp() draws from it
+      const x0 = xa, x1 = xb, sp = (x: number, z: number) => project(mouth === 'right' ? xa + xb - x : x, z);
       const run = x1 - landingW - x0, tr = run / Math.max(1, half - 1);
-      const prof: Point[] = [project(x0, baseZ)];
-      for (let i = 0; i < half; i++) { const xx = x0 + i * tr; prof.push(project(xx, baseZ + (i + 1) * rz)); prof.push(project(Math.min(xx + tr, x1 - landingW), baseZ + (i + 1) * rz)); }
+      const prof: Point[] = [sp(x0, baseZ)];
+      for (let i = 0; i < half; i++) { const xx = x0 + i * tr; prof.push(sp(xx, baseZ + (i + 1) * rz)); prof.push(sp(Math.min(xx + tr, x1 - landingW), baseZ + (i + 1) * rz)); }
       const waist = positive(stD.waistSlabThicknessMm, 150);
       const lz = baseZ + half * rz;
-      hatchPolygon(c, [...prof, project(x1 - landingW, lz - waist - 80), project(x0, baseZ - waist)], '#e0e3e0');
-      hatchBox(c, { x: project(x1 - landingW, 0).x, y: project(0, lz).y, w: landingW * s, h: waist * s }, '#e0e3e0', 45, 6, PEN.medium);
+      hatchPolygon(c, [...prof, sp(x1 - landingW, lz - waist - 80), sp(x0, baseZ - waist)], '#e0e3e0');
+      hatchBox(c, { x: Math.min(sp(x1 - landingW, 0).x, sp(x1, 0).x), y: sp(0, lz).y, w: landingW * s, h: waist * s }, '#e0e3e0', 45, 6, PEN.medium);
       c.save(); c.strokeStyle = COLORS.wall; c.lineWidth = PEN.thin; c.beginPath();
       const n2 = risers - half, tr2 = run / Math.max(1, n2);
-      let p = project(x1 - landingW, lz); c.moveTo(p.x, p.y);
-      for (let i = 0; i < n2; i++) { const xx = x1 - landingW - i * tr2; p = project(xx, lz + (i + 1) * rz); c.lineTo(project(xx, lz + i * rz).x, p.y); c.lineTo(project(xx - tr2, 0).x, p.y); }
+      let p = sp(x1 - landingW, lz); c.moveTo(p.x, p.y);
+      for (let i = 0; i < n2; i++) { const xx = x1 - landingW - i * tr2; p = sp(xx, lz + (i + 1) * rz); c.lineTo(sp(xx, lz + i * rz).x, p.y); c.lineTo(sp(xx - tr2, 0).x, p.y); }
       c.stroke(); c.restore();
-      const h0 = project(x0 + 100, baseZ + 900 + rz), h1 = project(x1 - landingW, lz + 900);
+      const h0 = sp(x0 + 100, baseZ + 900 + rz), h1 = sp(x1 - landingW, lz + 900);
       drawLine(c, h0.x, h0.y, h1.x, h1.y, PEN.thin, COLORS.dim);
       label(c, `${risers} R × ${rz.toFixed(0)}`, project((x0 + x1) / 2, 0).x, project(0, baseZ + H * 0.82).y, 11, 'center', COLORS.dim);
     }
@@ -1873,14 +1890,14 @@ function sectionBB(k: Context): void {
     for (const u of [b.y, b.y + b.h]) { const xx = project(u, 0).x; hatchBox(c, { x: u === b.y ? xx : xx - wallE, y: wallTop, w: wallE, h: baseY - wallTop }, '#eeeae4', -45, 9, PEN.cut); }
     for (let i = 1; i < rooms.length; i++) {
       const yb = rooms[i].y; if (Math.abs(yb - b.y) < 230 || Math.abs(yb - b.y - b.h) < 230) continue;
-      const open = rooms[i].source.openTo?.includes('front') || rooms[i - 1].source.openTo?.includes('rear');
-      if (open) continue;
-      const xx = project(yb, 0).x; hatchBox(c, { x: xx - 75 * s, y: wallTop, w: 150 * s, h: baseY - wallTop }, '#eeeae4', -45, 9, PEN.cut);
+      const half = cutWallHalf(rooms[i - 1], rooms[i], 'rear', rooms, cutX);
+      if (!half) continue;
+      const xx = project(yb, 0).x; hatchBox(c, { x: xx - half * s, y: wallTop, w: 2 * half * s, h: baseY - wallTop }, '#eeeae4', -45, 9, PEN.cut);
     }
     // openings cut by the section line (doors in partitions, windows / doors in the front and rear walls)
     for (const o of k.g.openings.filter(o2 => o2.floor === story && o2.axis === 'horizontal' && cutX >= o2.a && cutX <= o2.b)) {
       const sill = Math.max(0, finite(o.source.sillHeightMm, o.source.type === 'door' ? 0 : 900)), h = positive(o.source.heightMm, o.source.type === 'door' ? 2100 : 1200);
-      const thick = o.face === 'internal' ? 150 : WALL_EXTERNAL_MM;
+      const thick = o.face === 'internal' && o.room.source.type !== 'balcony' ? 150 : WALL_EXTERNAL_MM;
       const u0 = o.face === 'rear' ? o.fixed - thick : o.face === 'front' ? o.fixed : o.fixed - 75;
       const p0 = project(u0, baseZ + sill + h), p1 = project(u0 + thick, baseZ + sill);
       drawRect(c, p0.x - 1, p0.y, p1.x - p0.x + 2, p1.y - p0.y, { fill: '#fff', stroke: COLORS.wall, weight: PEN.thin });

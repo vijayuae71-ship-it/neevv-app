@@ -1,7 +1,7 @@
 import { Layout, Room, ProjectRequirements } from '../types';
 import {
   FLOOR_TO_FLOOR_MM, PLINTH_HEIGHT_MM, PARAPET_HEIGHT_MM, STAIR_HEAD_ROOM_MM, COMPOUND_WALL_HEIGHT_MM, COMPOUND_WALL_THICKNESS_MM,
-  gateCentreM, gateWidthM, mainDoorCentreM, ohtPlacement, sumpPlacement, placeOpenings, openingsOnRoomWall, type Face, type PlacedOpening,
+  gateCentreM, gateWidthM, mainDoorCentreM, ohtPlacement, sumpPlacement, placeOpenings, openingsOnRoomWall, openSpans, stairMouth, type Face, type PlacedOpening,
 } from './buildingModel';
 import { styleFor, roofFaces3D } from './designStyles';
 
@@ -915,7 +915,7 @@ export function buildScene(
         for (const face of faces) {
           const ext = face === 'front' ? isFrontExterior : face === 'rear' ? isRearExterior : face === 'left' ? isLeftExterior : isRightExterior;
           if (face === 'front' && options.cutaway && ext) continue;
-          if (room.openTo?.includes(face)) continue; // open to the neighbouring room — no wall (as drawn)
+          if (ext && room.openTo?.includes(face)) continue;
           const alongX = face === 'front' || face === 'rear';
           const len = alongX ? rw : rd;
           const wx = face === 'right' ? rx + rw - WALL_THICKNESS : rx;
@@ -927,7 +927,9 @@ export function buildScene(
           const ops: PlacedOpening[] = openingsOnRoomWall(placed, room, fl.floor, face);
           const origin = alongX ? room.x : room.y;
           const cuts = ops.map((o) => ({ o, start: o.a - origin, end: o.b - origin, sill: o.source.type === 'door' ? 0 : o.sillM, top: (o.source.type === 'door' ? 0 : o.sillM) + o.heightM }));
-          buildWallWithOpenings(wx, roomBaseY, wz, len, WALL_HEIGHT, WALL_THICKNESS, getWallMat(ext, room.type, face), cuts, alongX);
+          // open to the neighbouring room: no wall there, on either side (as drawn)
+          const gaps = openSpans(room, fl.rooms, face).map(([a, b]) => ({ start: a - origin, end: b - origin, sill: 0, top: WALL_HEIGHT }));
+          buildWallWithOpenings(wx, roomBaseY, wz, len, WALL_HEIGHT, WALL_THICKNESS, getWallMat(ext, room.type, face), [...cuts, ...gaps], alongX);
           for (const cu of cuts) {
             if (cu.o.room.id !== room.id) continue; // the owning room fits the door/window leaf; the neighbour only gets the hole
             const st = Math.max(0, cu.start), w = Math.min(len, cu.end) - st;
@@ -1403,14 +1405,15 @@ export function buildScene(
         const stepH = WALL_HEIGHT / numSteps;
         const isLong = id >= iw;
         const stepLen = isLong ? id / numSteps : iw / numSteps;
+        const mouth = stairMouth(room), back = mouth === 'right' || mouth === 'rear'; // the climb starts at the open end
 
         for (let i = 0; i < numSteps; i++) {
           const sy = roomBaseY + SLAB_THICKNESS + (i + 1) * stepH;
           if (isLong) {
-            const sz = iz + i * stepLen;
+            const sz = iz + (back ? numSteps - 1 - i : i) * stepLen;
             addBox(ix, roomBaseY + SLAB_THICKNESS, sz, iw, sy - roomBaseY - SLAB_THICKNESS, stepLen, stepMat);
           } else {
-            const sxPos = ix + i * stepLen;
+            const sxPos = ix + (back ? numSteps - 1 - i : i) * stepLen;
             addBox(sxPos, roomBaseY + SLAB_THICKNESS, iz, stepLen, sy - roomBaseY - SLAB_THICKNESS, id, stepMat);
           }
         }

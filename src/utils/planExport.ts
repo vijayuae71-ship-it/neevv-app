@@ -4,7 +4,7 @@
  * server runs them after checking the caller is an approved professional.
  */
 import type { Layout } from '../types';
-import { placeOpenings, FLOOR_TO_FLOOR_MM } from './buildingModel';
+import { placeOpenings, wallPieces, FLOOR_TO_FLOOR_MM } from './buildingModel';
 import { WALL_EXTERNAL_MM, WALL_INTERNAL_MM } from './quantityRules';
 
 const FLOOR_TO_FLOOR_MM_FALLBACK = FLOOR_TO_FLOOR_MM;
@@ -33,7 +33,10 @@ export function planFloors(layout: Layout): PlanFloor[] {
         || (Math.abs(a[0]) < EPS && Math.abs(b[0]) < EPS) || (Math.abs(a[0] - W) < EPS && Math.abs(b[0] - W) < EPS);
       segs.set(key, { x1: a[0], y1: a[1], x2: b[0], y2: b[1], external });
     };
-    for (const r of rooms) {
+    // planner homes: the shared wall rule, so a stair or lounge open to the lobby has no wall here either
+    if (layout.plannerVersion) for (const w of wallPieces(layout, f.floor)) segs.set(`${w.axis}|${w.fixed}|${w.a}`, {
+      ...(w.axis === 'x' ? { x1: r3(w.a), y1: r3(w.fixed), x2: r3(w.b), y2: r3(w.fixed) } : { x1: r3(w.fixed), y1: r3(w.a), x2: r3(w.fixed), y2: r3(w.b) }), external: w.kind !== 'inner' });
+    else for (const r of rooms) {
       add(r.x, r.y, r.x + r.width, r.y);
       add(r.x + r.width, r.y, r.x + r.width, r.y + r.depth);
       add(r.x, r.y + r.depth, r.x + r.width, r.y + r.depth);

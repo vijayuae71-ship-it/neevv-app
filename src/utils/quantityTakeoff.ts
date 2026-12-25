@@ -7,6 +7,7 @@
  */
 import type { Layout, Room } from '../types';
 import { isNiche } from './quantityRules';
+import { neighboursOn, openSpans } from './buildingModel';
 
 /** Bath wall tiling for one bath: perimeter × tile height, less one 750×2100 door. */
 export function bathWallTileSqM(r: Room, tileH: number): number { return Math.max(0, 2 * (r.width + r.depth) * tileH - 0.75 * 2.1); }
@@ -82,25 +83,30 @@ export function computeTakeoff(layout: Layout, opts: { floorHeightM?: number; be
         { side: 'y1', len: r.width, onBoundary: isOn(r.y + r.depth, D) },
       ];
       // an edge the room is open across (verandah to court, living to verandah) is not a wall
-      const faceOf: Record<string, string> = { x0: 'left', x1: 'right', y0: 'front', y1: 'rear' };
+      const faceOf: Record<string, 'front' | 'rear' | 'left' | 'right'> = { x0: 'left', x1: 'right', y0: 'front', y1: 'rear' };
       for (const e of edges) {
-        if (r.openTo?.includes(faceOf[e.side] as any)) continue;
-        if (e.onBoundary) { if (r.type === 'balcony') balc += e.len; else ext += e.len; continue; }
+        const face = faceOf[e.side];
+        if (e.onBoundary) { if (r.openTo?.includes(face)) continue; if (r.type === 'balcony') balc += e.len; else ext += e.len; continue; }
         const sh = Math.min(e.len, sharedLength(r, rooms, e.side));
-        intShared += sh;
+        // no wall where the rooms are open to each other; a wall onto an open balcony is an outside wall
+        const spans = openSpans(r, rooms, face), open = spans.reduce((s, [a, b]) => s + b - a, 0);
+        const onBalcony = neighboursOn(r, rooms, face).filter((n) => (n.room.type === 'balcony') !== (r.type === 'balcony') && !spans.some(([a]) => a === n.a)).reduce((s, n) => s + n.b - n.a, 0);
+        ext += onBalcony / 2;
+        intShared += Math.max(0, sh - open - onBalcony);
         freeInternal += Math.max(0, e.len - sh); // inner edge facing a void/terrace is still a wall
       }
     }
     const internal = intShared / 2 + freeInternal;
     const fo = ops.filter((o) => (o.floor ?? 0) === f.floor);
+    const outside = (o: (typeof ops)[number]) => o.wall !== 'internal' || rooms.find((r) => r.id === o.roomId)?.type === 'balcony';
     const a = (o: (typeof ops)[number]) => (o.widthMm / 1000) * (o.heightMm / 1000) * (o.quantity || 1);
     floors.push({
       floor: f.floor,
       externalWallLenM: +ext.toFixed(2), internalWallLenM: +internal.toFixed(2), balconyEdgeLenM: +balc.toFixed(2), roomAreaSqM: +area.toFixed(2),
-      doorAreaExtSqM: +fo.filter((o) => o.type === 'door' && o.wall !== 'internal').reduce((s, o) => s + a(o), 0).toFixed(2),
-      doorAreaIntSqM: +fo.filter((o) => o.type === 'door' && o.wall === 'internal').reduce((s, o) => s + a(o), 0).toFixed(2),
-      windowAreaExtSqM: +fo.filter((o) => o.type !== 'door' && o.wall !== 'internal').reduce((s, o) => s + a(o), 0).toFixed(2),
-      windowAreaIntSqM: +fo.filter((o) => o.type !== 'door' && o.wall === 'internal').reduce((s, o) => s + a(o), 0).toFixed(2),
+      doorAreaExtSqM: +fo.filter((o) => o.type === 'door' && outside(o)).reduce((s, o) => s + a(o), 0).toFixed(2),
+      doorAreaIntSqM: +fo.filter((o) => o.type === 'door' && !outside(o)).reduce((s, o) => s + a(o), 0).toFixed(2),
+      windowAreaExtSqM: +fo.filter((o) => o.type !== 'door' && outside(o)).reduce((s, o) => s + a(o), 0).toFixed(2),
+      windowAreaIntSqM: +fo.filter((o) => o.type !== 'door' && !outside(o)).reduce((s, o) => s + a(o), 0).toFixed(2),
       netExtMasonrySqM: 0, netIntMasonrySqM: 0,
     });
   }

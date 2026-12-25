@@ -1,5 +1,5 @@
 import type { Layout, Room } from '../types';
-import { placeOpenings } from './buildingModel';
+import { openSpans, placeOpenings, stairMouth, type Face } from './buildingModel';
 import { isNiche, WALL_EXTERNAL_MM, WALL_INTERNAL_MM } from './quantityRules';
 
 /**
@@ -23,7 +23,6 @@ export interface PlanFloor {
 }
 
 const WET = ['toilet', 'utility'];
-const PUBLIC = ['hall', 'dining', 'passage'];
 const PARAPET = 100;
 const EPS = 20;
 const mm = (m: number) => Math.round(m * 1000);
@@ -57,7 +56,6 @@ export function planFloor(layout: Layout, floor: number, pxPerMm: number, showSi
   const xs = uniq(rooms.flatMap(({ box: b }) => [b.x, b.x + b.w])), ys = uniq(rooms.flatMap(({ box: b }) => [b.y, b.y + b.h]));
   const outer: Box[] = [], inner: Box[] = [], parapet: PlanFloor['parapet'] = [];
   const PAGE: Record<string, Side> = { front: 'bottom', rear: 'top', left: 'right', right: 'left' };
-  const opensTo = (i: number, side: Side) => !!src[i].openTo?.some((s) => PAGE[s] === side);
   const edge = (o: 'h' | 'v', c: number, a: number, b: number) => {
     const m = (a + b) / 2, i = o === 'h' ? at(m, c - EPS) : at(c - EPS, m), j = o === 'h' ? at(m, c + EPS) : at(c + EPS, m); // i above/left, j below/right
     if (i === j) return;
@@ -68,8 +66,11 @@ export function planFloor(layout: Layout, floor: number, pxPerMm: number, showSi
       put(outer, dir > 0 ? c : c - WALL_EXTERNAL_MM, WALL_EXTERNAL_MM);
       return;
     }
-    // living, dining and lobbies flow into each other where the planner says so (same rule as the drawing sheets)
-    if (PUBLIC.includes(rooms[i].type) && PUBLIC.includes(rooms[j].type) && (opensTo(i, o === 'h' ? 'bottom' : 'right') || opensTo(j, o === 'h' ? 'top' : 'left'))) return;
+    // no wall where the planner opens rooms to each other (the rule shared with the sheets, the 3D and the quantities)
+    const along = (o === 'h' ? W - m : H - m) / 1000;
+    if (openSpans(src[i], src, o === 'h' ? 'front' : 'left').some(([s, t]) => along > s && along < t)) return;
+    // the wall onto an open balcony is an outside wall, on the line between the two
+    if ((rooms[i].tone === 'deck') !== (rooms[j].tone === 'deck')) { put(outer, c - WALL_EXTERNAL_MM / 2, WALL_EXTERNAL_MM); return; }
     // inner walls run half a wall further to close the corner, but never out through the face of the building
     const T = WALL_INTERNAL_MM / 2, within = (q: number) => [-EPS, EPS].every((k) => (o === 'h' ? at(q, c + k) : at(c + k, q)) >= 0);
     put(inner, c - T, WALL_INTERNAL_MM, within(a - EPS) ? a - T : a, within(b + EPS) ? b + T : b);
@@ -89,7 +90,10 @@ export function planFloor(layout: Layout, floor: number, pxPerMm: number, showSi
     const b = rooms[i].box, deck = rooms[i].tone === 'deck';
     const inset = (side: Side) => {
       const p: [number, number] = side === 'top' ? [b.x + b.w / 2, b.y - EPS] : side === 'bottom' ? [b.x + b.w / 2, b.y + b.h + EPS] : side === 'left' ? [b.x - EPS, b.y + b.h / 2] : [b.x + b.w + EPS, b.y + b.h / 2];
-      return at(...p) >= 0 ? WALL_INTERNAL_MM / 2 : deck ? PARAPET : WALL_EXTERNAL_MM;
+      if (at(...p) < 0) return deck ? PARAPET : WALL_EXTERNAL_MM;
+      const line = side === 'top' ? b.y : side === 'bottom' ? b.y + b.h : side === 'left' ? b.x : b.x + b.w, up = side === 'left' || side === 'right';
+      const meetsDeck = rooms.some(({ box: q, tone }) => (tone === 'deck') !== deck && Math.abs((side === 'top' ? q.y + q.h : side === 'bottom' ? q.y : side === 'left' ? q.x + q.w : q.x) - line) < 2 && (up ? q.y < b.y + b.h && q.y + q.h > b.y : q.x < b.x + b.w && q.x + q.w > b.x));
+      return (meetsDeck ? WALL_EXTERNAL_MM : WALL_INTERNAL_MM) / 2;
     };
     const l = inset('left'), t = inset('top');
     return { x: b.x + l, y: b.y + t, w: b.w - l - inset('right'), h: b.h - t - inset('bottom') };
@@ -114,7 +118,7 @@ export function planFloor(layout: Layout, floor: number, pxPerMm: number, showSi
     const a0 = h ? W - mm(o.b) : H - mm(o.b), len = mm(o.b - o.a), c = h ? H - mm(o.fixed) : W - mm(o.fixed);
     const into = side === 'top' || side === 'left' ? 1 : -1, mid = a0 + len / 2;
     const outside = h ? at(mid, c - into * EPS) < 0 : at(c - into * EPS, mid) < 0;
-    const t0 = outside ? (into > 0 ? c : c - WALL_EXTERNAL_MM) : c - WALL_INTERNAL_MM / 2, t = outside ? WALL_EXTERNAL_MM : WALL_INTERNAL_MM;
+    const t = outside || rooms[i].tone === 'deck' ? WALL_EXTERNAL_MM : WALL_INTERNAL_MM, t0 = outside ? (into > 0 ? c : c - t) : c - t / 2;
     const band = (from: number, depth: number, a = a0, l = len): Box => (h ? { x: a, y: from, w: l, h: depth } : { x: from, y: a, w: depth, h: l });
     const gap = band(t0, t);
     if (o.source.type !== 'door') { windows.push({ id, roomId: rooms[i].id, gap, across: h ? 'h' : 'v' }); return; }
@@ -136,11 +140,14 @@ export function planFloor(layout: Layout, floor: number, pxPerMm: number, showSi
 
   // ── stairs: two flights, starting from the lobby or hall end ──
   let stairs = '';
+  src.forEach((r) => (['front', 'rear', 'left', 'right'] as Face[]).forEach((f) => { // the way onto the stair stays free
+    if (r.type !== 'staircase') return;
+    for (const [a, b] of openSpans(r, src, f)) keep.push(f === 'left' || f === 'right' ? { x: W - mm(f === 'left' ? r.x : r.x + r.width) - 650, y: H - mm(b), w: 1300, h: mm(b - a) } : { x: W - mm(b), y: H - mm(f === 'front' ? r.y : r.y + r.depth) - 650, w: mm(b - a), h: 1300 });
+  }));
   rooms.forEach((r, i) => {
     if (r.type !== 'staircase') return;
     const c = clears[i], along = c.w >= c.h, L = along ? c.w : c.h, D = along ? c.h : c.w;
-    const facesHall = (low: boolean) => { const m = along ? r.box.y + r.box.h / 2 : r.box.x + r.box.w / 2, e = along ? (low ? r.box.x - EPS : r.box.x + r.box.w + EPS) : (low ? r.box.y - EPS : r.box.y + r.box.h + EPS); const k = along ? at(e, m) : at(m, e); return k >= 0 && PUBLIC.includes(rooms[k].type); };
-    const low = facesHall(true) || !facesHall(false); // the end where the climb starts
+    const mouth = stairMouth(src[i]), low = mouth !== 'left' && mouth !== 'front'; // page left and top are the planner's right and rear
     const P = (u: number, v: number) => { const q = low ? u : L - u; return along ? `${Math.round(c.x + q)} ${Math.round(c.y + v)}` : `${Math.round(c.x + v)} ${Math.round(c.y + q)}`; };
     const landing = Math.min(1000, L * 0.38), run = Math.min(L - landing - 100, 2250), u0 = L - landing - run, u1 = L - landing;
     const n = Math.max(4, Math.round(run / 250));
