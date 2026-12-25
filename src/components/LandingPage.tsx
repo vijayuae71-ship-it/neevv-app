@@ -9,6 +9,7 @@ import { ARCHITECT_COPY, ARCHITECT_CHOOSER_ORDER } from '@/utils/edition';
 import { BRAND_LOGO_URL } from '@/utils/brand';
 import PlanRises from './PlanRises';
 import SiteFooter from './SiteFooter';
+import { wordingFor } from '@/utils/wording';
 
 /* Scroll-reveal */
 function useRevealOnScroll() {
@@ -326,10 +327,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         {/* DESIGN YOUR SPACE — one entry point; the chooser lists the five flows */}
         <section className="py-12 md:py-16 bg-white">
           <div className="max-w-3xl mx-auto px-5 md:px-10 text-center">
-            <h2 className="text-2xl md:text-3xl font-bold text-gray-900">Design your space</h2>
+            <h2 className="text-2xl md:text-3xl font-bold text-gray-900">{wordingFor(edition).sectionTitle}</h2>
             <p className="mt-3 text-sm md:text-base text-gray-600">Homes, interiors, offices, a single room, or your own drawing.</p>
             <button data-cta onClick={openChooser} className="mt-6 inline-flex items-center gap-2 px-7 py-3.5 rounded-lg text-sm font-bold text-white shadow-md hover:shadow-lg transition-all hover:-translate-y-0.5" style={{ backgroundColor: BRAND }}>
-              Design my space <ArrowRight className="w-4 h-4" />
+              {wordingFor(edition).sectionCta} <ArrowRight className="w-4 h-4" />
             </button>
             <p className="mt-3 text-xs text-gray-400">Free while in beta</p>
           </div>

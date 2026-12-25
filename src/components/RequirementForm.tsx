@@ -5,6 +5,8 @@ import { supportedBedrooms, MAX_BEDROOMS } from '../utils/layoutGenerator';
 import { ProjectRequirements, FloorProgram, Facing, ParkingType, BudgetRange, ArchitecturalStyle } from '../types';
 import { MapPin, Ruler, Home, Compass, Car, Star, IndianRupee, Palette, ArrowLeft, ArrowRight } from 'lucide-react';
 import { BUILDING_TYPES, COUNTRIES, DESIGN_STYLES, REGIONS, type BuildingType, type DesignStyleId, type Region } from '../utils/designStyles';
+import { useEdition } from '@/hooks/useEdition';
+import { wordingFor } from '@/utils/wording';
 
 interface Props {
   onSubmit: (req: ProjectRequirements) => void;
@@ -41,6 +43,7 @@ const SETBACK_DEFAULTS = { front: 1.5, rear: 1.5, left: 1.0, right: 1.0 };
 const MIN_W = 30, MIN_D = 40;
 
 export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) => {
+  const edition = useEdition();
   // Defaults keep the engine working, but the summary only shows answers the user has actually picked.
   const [picked, setPicked] = useState<Record<string, boolean>>(() => (initialValues ? { plot: true, building: true, look: true, bedrooms: true, floors: true, vastu: true, parking: true } as Record<string, boolean> : {} as Record<string, boolean>));
   const pick = (k: string) => setPicked((p) => (p[k] ? p : { ...p, [k]: true }));
@@ -121,7 +124,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
 
   // Step-by-step intake: one topic per screen, Back keeps every answer.
   const [step, setStep] = useState(0);
-  const STEP_TITLES = ['Where you are building', 'Your plot', 'Preferences & budget', 'Building type & look', 'Your home', 'Soil test (optional)', 'Setbacks & review'];
+  const STEP_TITLES = ['Where you are building', 'Your plot', 'Preferences & budget', 'Building type & look', wordingFor(edition).intakeHomeStep, 'Soil test (optional)', 'Setbacks & review'];
   const plotProblem = plotTooSmall || plotInvalid || fsiInvalid;
   const stepInvalid = [false, plotProblem, false, false, false, soilInvalid, plotProblem || setbacksInvalid || soilInvalid][step];
   const isLastStep = step === STEP_TITLES.length - 1;
@@ -370,7 +373,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
-            <Home size={16} className="text-blue-600" /> Your Home
+            <Home size={16} className="text-blue-600" /> {wordingFor(edition).intakeHomeCard}
           </h3>
           <div>
             <label className="text-xs text-gray-600 mb-1 block">Bedrooms (total, including master)</label>
