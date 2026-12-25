@@ -39,26 +39,26 @@ export default function StudioMeeting({ onStart }: { onStart: () => void }) {
   const floors = layout.numFloors ?? layout.floors.length;
 
   return (
-    <section aria-label="Try a client meeting" className="overflow-hidden rounded-xl border border-[#cdd4df] bg-white text-base shadow-[0_18px_40px_rgba(22,35,59,0.12)]">
+    <section aria-label="Try a client meeting" className="overflow-hidden rounded-xl border border-studio-line bg-white text-base shadow-[0_18px_40px_rgba(22,35,59,0.12)]">
       <div className="p-4 pb-3">
-        <p className="text-sm font-semibold text-[#5b6678]">Tap what the client says</p>
+        <p className="text-sm font-semibold text-studio-mute">Tap what the client says</p>
         <div className="mt-2.5 grid gap-2">
           {turns.map((t, i) => (
             <button key={t.says} type="button" aria-pressed={i === at} onClick={() => setAt(i)}
-              className={`min-h-11 w-fit max-w-full rounded-2xl rounded-bl-sm px-4 py-2 text-left text-[15px] font-medium leading-snug ${i === at ? 'bg-[#2b3a55] text-white' : i < at ? 'bg-[#cdd6e4] text-[#16233b]' : 'bg-[#eef1f6] text-[#16233b] hover:bg-[#dfe5ee]'}`}>“{t.says}”</button>
+              className={`min-h-11 w-fit max-w-full rounded-2xl rounded-bl-sm px-4 py-2 text-left text-[15px] font-medium leading-snug ${i === at ? 'bg-studio-brand text-white' : i < at ? 'bg-studio-sky text-studio-ink' : 'bg-studio-sand text-studio-ink hover:bg-studio-line'}`}>“{t.says}”</button>
           ))}
         </div>
       </div>
-      <div className="flex items-end justify-between gap-4 border-t border-[#dfe3ea] px-4 py-3" aria-live="polite">
+      <div className="flex items-end justify-between gap-4 border-t border-studio-line px-4 py-3" aria-live="polite">
         <div>
-          <div className="text-sm text-[#5b6678]">Estimated cost</div>
-          <div className="text-xl font-extrabold leading-tight text-[#16233b]">{formatCostRange(cost)}</div>
-          <div className="mt-0.5 text-sm text-[#334155]">{!before ? 'Standard finish, Bengaluru rates' : Math.abs(change) < 0.1 ? 'About the same as before' : `About ₹${Math.abs(change).toFixed(1)} lakh ${change > 0 ? 'more' : 'less'} than before`}</div>
+          <div className="text-sm text-studio-mute">Estimated cost</div>
+          <div className="text-xl font-extrabold leading-tight text-studio-ink">{formatCostRange(cost)}</div>
+          <div className="mt-0.5 text-sm text-studio-body">{!before ? 'Standard finish, Bengaluru rates' : Math.abs(change) < 0.1 ? 'About the same as before' : `About ₹${Math.abs(change).toFixed(1)} lakh ${change > 0 ? 'more' : 'less'} than before`}</div>
         </div>
-        <div className="shrink-0 text-right text-sm leading-snug text-[#334155]">{req.plotWidthFt} × {req.plotDepthFt} ft, {floors === 1 ? 'one floor' : `G+${floors - 1}`}<br />{layout.builtUpAreaSqFt.toLocaleString('en-IN')} sq ft<br />Vastu {layout.vastuScore}%</div>
+        <div className="shrink-0 text-right text-sm leading-snug text-studio-body">{req.plotWidthFt} × {req.plotDepthFt} ft, {floors === 1 ? 'one floor' : `G+${floors - 1}`}<br />{layout.builtUpAreaSqFt.toLocaleString('en-IN')} sq ft<br />Vastu {layout.vastuScore}%</div>
       </div>
-      <div className="border-t border-[#dfe3ea] px-3 pt-2"><PlanSketch layout={layout} facing={req.facing} compact /></div>
-      <button type="button" onClick={onStart} className="min-h-12 w-full border-t border-[#dfe3ea] text-[15px] font-semibold text-[#16233b] hover:bg-[#f7f6f2]">Now try your own client’s plot</button>
+      <div className="border-t border-studio-line px-3 pt-2"><PlanSketch layout={layout} facing={req.facing} compact /></div>
+      <button type="button" onClick={onStart} className="min-h-12 w-full border-t border-studio-line text-[15px] font-semibold text-studio-ink hover:bg-studio-cream">Now try your own client’s plot</button>
     </section>
   );
 }

@@ -270,7 +270,7 @@ export const LayoutSelector: React.FC<Props> = ({ studio = false, customRates, l
                 {studio && costs[index] && (
                   <div className="flex items-baseline justify-between gap-2 border-y border-gray-200 py-2">
                     <span className="text-xs text-gray-600">Estimated cost</span>
-                    <span className="text-lg font-bold text-[#16233b]">{formatCostRange(costs[index]!)}</span>
+                    <span className="text-lg font-bold text-studio-ink">{formatCostRange(costs[index]!)}</span>
                   </div>
                 )}
 

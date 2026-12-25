@@ -114,8 +114,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onUploadClick, onRoomDesignClick, onGetStarted, onDashboardClick,
 }) => {
   const studio = edition === 'architect';
-  const BRAND = studio ? '#2b3a55' : brandGreen;
-  const ACCENT = studio ? '#a97716' : brandAccent;
+  const BRAND = studio ? '#3f6184' : brandGreen;
+  const ACCENT = studio ? '#946519' : brandAccent;
   useEffect(() => { if (studio) document.title = 'neevv studio: plans, 3D and BOQ for architects and designers'; }, [studio]);
   const logo = studio ? <StudioLogo /> : <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />;
   const heroRef = useRef<HTMLDivElement>(null);

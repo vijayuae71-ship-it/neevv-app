@@ -37,14 +37,14 @@ export default function StudioProjects({ projects, deletingId, onOpen, onShare, 
           return (
             <li key={p.id} className="grid gap-x-5 gap-y-2 px-4 py-4 lg:grid-cols-[minmax(0,1.5fr)_9.5rem_10rem_15.5rem] lg:items-center">
               <div className="min-w-0">
-                <button className="block max-w-full truncate text-left text-base font-bold text-[#16233b] hover:underline" onClick={() => onOpen(p)}>{nameOf(p)}</button>
+                <button className="block max-w-full truncate text-left text-base font-bold text-studio-ink hover:underline" onClick={() => onOpen(p)}>{nameOf(p)}</button>
                 <p className="mt-0.5 text-sm text-gray-600">{[getProjectTypeLabel(p.mode), getDimensionsLabel(p), p.requirements?.city].filter((x) => x && x !== '—').join(', ')}</p>
               </div>
               <div className="flex items-center justify-between gap-3 lg:block">
                 <span className={`inline-block whitespace-nowrap rounded-md px-2.5 py-1 text-[13px] font-semibold ${stage.tone}`}>{stage.label}</span>
                 <span className="text-sm text-gray-600 lg:mt-1 lg:block">{formatRelativeDate(p.updatedAt || p.createdAt)}</span>
               </div>
-              <div className={`text-[15px] font-semibold ${cost ? 'text-[#16233b]' : 'hidden text-gray-600 lg:block lg:font-normal'}`}>{cost ? formatCostRange(cost) : 'No cost yet'}</div>
+              <div className={`text-[15px] font-semibold ${cost ? 'text-studio-ink' : 'hidden text-gray-600 lg:block lg:font-normal'}`}>{cost ? formatCostRange(cost) : 'No cost yet'}</div>
               <div className="flex flex-wrap gap-2">
                 <button className="btn btn-primary" onClick={() => onOpen(p)}>Open</button>
                 {p.selectedLayout && <button className="btn btn-outline" onClick={() => onShare({ id: p.id, name: nameOf(p) })}>Share</button>}

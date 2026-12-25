@@ -88,14 +88,14 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
 html.studio {
   --font-sans: 'Inter Variable', system-ui, sans-serif;
   --font-display: 'Inter Variable', system-ui, sans-serif;
-  --color-primary: #2b3a55;
-  --color-secondary: #a97716;
-  --color-accent: #a97716;
-  --brand-accent: #2b3a55;
-  --color-blue-50: #f3f5f9;
-  --color-blue-100: #e6ebf3;
-  --color-blue-200: #cdd6e4;
-  --color-blue-600: #2b3a55;
-  --color-blue-700: #16233b;
-  --color-blue-800: #16233b;
+  --color-primary: #3f6184;
+  --color-secondary: #946519;
+  --color-accent: #946519;
+  --brand-accent: #3f6184;
+  --color-blue-50: #f3f6f9;
+  --color-blue-100: #e4ebf1;
+  --color-blue-200: #c9d7e3;
+  --color-blue-600: #3f6184;
+  --color-blue-700: #355373;
+  --color-blue-800: #24384d;
 }

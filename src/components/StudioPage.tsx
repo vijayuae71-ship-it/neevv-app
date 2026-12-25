@@ -39,7 +39,7 @@ const QUESTIONS = [
 const WRAP = 'mx-auto max-w-6xl px-5 md:px-10';
 const SECTION = 'scroll-mt-14 py-14 md:py-20';
 const H2 = 'text-balance text-[28px] font-extrabold leading-tight md:text-[38px]';
-const FRAME = 'overflow-hidden rounded-xl border border-[#cdd4df] bg-white';
+const FRAME = 'overflow-hidden rounded-xl border border-studio-line bg-white';
 
 /** One real screen at a time: the laptop view on wide screens, the phone view on phones, so the text stays readable. */
 function Screens() {
@@ -47,10 +47,10 @@ function Screens() {
   const s = SCREENS[at];
   return (
     <div className="mt-6">
-      <div role="group" aria-label="Choose a screen" className="grid grid-cols-3 gap-1 rounded-xl bg-white/10 p-1 md:max-w-md">
+      <div role="group" aria-label="Choose a screen" className="grid grid-cols-3 gap-1 rounded-xl bg-white/70 p-1 md:max-w-md">
         {SCREENS.map((x, i) => (
           <button key={x.id} type="button" aria-pressed={i === at} onClick={() => setAt(i)}
-            className={`min-h-11 rounded-lg text-base font-semibold ${i === at ? 'bg-white text-[#16233b]' : 'text-white hover:bg-white/10'}`}>{x.name}</button>
+            className={`min-h-11 rounded-lg text-base font-semibold ${i === at ? 'bg-studio-brand text-white' : 'text-studio-ink hover:bg-white'}`}>{x.name}</button>
         ))}
       </div>
       <p className="mt-4 max-w-[40em] md:min-h-14" aria-live="polite">{s.text}</p>
@@ -67,8 +67,8 @@ function Screens() {
 /** The neevv studio front page, written for architects and designers: why to use it, how it goes, what they get. */
 export default function StudioPage({ onStart }: { onStart: () => void }) {
   return (
-    <div className="text-[17px] leading-relaxed text-[#334155] [&_h1]:text-[#16233b] [&_h2]:text-[#16233b] [&_h3]:text-[#16233b]">
-      <section className="relative overflow-hidden bg-[#16233b] text-[#dfe5ee] [&_h1]:!text-white">
+    <div className="text-[17px] leading-relaxed text-studio-body [&_h1]:text-studio-ink [&_h2]:text-studio-ink [&_h3]:text-studio-ink">
+      <section className="relative overflow-hidden bg-studio-sand">
         {/* phones: the photo sits above the words; wide screens: it fills the right half */}
         <div className="aspect-[8/7] md:absolute md:inset-y-0 md:right-0 md:aspect-auto md:w-[48%]">
           <img src="/studio/hero-meeting.webp" width={1600} height={1397} fetchPriority="high" alt="An architect shows a client a floor plan on a tablet at a studio desk" className="h-full w-full object-cover object-[65%_30%]" />
@@ -78,17 +78,17 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
             <h1 className="text-balance text-[35px] font-extrabold leading-[1.12] md:text-[32px] lg:text-[46px]">{ARCHITECT_COPY.headline}</h1>
             <p className="mt-4 max-w-[34em]">{ARCHITECT_COPY.sub}</p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row md:flex-col lg:flex-row">
-              <button data-cta onClick={onStart} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-6 text-base font-semibold text-[#16233b] hover:bg-[#e8ecf3]">
+              <button data-cta onClick={onStart} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-studio-brand px-6 text-base font-semibold text-white hover:bg-studio-ink">
                 {ARCHITECT_COPY.cta} <ArrowRight className="h-4 w-4" />
               </button>
-              <a href="#try" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/50 bg-[#16233b]/60 px-6 text-base font-semibold text-white hover:border-white">Try a client meeting</a>
+              <a href="#try" className="inline-flex min-h-12 items-center justify-center rounded-lg border border-studio-brand bg-white px-6 text-base font-semibold text-studio-ink hover:border-studio-ink">Try a client meeting</a>
             </div>
-            <p className="mt-4 text-sm text-[#c3ccdb]">For architects, interior designers and design-build firms. Free during beta.</p>
+            <p className="mt-4 text-sm">For architects, interior designers and design-build firms. Free during beta.</p>
           </div>
         </div>
       </section>
 
-      <section id="try" className={`${SECTION} bg-[#f7f6f2]`}>
+      <section id="try" className={`${SECTION} bg-studio-cream`}>
         <div className={`${WRAP} grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] lg:items-center lg:gap-14`}>
           <div>
             <h2 className={H2}>The client asks. The plan answers.</h2>
@@ -103,13 +103,13 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
           <h2 className={H2}>Why use neevv in your practice</h2>
           <div className="mt-6 grid md:grid-cols-2 md:gap-x-14">
             {WHY.map(([title, text]) => (
-              <div key={title} className="border-t border-[#dfe3ea] py-5"><h3 className="text-[19px] font-bold leading-snug">{title}</h3><p className="mt-1.5">{text}</p></div>
+              <div key={title} className="border-t border-studio-line py-5"><h3 className="text-[19px] font-bold leading-snug">{title}</h3><p className="mt-1.5">{text}</p></div>
             ))}
           </div>
         </div>
       </section>
 
-      <section id="how-it-works" className={`${SECTION} bg-[#16233b] text-[#d5dbe6] [&_h2]:!text-white [&_h3]:!text-white`}>
+      <section id="how-it-works" className={`${SECTION} bg-studio-sky`}>
         <div className={WRAP}>
           <h2 className={H2}>Three screens take you from brief to client</h2>
           <Screens />
@@ -123,7 +123,7 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
             <p className="mt-2.5">25 sheets for a home, all from the layout your client chose. Every one is a draft for your review.</p>
             <dl className="mt-5">
               {TAKE_AWAY.map(([title, text]) => (
-                <div key={title} className="border-t border-[#dfe3ea] py-3.5"><dt className="font-bold text-[#16233b]">{title}</dt><dd>{text}</dd></div>
+                <div key={title} className="border-t border-studio-line py-3.5"><dt className="font-bold text-studio-ink">{title}</dt><dd>{text}</dd></div>
               ))}
             </dl>
           </div>
@@ -131,7 +131,7 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
         </div>
       </section>
 
-      <section className={`${SECTION} bg-[#f7f6f2]`}>
+      <section className={`${SECTION} bg-studio-cream`}>
         <div className={WRAP}>
           <h2 className={H2}>You stay the architect</h2>
           <div className="mt-6 grid gap-7 md:grid-cols-2 md:gap-14">
@@ -145,10 +145,10 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
       <section className={SECTION}>
         <div className={WRAP}>
           <h2 className={H2}>Before you try it</h2>
-          <div className="mt-5 border-b border-[#dfe3ea]">
+          <div className="mt-5 border-b border-studio-line">
             {QUESTIONS.map(([q, a], i) => (
-              <details key={q} open={i === 0} className="border-t border-[#dfe3ea]">
-                <summary className="cursor-pointer py-4 font-bold text-[#16233b]">{q}</summary>
+              <details key={q} open={i === 0} className="border-t border-studio-line">
+                <summary className="cursor-pointer py-4 font-bold text-studio-ink">{q}</summary>
                 <p className="max-w-[44em] pb-5">{a}</p>
               </details>
             ))}
@@ -156,11 +156,11 @@ export default function StudioPage({ onStart }: { onStart: () => void }) {
         </div>
       </section>
 
-      <section className={`${SECTION} bg-[#16233b] text-center text-[#d5dbe6] [&_h2]:!text-white`}>
+      <section className={`${SECTION} bg-studio-sand text-center`}>
         <div className={WRAP}>
           <h2 className={H2}>Try it on your next client’s plot</h2>
           <p className="mx-auto mb-6 mt-2.5 max-w-[34em]">Built by a construction professional with 25+ years on sites, in materials and in project supervision.</p>
-          <button onClick={onStart} className="inline-flex min-h-12 items-center rounded-lg bg-white px-6 text-base font-semibold text-[#16233b]">{ARCHITECT_COPY.cta}</button>
+          <button onClick={onStart} className="inline-flex min-h-12 items-center rounded-lg bg-studio-brand px-6 text-base font-semibold text-white hover:bg-studio-ink">{ARCHITECT_COPY.cta}</button>
         </div>
       </section>
     </div>

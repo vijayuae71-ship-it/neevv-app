@@ -41,7 +41,7 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="text-2xl font-bold text-[#16233b]">{name}</h1>
+      <h1 className="text-2xl font-bold text-studio-ink">{name}</h1>
       <p className="mt-1 text-sm text-gray-600">{r.city}. {r.plotWidthFt} × {r.plotDepthFt} ft, {r.facing} facing, {r.bedroomsTotal} bedrooms, {floors === 1 ? 'single storey' : `G+${floors - 1}`}.</p>
 
       <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
@@ -57,7 +57,7 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
         <section className="rounded-lg border border-gray-300 bg-white" aria-label="Cost">
           <div className="border-b border-gray-200 px-4 py-4">
             <div className="text-sm text-gray-600">Estimated cost</div>
-            <div className="text-[28px] font-bold leading-tight text-[#16233b]">{formatCostRange(boq.totalCost)}</div>
+            <div className="text-[28px] font-bold leading-tight text-studio-ink">{formatCostRange(boq.totalCost)}</div>
             <div className="mt-1 text-sm text-gray-600">{boq.totalBuiltUpAreaSqFt.toLocaleString('en-IN')} sq ft built-up, {r.budget} finish.</div>
           </div>
           <table className="w-full text-sm">
