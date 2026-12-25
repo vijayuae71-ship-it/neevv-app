@@ -3,7 +3,7 @@ import React from 'react';
 import { BRAND_LOGO_URL, CONTACT } from '@/utils/brand';
 import { useEdition } from '@/hooks/useEdition';
 import { wordingFor } from '@/utils/wording';
-import { StudioLogo } from './StudioHero';
+import { StudioLogo } from './StudioLogo';
 
 /** Footer for public pages. Contact lines appear only once the details are filled in (src/utils/brand.ts). */
 export default function SiteFooter() {
@@ -19,7 +19,7 @@ export default function SiteFooter() {
         <div className="space-y-2">
           <p className="font-semibold text-gray-900">Explore</p>
           <ul>
-            <li><a href="/#showcase" className="hover:text-gray-900 inline-block py-1.5">Showcase</a></li>
+            <li><a href={edition === 'architect' ? '/#why' : '/#showcase'} className="hover:text-gray-900 inline-block py-1.5">{edition === 'architect' ? 'Why neevv' : 'Showcase'}</a></li>
             <li><a href="/#how-it-works" className="hover:text-gray-900 inline-block py-1.5">How it works</a></li>
             <li><a href="/blog" className="hover:text-gray-900 inline-block py-1.5">Blog</a></li>
             <li><a href="/privacy" className="hover:text-gray-900 inline-block py-1.5">Privacy</a></li>

@@ -9,7 +9,8 @@ import { ARCHITECT_COPY, ARCHITECT_CHOOSER_ORDER } from '@/utils/edition';
 import { BRAND_LOGO_URL } from '@/utils/brand';
 import PlanRises from './PlanRises';
 import SiteFooter from './SiteFooter';
-import StudioHero, { StudioLogo } from './StudioHero';
+import { StudioLogo } from './StudioLogo';
+import StudioPage from './StudioPage';
 import { wordingFor } from '@/utils/wording';
 
 /* Scroll-reveal */
@@ -131,7 +132,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     { label: 'Upload a drawing', desc: 'Start from your own plan' },
   ];
   const navLinks: [string, string][] = studio
-    ? [['#how-it-works', 'How it works'], ['#deliverables', 'Drawings'], ['#showcase', 'Sample project'], ['https://neevv.in/?role=Homeowner', 'For homeowners']]
+    ? [['#why', 'Why neevv'], ['#how-it-works', 'How it works'], ['#take-away', 'What you get'], ['https://neevv.in/?role=Homeowner', 'For homeowners']]
     : [['#showcase', 'Showcase'], ['#how-it-works', 'How it works'], ['#deliverables', 'What you get'], ['/blog', 'Blog']];
   const menuLinks: [string, string][] = studio ? navLinks : [...navLinks, ['https://architects.neevv.in/?role=Architect', 'For architects & interior designers']];
   const openChooser = () => setChooserOpen(true);
@@ -241,7 +242,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       )}
 
       <main className="flex-1">
-        {studio ? <StudioHero onStart={openChooser} /> : <>
+        {studio ? <StudioPage onStart={openChooser} /> : <>
         {/* HERO */}
         <section ref={heroRef} className="relative overflow-hidden md:min-h-[680px] flex flex-col md:flex-row md:items-center bg-white">
           {/* House image — right side only on desktop, behind text on mobile */}
@@ -320,7 +321,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             ))}
           </div>
         </section>
-        </>}
 
         {/* DESIGN YOUR SPACE — one entry point; the chooser lists the five flows */}
         <section className="py-12 md:py-16 bg-white">
@@ -514,6 +514,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </Reveal>
           </div>
         </section>
+        </>}
       </main>
 
       {/* FOOTER */}
