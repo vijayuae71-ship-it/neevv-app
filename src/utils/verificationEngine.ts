@@ -1733,7 +1733,8 @@ function validateBOQ(ctx: Ctx, idGen: () => string): CategoryResult {
   }
 
   // 13. Cost per sqft within reasonable range for budget tier
-  const range = BUDGET_COST_RANGE[requirements.budget] ?? [1300, 4800];
+  const growth = (boq as BOQ & { pricing?: { growth?: number } }).pricing?.growth ?? 1; // neevv studio prices a later year
+  const range = (BUDGET_COST_RANGE[requirements.budget] ?? [1300, 4800]).map((n) => Math.round(n * growth));
   const bldgPerSqFt = (boq as BOQ & { pricing?: { buildingCostPerSqFt: number } }).pricing?.buildingCostPerSqFt ?? boq.costPerSqFt;
   if (bldgPerSqFt >= range[0] && bldgPerSqFt <= range[1]) {
     b.pass();

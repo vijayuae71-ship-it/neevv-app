@@ -2,6 +2,7 @@
 
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import type { Room, RoomInterior, InteriorMoodBoard, Layout } from '../types';
+import { useEdition } from '@/hooks/useEdition';
 import { buildInteriorRoomPrompt, InteriorRenderType } from '../utils/interiorRenderPrompt';
 import { STYLE_TEMPLATES } from '../utils/interiorTemplates';
 import { Camera, RefreshCw, Download, AlertTriangle, Sparkles, Eye, ChevronRight, Pencil, X, ImagePlus } from 'lucide-react';
@@ -16,7 +17,7 @@ import { authFetch } from '@/utils/authFetch';
 /*  Constants                                                          */
 /* ------------------------------------------------------------------ */
 
-const BRAND_GREEN = '#4f6f52';
+const BRAND_GREEN = 'var(--studio-action, #4f6f52)';
 const RENDER_TIMEOUT_MS = 45000;
 
 const RENDER_TYPES: { key: RenderTypeKey; label: string; description: string }[] = [
@@ -201,6 +202,7 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
   const rooms = layout.floors.flatMap(f => f.rooms).filter(r => ALLOWED_TYPES.includes(r.type));
 
   /* ---------- state ---------- */
+  const studio = useEdition() === 'architect';
   const [selectedRoomId, setSelectedRoomId] = useState<string>(rooms[0]?.id ?? '');
   const [selectedType, setSelectedType] = useState<RenderTypeKey>('plan');
   const [loading, setLoading] = useState(false);
@@ -570,7 +572,7 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
             disabled={loading}
             onClick={() => handleGenerate()}
           >
-            {loading ? <span className="animate-spin">⏳</span> : <Sparkles size={13} />}
+            {loading ? (studio ? <RefreshCw size={13} className="animate-spin" /> : <span className="animate-spin">⏳</span>) : <Sparkles size={13} />}
             Generate
           </button>
 

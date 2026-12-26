@@ -4,11 +4,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { AppStep, BOQ, Layout, ProjectRequirements } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { authFetch } from '@/utils/authFetch';
+import { projectPricing } from '@/utils/studioPricing';
 import { costParts, formatCostRange } from '@/utils/projectEstimate';
 import { downloadBuildingBOQ } from '@/utils/boqExcel';
 import { inWords } from '@/utils/layoutFacts';
 import { NOTE_MAX } from '@/utils/clientNote';
 import { FrameAction } from './StudioFrame';
+import { cityToday, studioProjectName } from '@/utils/projectName';
 import { FINISH, FloorPlans, ScreenTitle } from './StudioFields';
 import ShareDialog from './ShareDialog';
 import ClientReplyNote from './ClientReplyNote';
@@ -56,7 +58,7 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { const el = box.current; if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 3}px`; } }, [note]);
 
-  const name = r.projectName || `${r.plotWidthFt} × ${r.plotDepthFt} ft home`;
+  const name = studioProjectName(r);
   const floors = layout.floors.length, beds = r.bedroomsTotal ?? 0;
   const from = pro?.personName || pro?.businessName;
 
@@ -75,7 +77,7 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
       <ScreenTitle title={name} side={pro?.logo
         ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={pro.logo} alt={pro.businessName ? `${pro.businessName} logo` : 'Your logo'} className="h-[60px] max-w-[132px] object-contain" />
         : <button type="button" onClick={onBusiness} className="flex h-[60px] w-[132px] items-center justify-center border border-dashed border-studio-body text-sm text-studio-body hover:text-studio-brand">Add your logo</button>}>
-        <p>{r.city}. {r.plotWidthFt} × {r.plotDepthFt} ft, {String(r.facing).toLowerCase()} facing, {beds} bedroom{beds === 1 ? '' : 's'} on {floors === 1 ? 'one floor' : `${inWords(floors)} floors`}.</p>
+        <p>{cityToday(r.city)}. {r.plotWidthFt} × {r.plotDepthFt} ft, {String(r.facing).toLowerCase()} facing, {beds} bedroom{beds === 1 ? '' : 's'} on {floors === 1 ? 'one floor' : `${inWords(floors)} floors`}.</p>
       </ScreenTitle>
       {reply && <ClientReplyNote reply={reply} className="border-b border-studio-ink px-4 py-4 md:px-7" />}
       {failed && <p role="alert" className="border-b border-studio-ink px-4 py-3 font-semibold text-[#9E2F22] md:px-7">The project could not be saved, so nothing was sent. Check your connection and try again.</p>}
@@ -98,7 +100,7 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
           <dl className="tabular-nums">
             {costParts(boq).map(({ label, percent }) => <div key={label} className="flex justify-between gap-3 border-t border-studio-line py-2"><dt>{label}</dt><dd className="font-bold">{percent}%</dd></div>)}
           </dl>
-          <p className="mb-6 mt-3.5 text-[15px] text-studio-body">A range of 10% either side, from current market prices.</p>
+          <p className="mb-6 mt-3.5 text-[15px] text-studio-body">At {projectPricing(r).year} prices, give or take 10%. GST is extra.</p>
           <div className="mt-auto flex flex-wrap gap-2.5">
             <button type="button" className={second} onClick={() => downloadBuildingBOQ(boq)}>BOQ in Excel</button>
             <button type="button" className={second} onClick={() => onOpen('rates')}>Change rates</button>

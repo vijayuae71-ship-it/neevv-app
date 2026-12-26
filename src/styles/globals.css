@@ -135,3 +135,24 @@ body:has(.studio-frame, .studio-client, .studio-landing) .feedback-float { displ
   .studio-frame > div { border: 0; }
   .studio-frame > div > header, .studio-frame aside { display: none; }
 }
+
+/* Tools shared with the homeowner site, inside a neevv studio screen: no filled cards, no green or amber, readable text, square corners.
+   .studio-plain is only written by the studio layout, so the homeowner site never uses these rules. */
+html.studio { --studio-action: #3f6184; --studio-action-dark: #17263a; }
+html.studio .studio-frame {
+  --color-amber-50: #fcfcfa; --color-amber-100: #fcfcfa; --color-amber-200: #c6ccd3; --color-amber-300: #17263a; --color-amber-400: #17263a; --color-amber-500: #3f6184; --color-amber-600: #3f6184; --color-amber-700: #17263a; --color-amber-800: #17263a; --color-amber-900: #17263a;
+  --color-green-50: #fcfcfa; --color-green-100: #fcfcfa; --color-green-200: #c6ccd3; --color-green-300: #c6ccd3; --color-green-500: #3f6184; --color-green-600: #3f6184; --color-green-700: #3f6184; --color-green-800: #17263a;
+  --color-emerald-50: #fcfcfa; --color-emerald-700: #17263a; --color-emerald-900: #17263a;
+  --color-red-50: #fcfcfa; --color-red-100: #fcfcfa; --color-red-200: #9e2f22; --color-red-600: #9e2f22; --color-red-700: #9e2f22; --color-red-800: #9e2f22;
+}
+html.studio .studio-plain :is(.card, .bg-gray-50, .bg-gray-100, .bg-base-200, .bg-white) { background-color: transparent; box-shadow: none; }
+html.studio .studio-plain .card { border-top: 1px solid var(--color-studio-ink); }
+html.studio .studio-plain .card-body { padding: 1rem 0; }
+html.studio .studio-plain :is(.text-xs, .text-sm, .text-\[10px\], .text-\[11px\]) { font-size: 15px; line-height: 1.45; }
+html.studio .studio-plain :is(.btn, button:not(.link)) { min-height: 44px; font-size: 15px; box-shadow: none; }
+html.studio .studio-plain .btn { height: auto; padding-block: 8px; }
+html.studio .studio-plain :is(input:not([type='checkbox'], [type='radio'], [type='range']), select) { min-height: 44px; font-size: 16px; }
+html.studio .studio-plain .btn-accent { background-color: var(--studio-action); border-color: var(--studio-action); color: #fff; }
+html.studio .studio-plain :is(.opacity-60, .opacity-70, .opacity-80) { opacity: 1; color: var(--color-studio-body); }
+html.studio .studio-plain .rounded-full:is(button, span):not(.animate-spin) { border-radius: 0; }
+html.studio .studio-plain aside .rounded-lg.border { border: 0; padding: 0; }

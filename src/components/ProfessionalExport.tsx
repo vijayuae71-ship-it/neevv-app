@@ -4,9 +4,12 @@ import React, { useEffect, useState } from 'react';
 import { Download, Lock, Loader2 } from 'lucide-react';
 import type { Layout } from '../types';
 import { authFetch } from '@/utils/authFetch';
+import { useEdition } from '@/hooks/useEdition';
+import { CAD_ASK, CAD_RULE } from '@/utils/studioWords';
 
 /** Plan export (DXF per floor, IFC for the building) for approved professionals; everyone else sees why. */
 export const ProfessionalExport: React.FC<{ layout: Layout }> = ({ layout }) => {
+  const studio = useEdition() === 'architect';
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +38,7 @@ export const ProfessionalExport: React.FC<{ layout: Layout }> = ({ layout }) => 
   };
 
   if (allowed === null) return null;
+  if (!allowed && studio) return <p className="border-y border-studio-line py-3 text-[15px]">{CAD_RULE} The sheets are in Drawings. <span className="text-studio-body">{CAD_ASK}</span></p>;
   if (!allowed) {
     return (
       <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-3 py-2 text-[11px] text-gray-600 flex items-start gap-2">
@@ -58,6 +62,7 @@ export const ProfessionalExport: React.FC<{ layout: Layout }> = ({ layout }) => 
         ))}
         <Btn k="ifc-all" onClick={() => download('ifc')}>IFC — whole building</Btn>
       </div>
+      {studio && <p className="text-[15px]">{CAD_RULE} You are approved, so you can also download the plan itself here.</p>}
       <p className="text-[10px] text-gray-500">DXF opens in AutoCAD, BricsCAD and LibreCAD (millimetres, one file per floor). IFC opens in Revit, ArchiCAD and BIM viewers. Preliminary: walls are drawn as centre lines and are not yet cut at openings.</p>
       {error && <p className="text-[11px] text-red-700">{error}</p>}
     </div>

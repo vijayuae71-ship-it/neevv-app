@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { AppStep, ProjectRequirements, Layout, BOQ, CustomRateSheet, OfficeRequirements } from '@/types';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { AppStep, ProjectRequirements, Layout, BOQ, CustomRateSheet, OfficeRequirements, InteriorStyle } from '@/types';
+import type { InteriorChoices } from '@/utils/interiorChoices';
+import { studioProjectName } from '@/utils/projectName';
 import { STEPS, STUDIO_STEPS, STAGES, stageOf } from '@/components/StepIndicator';
 import { RoleGate, useRoleGate } from '@/components/RoleQuestion';
 import { useEdition } from '@/hooks/useEdition';
@@ -17,9 +19,11 @@ import { LayoutSelector, prepareLayout } from '@/components/LayoutSelector';
 import { IsometricView } from '@/components/IsometricView';
 import { setActiveProjectId } from '@/utils/activeProject';
 import { WorkingDrawings } from '@/components/WorkingDrawings';
+import StudioBOQ from '@/components/StudioBOQ';
 import { BOQReport } from '@/components/BOQReport';
-import { INTERIOR_TABS, type InteriorTab, InteriorDesign } from '@/components/InteriorDesign';
+import { INTERIOR_TABS, STUDIO_INTERIOR_TABS, type InteriorTab, InteriorDesign } from '@/components/InteriorDesign';
 import { VerificationReport } from '@/components/VerificationReport';
+import StudioChecks from '@/components/StudioChecks';
 import ApartmentForm from '@/components/ApartmentForm';
 import { generateLayoutsDetailed, requirementsForLayout } from '@/utils/layoutGenerator';
 import { buildSingleRoom, type Wall } from '@/utils/singleRoom';
@@ -32,17 +36,20 @@ import { OfficeRequirementForm } from '@/components/OfficeRequirementForm';
 import { computeOfficeLayout } from '@/utils/computeOfficeLayout';
 import { OfficeBOQReport } from '@/components/OfficeBOQReport';
 import { RateSheet } from '@/components/RateSheet';
+import StudioRates from '@/components/StudioRates';
 import { LandingPage } from '@/components/LandingPage';
 import WelcomeBanner from '@/components/WelcomeBanner';
 import type { VerificationReport as VerificationResult } from '@/utils/verificationEngine';
 import { Dashboard, SavedProject } from '@/components/Dashboard';
-import { useProjectAutoSave } from '@/hooks/useProjectAutoSave';
+import { useProjectAutoSave, type ToolBrief } from '@/hooks/useProjectAutoSave';
 import { Home, Palette, Upload, ArrowRight, CheckCircle, Zap, Users, Clock, Building, Hammer, Compass, Star, FileText, Eye, Building2, ShieldCheck, ClipboardList, Layers, FileStack, Lock, Sparkles, ChevronLeft, ChevronRight, Boxes, Wrench, HardHat, CheckCircle2, Award, Briefcase, Ruler, LayoutDashboard } from 'lucide-react';
 import { SHOWCASE_FLOORPLAN, SHOWCASE_ELEVATION, SHOWCASE_3DRENDER, SHOWCASE_ELECTRICAL, SHOWCASE_PLUMBING, SHOWCASE_STRUCTURAL, SHOWCASE_INTERIOR_PLAN, SHOWCASE_INTERIOR_ELEVATION, SHOWCASE_INTERIOR_3D } from '@/utils/showcaseImages';
 import { analytics } from '@/utils/analytics';
 import type { StructuralDesignResult } from '@/utils/structuralEngine';
 import type { BBSResult } from '@/utils/bbsGenerator';
-import { designProject } from '@/utils/projectEstimate';
+import { designProject, formatCostRange, studioBOQ } from '@/utils/projectEstimate';
+import { keepPricing } from '@/utils/studioPricing';
+import { editionForHost } from '@/utils/edition';
 import StudioPresent from '@/components/StudioPresent';
 import { StudioLogo } from '@/components/StudioLogo';
 
@@ -63,6 +70,9 @@ function DesignStatusBadge({ status }: { status: DesignStatus }) {
 }
 
 /** Asks "Who are you?" before the site shows, then shows the site. */
+/** Read from the address, for code that runs before the edition is known. */
+const inStudio = () => editionForHost(window.location.host, window.location.search) === 'architect';
+
 export default function HomePage() {
   const gate = useRoleGate();
   if (gate.status !== 'ready') return <RoleGate gate={gate} />;
@@ -73,6 +83,7 @@ function HomePageInner() {
   const { user, loading: authLoading, signInWithGoogle, signOut } = useAuth();
   const edition = useEdition();
   const studio = edition === 'architect';
+  const interiorTabs = studio ? STUDIO_INTERIOR_TABS : INTERIOR_TABS;
   const stepAreaRef = useRef<HTMLDivElement>(null);
   const [chooseOnLanding, setChooseOnLanding] = useState(false); // "Start a project" in the project list opens the chooser
 
@@ -101,6 +112,9 @@ function HomePageInner() {
     }
     setModeRaw(newMode);
   }, []);
+
+  // neevv studio: a refresh in the middle of a design comes back to it (the browser keeps the step of the page it reloads)
+  const refreshedIn = useRef<string | null>(typeof window !== 'undefined' && window.history.state?.step ? String(window.history.state.mode) : null);
 
   // Read URL path on mount to support direct navigation (e.g., /interiors, /office)
   useEffect(() => {
@@ -135,6 +149,7 @@ function HomePageInner() {
   const [drawingsGenerated, setDrawingsGenerated] = useState<number>(0);
   const [generatedDrawingTypes, setGeneratedDrawingTypes] = useState<string[]>([]);
   const [clientNote, setClientNote] = useState(''); // neevv studio: the note on Present
+  const [interior, setInterior] = useState<InteriorChoices | null>(null); // neevv studio: the interior choices, kept with the project
   const [dashSection, setDashSection] = useState<'overview' | 'business'>('overview');
   const [structuralResult, setStructuralResult] = useState<StructuralDesignResult | null>(null);
   const [bbsResult, setBBSResult] = useState<BBSResult | null>(null);
@@ -145,6 +160,14 @@ function HomePageInner() {
     setValidationPassed(report.errorCount === 0 && report.blockedCount === 0);
   }, []);
 
+  // neevv studio: the office and single room tools have their own brief, saved so that they reopen as they were
+  const toolBrief = useMemo<ToolBrief | undefined>(() => {
+    if (!studio) return undefined;
+    if (mode === 'office_design' && officeRequirements) return { office: officeRequirements, officeStep };
+    if (mode === 'room_design' && roomDesignType) return { room: { type: roomDesignType, width: roomDesignWidth, depth: roomDesignDepth, style: roomDesignStyle, door: roomDoorWall, window: roomWindowWall } };
+    return undefined;
+  }, [studio, mode, officeRequirements, officeStep, roomDesignType, roomDesignWidth, roomDesignDepth, roomDesignStyle, roomDoorWall, roomWindowWall]);
+  const projectFacts = mode === 'office_design' ? officeRequirements : requirements;
   const { projectId: autoSaveProjectId, saving: autoSaving, lastSaved, saveNow, setCloudProjectId, resetCloudProject } = useProjectAutoSave({
     mode,
     step,
@@ -154,6 +177,9 @@ function HomePageInner() {
     drawingsGenerated,
     generatedDrawingTypes,
     clientNote: studio ? clientNote : undefined,
+    interior: studio ? interior : undefined,
+    toolBrief,
+    displayName: studio ? studioProjectName(projectFacts, mode) : undefined,
   });
 
   // every drawing, render and AR model is filed under this saved project (and drawings print its reference)
@@ -189,6 +215,8 @@ function HomePageInner() {
         drawingsGenerated,
         generatedDrawingTypes,
         clientNote,
+        interior,
+        interiorTab,
         savedAt: Date.now(),
       };
       try {
@@ -197,7 +225,7 @@ function HomePageInner() {
         console.warn('Auto-save failed:', e);
       }
     }
-  }, [mode, step, requirements, layouts, selectedLayout, boq, customRates, drawingsGenerated, generatedDrawingTypes, clientNote, officeRequirements, officeStep, roomDesignType, roomDesignWidth, roomDesignDepth, roomDesignStyle, roomDoorWall, roomWindowWall]);
+  }, [mode, step, requirements, layouts, selectedLayout, boq, customRates, drawingsGenerated, generatedDrawingTypes, clientNote, interior, interiorTab, officeRequirements, officeStep, roomDesignType, roomDesignWidth, roomDesignDepth, roomDesignStyle, roomDoorWall, roomWindowWall]);
 
   // "Continue your project" on the home page: the saved project is offered, and restored only when the user asks.
   const [resumeRequested, setResumeRequested] = useState(false);
@@ -210,7 +238,8 @@ function HomePageInner() {
     // a stale localStorage snapshot so it doesn't override the URL-based mode.
     const subRoutePaths = ['/interiors', '/office', '/room', '/upload'];
     const isSubRoute = subRoutePaths.includes(window.location.pathname.replace(/\/$/, ''));
-    if (isSubRoute) return; // URL route takes priority — don't restore saved project
+    const refreshed = inStudio() && refreshedIn.current;
+    if (isSubRoute && !refreshed) return; // URL route takes priority — don't restore saved project
 
     try {
       const saved = localStorage.getItem('neevv_project_autosave');
@@ -220,7 +249,8 @@ function HomePageInner() {
         if (data.savedAt && Date.now() - data.savedAt < 24 * 60 * 60 * 1000) {
           // On the home page, offer the saved project as a "Continue your project" banner instead of reopening it.
           const isHome = window.location.pathname.replace(/\/$/, '') === '';
-          if (isHome && !resumeRequested) { setHasSavedProject(true); return; }
+          if (refreshed && !resumeRequested && data.mode !== refreshed) { if (isHome) setHasSavedProject(true); return; }
+          if (isHome && !resumeRequested && !refreshed) { setHasSavedProject(true); return; }
           if (data.requirements) setRequirements(data.requirements);
           if (data.layouts?.length) setLayouts(data.layouts);
           if (data.selectedLayout) setSelectedLayout(data.selectedLayout);
@@ -239,6 +269,8 @@ function HomePageInner() {
           if (typeof data.drawingsGenerated === 'number') setDrawingsGenerated(data.drawingsGenerated);
           if (data.generatedDrawingTypes?.length) setGeneratedDrawingTypes(data.generatedDrawingTypes);
           if (typeof data.clientNote === 'string') setClientNote(data.clientNote);
+          if (data.interior) setInterior(data.interior);
+          if (inStudio() && data.interiorTab) setInteriorTab(data.interiorTab);
 
           // A saved project with a locked layout and city/state data was designed with
           // the structural engine's numbers (columns, slab thickness, BOQ steel/concrete).
@@ -250,7 +282,7 @@ function HomePageInner() {
             const br = engineResult?.bbsResult ?? undefined;
             if (sr) {
               const materialRates = data.customRates?.materials ?? [];
-              const b = calculateBOQ(data.selectedLayout, materialRates, data.requirements.floors?.length || 1, sr, br, { city: data.requirements.city, budget: data.requirements.budget, designStyle: data.requirements.designStyle });
+              const b = inStudio() ? studioBOQ(data.selectedLayout, data.requirements, sr, br) : calculateBOQ(data.selectedLayout, materialRates, data.requirements.floors?.length || 1, sr, br, { city: data.requirements.city, budget: data.requirements.budget, designStyle: data.requirements.designStyle });
               setBOQ(b);
             }
           }
@@ -328,8 +360,9 @@ function HomePageInner() {
     }
   };
 
-  const handleRequirements = (req: ProjectRequirements) => {
+  const handleRequirements = (brief: ProjectRequirements) => {
     setValidationPassed(false);
+    const req = studio ? keepPricing(brief, requirements) : brief;
     setRequirements(req);
     const { result, layouts: generated } = generateLayoutsDetailed(req);
     setPlannerSummary({ status: result.status, verdict: result.verdict, reasons: result.reasons, alternatives: result.alternatives as PlannerSummary['alternatives'] });
@@ -378,7 +411,7 @@ function HomePageInner() {
       const materialRates = customRates?.materials ?? [];
       const sr = engineResult?.structuralResult ?? null;
       const br = engineResult?.bbsResult ?? undefined;
-      const b = sr ? calculateBOQ(layout, materialRates, req.floors.length, sr, br, { city: req.city, budget: req.budget, designStyle: req.designStyle }) : calculateBOQ(layout, req.floors.length, customRates);
+      const b = studio ? studioBOQ(layout, req, sr, br) : sr ? calculateBOQ(layout, materialRates, req.floors.length, sr, br, { city: req.city, budget: req.budget, designStyle: req.designStyle }) : calculateBOQ(layout, req.floors.length, customRates);
       setBOQ(b);
     }
     analytics.layoutSelected(layout.id);
@@ -412,8 +445,19 @@ function HomePageInner() {
   };
 
   const handleNewProject = () => {
-    setValidationPassed(false);
+    if (studio) void saveNow(); // the work of the last seconds
     setMode('landing');
+    clearProject();
+  };
+  /** Opens a tool from the home page. neevv studio: another tool starts clean, and the project left behind stays in My projects. */
+  const openTool = (tool: AppMode) => {
+    analytics.modeSelected(tool);
+    if (studio && tool !== 'upload_drawing' && workModeRef.current !== tool && (requirements || selectedLayout || officeRequirements)) { void saveNow(); clearProject(); }
+    setMode(tool);
+  };
+
+  const clearProject = () => {
+    setValidationPassed(false);
     setStep('requirements');
     setRequirements(null);
     setPlannerSummary(null);
@@ -424,6 +468,8 @@ function HomePageInner() {
     resetCloudProject();
     setGeneratedDrawingTypes([]);
     setClientNote('');
+    setInterior(null);
+    setInteriorTab('moodboard');
     setDrawingsGenerated(0);
     setOfficeStep('requirements');
     setOfficeRequirements(null);
@@ -435,6 +481,8 @@ function HomePageInner() {
 
 
   const handleUploadConversion = (layout: Layout, req: ProjectRequirements) => {
+    setInterior(null); // another building
+    if (studio) { void saveNow(); resetCloudProject(); }
     setValidationPassed(false);
     setRequirements(req);
     setSelectedLayout(layout);
@@ -443,7 +491,7 @@ function HomePageInner() {
     const materialRates = customRates?.materials ?? [];
     const sr = engineResult?.structuralResult ?? null;
     const br = engineResult?.bbsResult ?? undefined;
-    const b = sr ? calculateBOQ(layout, materialRates, req.floors.length, sr, br, { city: req.city, budget: req.budget, designStyle: req.designStyle }) : calculateBOQ(layout, req.floors.length, customRates);
+    const b = studio ? studioBOQ(layout, req, sr, br) : sr ? calculateBOQ(layout, materialRates, req.floors.length, sr, br, { city: req.city, budget: req.budget, designStyle: req.designStyle }) : calculateBOQ(layout, req.floors.length, customRates);
     setBOQ(b);
     setMotherLayoutLocked(true);
     setMode('new_build');
@@ -479,6 +527,14 @@ function HomePageInner() {
     floors: o.floors.map(f => ({ floorLabel: f.floorLabel, bedrooms: 0, halls: 0, kitchens: 0, hasDining: false, hasPuja: false })),
   });
 
+  const openToolBrief = (b?: ToolBrief) => {
+    if (b?.office) { setOfficeRequirements(b.office); setOfficeStep((b.officeStep as typeof officeStep) ?? 'requirements'); }
+    if (b?.room) {
+      setRoomDesignType(b.room.type); setRoomDesignWidth(b.room.width); setRoomDesignDepth(b.room.depth);
+      setRoomDesignStyle(b.room.style); setRoomDoorWall(b.room.door as Wall); setRoomWindowWall(b.room.window as Wall | 'none');
+    }
+  };
+
   const handleOfficeLayoutSelect = (layout: Layout) => {
     setSelectedLayout(layout);
     setMotherLayoutLocked(true);
@@ -487,7 +543,7 @@ function HomePageInner() {
       const req = officeAsProject(officeRequirements);
       const engineResult = runStructuralDesign(layout, req);
       const sr = engineResult?.structuralResult ?? null;
-      setBOQ(sr ? calculateBOQ(layout, customRates?.materials ?? [], req.floors.length, sr, engineResult?.bbsResult ?? undefined, { city: req.city, budget: req.budget, designStyle: req.designStyle }) : calculateBOQ(layout, req.floors.length, customRates));
+      setBOQ(studio ? studioBOQ(layout, req, sr, engineResult?.bbsResult) : sr ? calculateBOQ(layout, customRates?.materials ?? [], req.floors.length, sr, engineResult?.bbsResult ?? undefined, { city: req.city, budget: req.budget, designStyle: req.designStyle }) : calculateBOQ(layout, req.floors.length, customRates));
     }
     setOfficeStep('drawings');
   };
@@ -623,11 +679,11 @@ function HomePageInner() {
   /* ============ LANDING PAGE ============ */
   if (mode === 'landing') {
     const heroCards = [
-      { icon: <Home className="w-6 h-6" />, title: 'Design My Home', subtitle: 'For homeowners & builders', desc: 'Your plot. Your layout. 21+ preliminary drawings — plans, structure, electrical, plumbing — ready for professional review in minutes.', onClick: () => { analytics.modeSelected('new_build'); setMode('new_build'); } },
-      { icon: <Palette className="w-6 h-6" />, title: 'Home Interiors', subtitle: 'For homeowners & designers', desc: 'Pick your style, materials, and finishes. See every room come to life in 3D with coordinated plan, elevation, and renders.', onClick: () => { analytics.modeSelected('interior_only'); setMode('interior_only'); } },
-      { icon: <Building2 className="w-6 h-6" />, title: 'Office Interiors', subtitle: 'For businesses & teams', desc: 'Plan your office layout with MEP points and NBC-guided checks, ready for professional review.', onClick: () => { analytics.modeSelected('office_design'); setMode('office_design'); } },
-      { icon: <Sparkles className="w-6 h-6" />, title: 'Design a Room', subtitle: 'Quick start — most shareable', desc: 'Design any single room in minutes. Perfect for trying ideas fast.', onClick: () => { analytics.modeSelected('room_design'); setMode('room_design'); } },
-      { icon: <Upload className="w-6 h-6" />, title: 'Upload Your Plan', subtitle: 'For professionals', desc: 'Have an existing drawing? Upload it and get 3D renders, BOQ, and analysis.', onClick: () => { analytics.modeSelected('upload_drawing'); setMode('upload_drawing'); } },
+      { icon: <Home className="w-6 h-6" />, title: 'Design My Home', subtitle: 'For homeowners & builders', desc: 'Your plot. Your layout. 21+ preliminary drawings — plans, structure, electrical, plumbing — ready for professional review in minutes.', onClick: () => openTool('new_build') },
+      { icon: <Palette className="w-6 h-6" />, title: 'Home Interiors', subtitle: 'For homeowners & designers', desc: 'Pick your style, materials, and finishes. See every room come to life in 3D with coordinated plan, elevation, and renders.', onClick: () => openTool('interior_only') },
+      { icon: <Building2 className="w-6 h-6" />, title: 'Office Interiors', subtitle: 'For businesses & teams', desc: 'Plan your office layout with MEP points and NBC-guided checks, ready for professional review.', onClick: () => openTool('office_design') },
+      { icon: <Sparkles className="w-6 h-6" />, title: 'Design a Room', subtitle: 'Quick start — most shareable', desc: 'Design any single room in minutes. Perfect for trying ideas fast.', onClick: () => openTool('room_design') },
+      { icon: <Upload className="w-6 h-6" />, title: 'Upload Your Plan', subtitle: 'For professionals', desc: 'Have an existing drawing? Upload it and get 3D renders, BOQ, and analysis.', onClick: () => openTool('upload_drawing') },
     ];
 
     const featureItems = [
@@ -674,9 +730,9 @@ function HomePageInner() {
       tabData={tabData}
       brandGreen={BRAND_GREEN}
       brandAccent={BRAND_ACCENT}
-      onUploadClick={() => { analytics.modeSelected('upload_drawing'); setMode('upload_drawing'); }}
-      onRoomDesignClick={() => { analytics.modeSelected('room_design'); setMode('room_design'); }}
-      onGetStarted={() => { analytics.modeSelected('new_build'); setMode('new_build'); }}
+      onUploadClick={() => openTool('upload_drawing')}
+      onRoomDesignClick={() => openTool('room_design')}
+      onGetStarted={() => openTool('new_build')}
       onDashboardClick={() => { setChooseOnLanding(false); setDashSection('overview'); setMode('dashboard'); }}
     /></>;
   }
@@ -688,7 +744,7 @@ function HomePageInner() {
         initialSection={dashSection}
         frame={studio ? {
           links: accountLinks, onHome: handleLogoClick,
-          resume: requirements ? { label: `Back to ${requirements.projectName || 'your project'}`, go: () => setMode(workModeRef.current as AppMode) }
+          resume: requirements || officeRequirements ? { label: `Back to ${studioProjectName(workModeRef.current === 'office_design' ? officeRequirements : requirements, workModeRef.current)}`, go: () => setMode(workModeRef.current as AppMode) }
             : hasSavedProject && !resumeRequested ? { label: 'Continue your last project', go: () => setResumeRequested(true) } : undefined,
         } : undefined}
         onNewProject={() => {
@@ -696,6 +752,9 @@ function HomePageInner() {
           setChooseOnLanding(studio);
         }}
         onOpenProject={(project: SavedProject) => {
+          // neevv studio: the project that is still open is newer here than in the list, unless it was changed on another device
+          if (studio && project.id === autoSaveProjectId && (requirements || selectedLayout) && !(lastSaved && Date.parse(project.updatedAt) > lastSaved.getTime() + 10000)) { setMode(workModeRef.current); return; }
+          if (studio) { void saveNow(); clearProject(); }
           setValidationPassed(false);
           setCloudProjectId(project.id);
           if (project.requirements) setRequirements(project.requirements);
@@ -717,14 +776,16 @@ function HomePageInner() {
             setMotherLayoutLocked(true);
             let sr: StructuralDesignResult | null = null;
             let br: BBSResult | undefined;
-            if (project.requirements && project.selectedLayout) {
-              const engineResult = runStructuralDesign(project.selectedLayout, project.requirements);
+            const office = studio && project.mode === 'office_design' ? project.toolBrief?.office : undefined;
+            const brief = office ? officeAsProject(office) : project.requirements;
+            if (brief && project.selectedLayout) {
+              const engineResult = runStructuralDesign(project.selectedLayout, brief);
               sr = engineResult?.structuralResult ?? null;
               br = engineResult?.bbsResult ?? undefined;
             }
             if (project.requirements) {
               const materialRates = customRates?.materials ?? [];
-              const b = sr
+              const b = studio ? studioBOQ(project.selectedLayout, project.requirements, sr, br) : sr
                 ? calculateBOQ(project.selectedLayout, materialRates, project.requirements.floors?.length || 1, sr, br, { city: project.requirements.city, budget: project.requirements.budget, designStyle: project.requirements.designStyle })
                 : calculateBOQ(project.selectedLayout, project.requirements.floors?.length || 1, customRates);
               setBOQ(b);
@@ -735,6 +796,8 @@ function HomePageInner() {
           setDrawingsGenerated(project.drawingsGenerated ?? 0);
           setGeneratedDrawingTypes(project.generatedDrawingTypes ?? []);
           setClientNote(project.clientNote ?? '');
+          setInterior(project.interior ?? null);
+          if (studio) { setInteriorTab('moodboard'); openToolBrief(project.toolBrief); }
 
           const restoredMode = (project.mode || 'new_build') as AppMode;
           setMode(restoredMode === 'dashboard' ? 'new_build' : restoredMode);
@@ -769,7 +832,7 @@ function HomePageInner() {
 
   /* Back and Next inside Interior go through its tabs one by one. */
   const tabMove = (dir: 1 | -1): NavMove | undefined => {
-    const t = INTERIOR_TABS[INTERIOR_TABS.findIndex(x => x.id === interiorTab) + dir];
+    const t = interiorTabs[interiorTabs.findIndex(x => x.id === interiorTab) + dir];
     return t && { label: t.label, go: () => setInteriorTab(t.id) };
   };
 
@@ -778,13 +841,13 @@ function HomePageInner() {
     const designing = step === 'interior' && !!selectedLayout && !!requirements;
     const roomItems: NavItem[] = [
       { id: 'room', label: 'Room and size', state: designing ? 'done' : 'current' },
-      { id: 'design', label: 'Design your room', state: designing ? 'current' : 'locked', children: INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) },
+      { id: 'design', label: 'Design your room', state: designing ? 'current' : 'locked', children: interiorTabs.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) },
     ];
     const roomSelect = (id: string, childId?: string) => { if (childId) setInteriorTab(childId as InteriorTab); if (id === 'room') setStep('requirements'); };
     if (designing && selectedLayout && requirements) {
-      const roomInterior = <InteriorDesign tab={interiorTab} onTabChange={setInteriorTab} layout={selectedLayout} requirements={requirements} roomLabel={`${roomDesignType.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} Design • ${roomDesignWidth}×${roomDesignDepth} ft`} />;
+      const roomInterior = <InteriorDesign tab={interiorTab} onTabChange={setInteriorTab} layout={selectedLayout} requirements={requirements} roomLabel={`${roomDesignType.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} Design • ${roomDesignWidth}×${roomDesignDepth} ft`} choices={interior} onChoices={setInterior} flow="room_design" look={roomDesignStyle as InteriorStyle} />;
       if (studio) return (
-        <StudioFrame title="Design a room" items={roomItems} onSelect={roomSelect} links={studioLinks} onHome={handleLogoClick}
+        <StudioFrame title={studioProjectName(requirements, 'room_design')} items={roomItems} onSelect={roomSelect} links={studioLinks} onHome={handleLogoClick}
           back={tabMove(-1) ?? { label: 'Room and size', go: () => setStep('requirements') }} next={tabMove(1)}>
           <div ref={stepAreaRef} className="flex-1 overflow-y-auto">{roomInterior}</div>
         </StudioFrame>
@@ -795,7 +858,7 @@ function HomePageInner() {
           <AppNav
             items={roomItems}
             onSelect={roomSelect}
-            here={INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? 'Design'}
+            here={interiorTabs.find(t => t.id === interiorTab)?.label ?? 'Design'}
             context={`Step 2 of 2 • ${roomDesignWidth}×${roomDesignDepth} ft`}
             back={tabMove(-1) ?? { label: 'Room and size', go: () => setStep('requirements') }}
             next={tabMove(1)}
@@ -968,19 +1031,19 @@ function HomePageInner() {
       id: x,
       label: officeStepLabels[x].replace(/^\S+\s/, ''),
       state: x === officeStep ? 'current' : i > officeIdx + 1 ? 'locked' : i < officeIdx ? 'done' : 'open',
-      children: x === 'interior' ? INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
+      children: x === 'interior' ? interiorTabs.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
     }));
     const handleOfficeNav = (id: string, childId?: string) => {
       if (childId) setInteriorTab(childId as InteriorTab);
       if (officeSteps.indexOf(id as typeof officeSteps[number]) <= officeIdx + 1) setOfficeStep(id as typeof officeSteps[number]);
     };
-    const officeHere = officeStep === 'interior' ? (INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? 'Interiors') : officeStepLabels[officeStep].replace(/^\S+\s/, '');
+    const officeHere = officeStep === 'interior' ? (interiorTabs.find(t => t.id === interiorTab)?.label ?? 'Interiors') : officeStepLabels[officeStep].replace(/^\S+\s/, '');
     const officeMove = (dir: 1 | -1): NavMove | undefined => {
       if (officeStep === 'interior') { const t = tabMove(dir); if (t) return t; }
       const to = officeSteps[officeIdx + dir];
       // the form has its own button; the steps after Layouts need a chosen layout
-      if (!to || officeStep === 'requirements' || (officeIdx + dir > 1 && !selectedLayout)) return undefined;
-      return { label: officeStepLabels[to].replace(/^\S+\s/, ''), go: () => { if (to === 'interior') setInteriorTab(INTERIOR_TABS[dir > 0 ? 0 : INTERIOR_TABS.length - 1].id); setOfficeStep(to); } };
+      if (!to || officeStep === 'requirements' || (studio && officeStep === 'layouts' && dir > 0) || (officeIdx + dir > 1 && !selectedLayout)) return undefined;
+      return { label: officeStepLabels[to].replace(/^\S+\s/, ''), go: () => { if (to === 'interior') setInteriorTab(interiorTabs[dir > 0 ? 0 : interiorTabs.length - 1].id); setOfficeStep(to); } };
     };
 
     const officeScreen = (
@@ -1036,7 +1099,7 @@ function HomePageInner() {
           )}
 
           {officeStep === 'interior' && selectedLayout && officeRequirements && (
-            <InteriorDesign layout={selectedLayout} requirements={officeAsProject(officeRequirements)} tab={interiorTab} onTabChange={setInteriorTab} />
+            <InteriorDesign layout={selectedLayout} requirements={officeAsProject(officeRequirements)} tab={interiorTab} onTabChange={setInteriorTab} choices={interior} onChoices={setInterior} flow="office_design" />
           )}
 
           {officeStep === 'boq' && selectedLayout && officeRequirements && (
@@ -1052,7 +1115,7 @@ function HomePageInner() {
         </div>
     );
     if (studio) return (
-      <StudioFrame title={officeRequirements?.companyName || 'New office'} items={officeNavItems} onSelect={handleOfficeNav} back={officeMove(-1)} next={officeMove(1)} links={studioLinks} onHome={handleLogoClick}>
+      <StudioFrame title={officeRequirements ? studioProjectName(officeRequirements, 'office_design') : 'New office'} items={officeNavItems} onSelect={handleOfficeNav} back={officeMove(-1)} next={officeMove(1)} links={studioLinks} onHome={handleLogoClick}>
         {officeScreen}
       </StudioFrame>
     );
@@ -1086,20 +1149,20 @@ function HomePageInner() {
     group: x.group,
     // studio: only the brief and the layout are ever finished; the other screens are opened as needed
     state: x.id === step ? 'current' : !canNavigate(x.id) ? 'locked' : i < stepIndex && (!studio || i < 2) ? 'done' : 'open',
-    children: x.id === 'interior' ? INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
+    children: x.id === 'interior' ? interiorTabs.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
   }));
   const handleNavSelect = (id: string, childId?: string) => {
     if (childId) setInteriorTab(childId as InteriorTab);
     if (canNavigate(id as AppStep) || id === step) setStep(id as AppStep);
   };
-  const navHere = step === 'interior' ? (INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? 'Interior') : (steps[stepIndex]?.label ?? '');
+  const navHere = step === 'interior' ? (interiorTabs.find(t => t.id === interiorTab)?.label ?? 'Interior') : (steps[stepIndex]?.label ?? '');
   const navContext = [`Stage ${stageOf(step) + 1} of ${STAGES.length}`, projectLineText].filter(Boolean).join(' • ');
   const stepMove = (dir: 1 | -1): NavMove | undefined => {
     if (step === 'interior') { const t = tabMove(dir); if (t) return t; }
     const to = steps[stepIndex + dir];
     // the brief and the rates have their own button, which also saves what was typed
-    if (!to || !canNavigate(to.id) || step === 'requirements' || (step === 'rates' && dir > 0)) return undefined;
-    return { label: to.label, go: () => { if (to.id === 'interior') setInteriorTab(INTERIOR_TABS[0].id); setStep(to.id); } };
+    if (!to || !canNavigate(to.id) || step === 'requirements' || (step === 'rates' && dir > 0) || (studio && step === 'isometric' && dir > 0)) return undefined;
+    return { label: to.label, go: () => { if (to.id === 'interior') setInteriorTab(interiorTabs[0].id); setStep(to.id); } };
   };
   const chosenAt = selectedLayout ? layouts.findIndex((l) => sameLayout(l, selectedLayout)) : -1;
   const layoutLetter = chosenAt >= 0 ? String.fromCharCode(65 + chosenAt) : undefined;
@@ -1108,22 +1171,22 @@ function HomePageInner() {
 
   const shellItems: NavItem[] = flat ? [
     { id: 'flat', label: 'Flat and rooms', state: flatDesign ? 'done' : 'current' },
-    { id: 'interior', label: 'Design your flat', state: flatDesign ? 'current' : 'open', children: INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) },
+    { id: 'interior', label: 'Design your flat', state: flatDesign ? 'current' : 'open', children: interiorTabs.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) },
   ] : mode === 'new_build' ? navItems : [];
   const shellSelect = flat ? (id: string, childId?: string) => { if (childId) setInteriorTab(childId as InteriorTab); setStep(id === 'flat' ? 'requirements' : 'interior'); } : handleNavSelect;
   const shellBack = flat ? flatDesign ? (tabMove(-1) ?? { label: 'Flat and rooms', go: () => setStep('requirements') }) : undefined : stepMove(-1);
-  const shellNext = flat ? (flatDesign ? tabMove(1) : { label: 'Design your flat', go: () => setStep('interior') }) : stepMove(1);
+  const shellNext = flat ? (flatDesign ? tabMove(1) : undefined /* the form has its own button */) : stepMove(1);
 
   const screen = (
       <div ref={stepAreaRef} className="flex-1 overflow-y-auto">
         {/* NEW BUILD MODE */}
         {mode === 'new_build' && (
           <>
-            {step === 'requirements' && <RequirementForm onSubmit={handleRequirements} initialValues={requirements} customRates={customRates} />}
+            {step === 'requirements' && <RequirementForm onSubmit={handleRequirements} initialValues={requirements} />}
             {step === 'layouts' && requirements && (
               <div>
                 {studio && layouts.every((l) => l.plannerVersion) ? (
-                  <StudioCompare layouts={layouts} chosen={motherLayoutLocked ? selectedLayout : null} requirements={requirements} customRates={customRates} planner={plannerSummary}
+                  <StudioCompare layouts={layouts} chosen={motherLayoutLocked ? selectedLayout : null} requirements={requirements} planner={plannerSummary}
                     onChoose={(l) => handleLayoutSelect(prepareLayout(l))} onPresent={() => setStep('present')} onApplyAlternative={handleApplyAlternative} onEditBrief={() => setStep('requirements')} />
                 ) : (
                 <LayoutSelector layouts={layouts} onSelect={handleLayoutSelect} vastuEnabled={requirements.vastuCompliance} requirements={requirements} layoutLocked={motherLayoutLocked} planner={plannerSummary} onApplyAlternative={handleApplyAlternative} onEditRequirements={() => setStep('requirements')} />
@@ -1136,7 +1199,7 @@ function HomePageInner() {
                 note={clientNote} onNote={setClientNote} onBusiness={() => { setDashSection('business'); setMode('dashboard'); }} />
             )}
             {step === 'isometric' && selectedLayout && requirements && (
-              <IsometricView layout={selectedLayout} requirements={requirements} structuralResult={structuralResult} />
+              <IsometricView layout={selectedLayout} requirements={requirements} structuralResult={structuralResult} cost={boq ? formatCostRange(boq.totalCost) : undefined} onDrawings={() => setStep('working')} />
             )}
             {studio && step === 'working' && selectedLayout && requirements && (
               <StudioDrawings layout={selectedLayout} letter={layoutLetter} requirements={requirements} boq={boq} structuralResult={structuralResult} bbsResult={bbsResult} drawn={generatedDrawingTypes} onDrawn={handleDrawingGenerated}
@@ -1145,7 +1208,11 @@ function HomePageInner() {
             {!studio && step === 'working' && selectedLayout && requirements && (
               <WorkingDrawings layout={selectedLayout} requirements={requirements} boq={boq} onDrawingGenerated={handleDrawingGenerated} structuralResult={structuralResult} bbsResult={bbsResult} statusBadge={statusBadge} onLookChange={(seed) => setSelectedLayout((l) => (l ? { ...l, designSeed: seed } : l))} />
             )}
-            {step === 'rates' && selectedLayout && requirements && (
+            {studio && step === 'rates' && selectedLayout && requirements && (
+              <StudioRates requirements={requirements} price={(r) => studioBOQ(selectedLayout, r, structuralResult, bbsResult)} onBOQ={() => setStep('boq')}
+                onSave={(pricing) => { const r = { ...requirements, pricing }; setValidationPassed(false); setRequirements(r); setBOQ(studioBOQ(selectedLayout, r, structuralResult, bbsResult)); }} />
+            )}
+            {!studio && step === 'rates' && selectedLayout && requirements && (
               <RateSheet
                 onSave={(rates: any) => {
                   setValidationPassed(false);
@@ -1174,23 +1241,25 @@ function HomePageInner() {
               />
             )}
             {step === 'boq' && boq && selectedLayout && (
-              <BOQReport boq={boq} layout={selectedLayout} steelByDia={(bbsResult as unknown as { summary?: { byDiameter?: { diaMm: number; totalWeightKg: number }[] } } | null)?.summary?.byDiameter} />
+              studio ? <StudioBOQ boq={boq} layout={selectedLayout} steelByDia={(bbsResult as unknown as { summary?: { byDiameter?: { diaMm: number; totalWeightKg: number }[] } } | null)?.summary?.byDiameter} />
+              : <BOQReport boq={boq} layout={selectedLayout} steelByDia={(bbsResult as unknown as { summary?: { byDiameter?: { diaMm: number; totalWeightKg: number }[] } } | null)?.summary?.byDiameter} />
             )}
             {step === 'verification' && selectedLayout && requirements && (
-              <VerificationReport layout={selectedLayout} requirements={requirements} boq={boq} generatedDrawingTypes={generatedDrawingTypes} onValidationResult={handleValidationResult} />
+              studio ? <StudioChecks layout={selectedLayout} requirements={requirements} boq={boq} generatedDrawingTypes={generatedDrawingTypes} onValidationResult={handleValidationResult} onDrawings={() => setStep('working')} />
+                : <VerificationReport layout={selectedLayout} requirements={requirements} boq={boq} generatedDrawingTypes={generatedDrawingTypes} onValidationResult={handleValidationResult} />
             )}
             {step === 'interior' && selectedLayout && requirements && (
-              <InteriorDesign layout={selectedLayout} requirements={requirements} tab={interiorTab} onTabChange={setInteriorTab} />
+              <InteriorDesign layout={selectedLayout} requirements={requirements} tab={interiorTab} onTabChange={setInteriorTab} cost={boq ? formatCostRange(boq.totalCost) : undefined} choices={interior} onChoices={setInterior} />
             )}
           </>
         )}
 
         {/* INTERIOR ONLY MODE */}
         {mode === 'interior_only' && step !== 'interior' && (
-          <ApartmentForm onSubmit={handleApartmentSubmit} onBack={handleNewProject} />
+          <ApartmentForm key={studio ? `studio-${!!selectedLayout}` : 'home'} onSubmit={handleApartmentSubmit} onBack={handleNewProject} kept={studio ? { layout: selectedLayout, requirements } : undefined} />
         )}
         {mode === 'interior_only' && step === 'interior' && selectedLayout && requirements && (
-          <InteriorDesign layout={selectedLayout} requirements={requirements} tab={interiorTab} onTabChange={setInteriorTab} />
+          <InteriorDesign layout={selectedLayout} requirements={requirements} tab={interiorTab} onTabChange={setInteriorTab} choices={interior} onChoices={setInterior} flow="interior_only" />
         )}
       </div>
   );
@@ -1198,7 +1267,7 @@ function HomePageInner() {
   /* ============ MAIN APP ============ */
   if (studio) return (
     <StudioFrame
-      title={requirements?.projectName || (mode === 'interior_only' ? 'Flat interiors' : 'New project')}
+      title={studioProjectName(requirements, mode)}
       items={shellItems} onSelect={shellSelect} back={shellBack} next={shellNext}
       hint={mode === 'new_build' && !motherLayoutLocked ? 'The rest opens once a layout is chosen.' : undefined}
       links={studioLinks} onHome={handleLogoClick}

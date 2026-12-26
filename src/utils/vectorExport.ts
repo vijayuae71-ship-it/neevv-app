@@ -1,4 +1,5 @@
 import type { VectorSheet, Seg, Pt, DrawItem, TextItem } from './vectorCanvas';
+import { loadImage } from './sheetStyle';
 
 /* ───────────────────────── shared ───────────────────────── */
 const PX_PER_MM = 5; // sheet pixels per paper-mm (A3 = 2100 × 1485 px)
@@ -69,6 +70,15 @@ async function deflate(data: Uint8Array): Promise<Uint8Array | null> {
   return new Uint8Array(await new Response(cs.readable).arrayBuffer());
 }
 
+/** A picture as plain colour and transparency bytes, which every PDF reader shows. */
+async function pixels(href: string): Promise<{ w: number; h: number; rgb: Uint8Array; a: Uint8Array }> {
+  const img = await loadImage(href), w = img.naturalWidth, h = img.naturalHeight, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const c = cv.getContext('2d')!; c.drawImage(img, 0, 0);
+  const d = c.getImageData(0, 0, w, h).data, rgb = new Uint8Array(w * h * 3), a = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) { rgb.set(d.subarray(i * 4, i * 4 + 3), i * 3); a[i] = d[i * 4 + 3]; }
+  return { w, h, rgb, a };
+}
+
 /** Vector PDF: one A3 landscape page per sheet, true lines and Helvetica text. */
 export async function sheetsToPDF(sheets: VectorSheet[], title = 'neevv drawings'): Promise<Uint8Array> {
   const enc = new TextEncoder();
@@ -82,10 +92,21 @@ export async function sheetsToPDF(sheets: VectorSheet[], title = 'neevv drawings
   const gsDefs: { name: string; a: number }[] = [];
   const gsName = (a: number) => { const k = Math.round(a * 100) / 100; if (!alphas.has(k)) { const nm = `GS${alphas.size + 1}`; alphas.set(k, nm); gsDefs.push({ name: nm, a: k }); } return alphas.get(k)!; };
   const contents: { sheet: VectorSheet; ops: string }[] = [];
+  const pictures = new Map<string, { name: string; id: number }>();
+  for (const href of new Set(sheets.flatMap((sh) => sh.items.flatMap((i) => (i.kind === 'image' ? [i.href] : []))))) {
+    const p = await pixels(href);
+    const put = async (data: Uint8Array, space: string, extra = '') => {
+      const z = await deflate(data), body = z ?? data, head = enc.encode(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /${space} /BitsPerComponent 8 ${extra}${z ? '/Filter /FlateDecode ' : ''}/Length ${body.length} >>\nstream\n`), tail = enc.encode('\nendstream');
+      const o = new Uint8Array(head.length + body.length + tail.length); o.set(head); o.set(body, head.length); o.set(tail, head.length + body.length); return add(o);
+    };
+    const mask = await put(p.a, 'DeviceGray');
+    pictures.set(href, { name: `Im${pictures.size + 1}`, id: await put(p.rgb, 'DeviceRGB', `/SMask ${mask} 0 R `) });
+  }
   for (const sh of sheets) {
     const s = 841.89 / sh.height, H = sh.height;
     const o: string[] = [`${n2(s)} 0 0 ${n2(-s)} 0 ${n2(H * s)} cm`, '1 j']; // sheet pixels, y down
     for (const it of sh.items) {
+      if (it.kind === 'image') { o.push('q', `${n2(it.w)} 0 0 ${n2(-it.h)} ${n2(it.x)} ${n2(it.y + it.h)} cm`, `/${pictures.get(it.href)!.name} Do`, 'Q'); continue; }
       const col = rgb(it.color); if (!col) continue;
       o.push('q');
       for (const c of it.clips) o.push(pathOps(c), 'W n');
@@ -102,6 +123,7 @@ export async function sheetsToPDF(sheets: VectorSheet[], title = 'neevv drawings
     contents.push({ sheet: sh, ops: o.join('\n') });
   }
   const gsDict = gsDefs.length ? `/ExtGState << ${gsDefs.map((g) => `/${g.name} << /CA ${g.a} /ca ${g.a} >>`).join(' ')} >>` : '';
+  const imDict = pictures.size ? `/XObject << ${[...pictures.values()].map((p) => `/${p.name} ${p.id} 0 R`).join(' ')} >>` : '';
   for (const { sheet, ops } of contents) {
     const raw = enc.encode(ops), z = await deflate(raw);
     const body = z ?? raw;
@@ -109,7 +131,7 @@ export async function sheetsToPDF(sheets: VectorSheet[], title = 'neevv drawings
     const stream = new Uint8Array(head.length + body.length + tail.length); stream.set(head); stream.set(body, head.length); stream.set(tail, head.length + body.length);
     const cid = add(stream);
     const w = 1190.55 * (sheet.width / sheet.height) / (420 / 297);
-    pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n2(w)} 841.89] /Contents ${cid} 0 R /Resources << /Font << /F1 ${font1} 0 R /F2 ${font2} 0 R >> ${gsDict} >> >>`));
+    pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n2(w)} 841.89] /Contents ${cid} 0 R /Resources << /Font << /F1 ${font1} 0 R /F2 ${font2} 0 R >> ${gsDict}${imDict} >> >>`));
   }
   objs[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((i) => `${i} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
   const info = add(`<< /Title ${pdfString(title)} /Producer (neevv drawing engine) /Creator (neevv) >>`);
@@ -213,17 +235,26 @@ function dxfText(t: string): string {
 /** DXF as UTF-8 bytes (the file header says AC1024, which CAD reads as UTF-8). */
 export function dxfBytes(dxf: string): Uint8Array { return new TextEncoder().encode(dxf); }
 
-/** One sheet as DXF R12: paper millimetres (A3 = 420 × 297), layers by line role, true text. */
-export function sheetToDXF(sh: VectorSheet): string {
-  const X = (x: number) => n2(x / PX_PER_MM), Y = (y: number) => n2((sh.height - y) / PX_PER_MM);
+/** The scale a sheet's main drawing is printed at (50 for 1:50), and whether all its drawings share it. No scale on the sheet: 1. */
+export function sheetScale(sh: VectorSheet): { scale: number; mixed: boolean } {
+  const found = sh.items.flatMap((it) => { const m = it.kind === 'text' ? /^SCALE 1:(\d+)$/.exec(it.text) : null; return m && it.kind === 'text' ? [{ n: Number(m[1]), y: it.y }] : []; });
+  if (!found.length) return { scale: 1, mixed: false };
+  const count = (n: number) => found.filter((f) => f.n === n).length, strip = found.find((f) => f.y > 1370); // the title under a plan
+  const main = strip?.n ?? found.reduce((a, f) => (count(f.n) > count(a.n) ? f : a)).n;
+  return { scale: main, mixed: found.some((f) => f.n !== main) };
+}
+/** One sheet as DXF R12, layers by line role, true text. times 1: paper millimetres (A3 = 420 × 297); times 50: a 1:50 drawing at true size. */
+export function sheetToDXF(sh: VectorSheet, times = 1): string {
+  const X = (x: number) => n2((x / PX_PER_MM) * times), Y = (y: number) => n2(((sh.height - y) / PX_PER_MM) * times);
   const e: string[] = [];
   const g = (code: number, v: string | number) => e.push(String(code), String(v));
   for (const it of sh.items) {
+    if (it.kind === 'image') { g(0, 'TEXT'); g(8, 'NV-TEXT'); g(62, 7); g(10, X(it.x)); g(20, Y(it.y + it.h * 0.75)); g(30, 0); g(40, 4 * times); g(1, dxfText(it.alt)); g(7, 'NV-BOLD'); continue; }
     const col = rgb(it.color); if (!col) continue;
     const clipPolys = it.clips.map((c) => flatten(c).flatMap((f) => f.pts)).filter((p) => p.length > 2);
     if (it.kind === 'text') {
       if (clipPolys.some((p) => !inside({ x: it.x, y: it.y }, p))) continue;
-      const h = (it.size * 0.72) / PX_PER_MM, rot = (-it.angle * 180) / Math.PI;
+      const h = ((it.size * 0.72) / PX_PER_MM) * times, rot = (-it.angle * 180) / Math.PI;
       const hj = it.align === 'center' ? 1 : it.align === 'right' || it.align === 'end' ? 2 : 0, vj = it.baseline === 'middle' ? 2 : it.baseline === 'top' ? 3 : it.baseline === 'bottom' ? 1 : 0;
       g(0, 'TEXT'); g(8, it.legend ? 'NV-LEGEND' : it.rooms ? 'NV-ROOMS' : 'NV-TEXT'); g(62, aci(col)); g(10, X(it.x)); g(20, Y(it.y)); g(30, 0); g(40, n2(h)); g(1, dxfText(it.text));
       if (Math.abs(rot) > 0.01) g(50, n2(rot));
@@ -245,7 +276,7 @@ export function sheetToDXF(sh: VectorSheet): string {
       }
       continue;
     }
-    const layer = layerFor(d, col), ci = aci(col), wmm = d.width / PX_PER_MM >= 0.35 ? n2(d.width / PX_PER_MM) : '';
+    const layer = layerFor(d, col), ci = aci(col), wmm = d.width / PX_PER_MM >= 0.35 ? n2((d.width / PX_PER_MM) * times) : '';
     for (const f of polys) {
       const pts = f.closed ? [...f.pts, f.pts[0]] : f.pts;
       for (const run of clipPolys.length ? clipPolyline(pts, clipPolys) : [pts]) {
@@ -261,11 +292,11 @@ export function sheetToDXF(sh: VectorSheet): string {
       }
     }
   }
-  const W = n2(sh.width / PX_PER_MM), Hh = n2(sh.height / PX_PER_MM);
+  const W = n2((sh.width / PX_PER_MM) * times), Hh = n2((sh.height / PX_PER_MM) * times);
   const head = [
     '0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1024', '9', '$DWGCODEPAGE', '3', 'ANSI_1252', '9', '$INSBASE', '10', '0', '20', '0', '30', '0',
     '9', '$EXTMIN', '10', '0', '20', '0', '30', '0', '9', '$EXTMAX', '10', W, '20', Hh, '30', '0',
-    '9', '$LIMMIN', '10', '0', '20', '0', '9', '$LIMMAX', '10', W, '20', Hh, '9', '$LTSCALE', '40', '1',
+    '9', '$LIMMIN', '10', '0', '20', '0', '9', '$LIMMAX', '10', W, '20', Hh, '9', '$LTSCALE', '40', String(times),
     '9', '$INSUNITS', '70', '4', '9', '$MEASUREMENT', '70', '1', '0', 'ENDSEC',
     '0', 'SECTION', '2', 'TABLES',
     '0', 'TABLE', '2', 'LTYPE', '70', '2',

@@ -22,7 +22,7 @@ let checks = 0, fails = 0;
 const ok = (cond, msg) => { checks++; if (!cond) { fails++; if (fails < 20) console.log('FAIL', msg); } };
 const hits = (a, b) => a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1;
 const within = (a, b) => a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.w <= b.x + b.w + 1 && a.y + a.h <= b.y + b.h + 1;
-let layouts = 0; const noName = {};
+let tables = 0, layouts = 0; const noName = {};
 for (const [w, d] of [[30, 40], [40, 60]]) for (const beds of [2, 3]) for (const facing of ['North', 'South', 'East', 'West']) {
   const list = generateLayoutsDetailed({ city: 'Bangalore', state: 'Karnataka', country: 'IN', plotWidthFt: w, plotDepthFt: d, facing, fsi: 1, vastuCompliance: true, parkingType: 'Open', budget: 'standard', architecturalStyle: 'contemporary_indian', bedroomsTotal: beds, masterBath: 'attached', wantsPuja: true, wantsStudy: false, floorsPreference: 'auto', floors: [{ floorLabel: 'Ground Floor', bedrooms: beds, halls: 1, kitchens: 1, hasDining: true, hasPuja: true }] }).layouts;
   ok(list.length > 0, `${w}x${d} ${beds} ${facing}: a layout`);
@@ -33,8 +33,8 @@ for (const [w, d] of [[30, 40], [40, 60]]) for (const beds of [2, 3]) for (const
       const s = sheet[r.id];
       ok(s && Math.abs(s.width * 1000 - r.clear.w) <= 1 && Math.abs(s.depth * 1000 - r.clear.h) <= 1, `${w}x${d} ${beds} ${facing} ${r.name}: ${r.clear.w} × ${r.clear.h} on the plan, ${s && Math.round(s.width * 1000)} × ${s && Math.round(s.depth * 1000)} on the sheet`);
     }
-    layouts++; for (const f of l.floors) for (const px of [0.02, 0.045, 0.08]) {
-    const p = planFloor(l, f.floor, px), t = `${w}x${d} ${beds} beds ${facing} ${l.name} floor ${f.floor} at ${px}`;
+    layouts++; for (const f of l.floors) for (const px of [0.02, 0.045, 0.08]) for (const studio of [false, true]) {
+    const p = planFloor(l, f.floor, px, true, studio), t = `${w}x${d} ${beds} beds ${facing} ${l.name} floor ${f.floor} at ${px}${studio ? ' studio' : ''}`;
     const src = l.openingsSchedule.openings.filter((o) => (o.floor ?? 0) === f.floor), n = (door) => src.filter((o) => (o.type === 'door') === door).length;
     ok(p.doors.length === n(true), `${t}: ${p.doors.length} of ${n(true)} doors`);
     ok(p.windows.length === n(false), `${t}: ${p.windows.length} of ${n(false)} windows`);
@@ -60,7 +60,13 @@ for (const [w, d] of [[30, 40], [40, 60]]) for (const beds of [2, 3]) for (const
       ok(!swings.some((o) => hits(o, q.box)), `${t}: ${q.kind} blocks a door`);
       ok(!p.furniture.some((o, j) => j > i && hits(o.box, q.box)), `${t}: ${q.kind} overlaps`);
     });
-    if (px === 0.045) {
+    // studio: a chair can be pulled out on both long sides of a dining table
+    if (studio) for (const q of p.furniture.filter((x) => x.kind === 'dining table')) {
+      const b = q.box, tall = b.w > b.h, room = p.rooms.find((x) => x.id === q.roomId).box, a = tall ? { x: b.x - 450, y: b.y, w: b.w + 900, h: b.h } : { x: b.x, y: b.y - 450, w: b.w, h: b.h + 900 };
+      ok(within(a, room) && !swings.some((o) => hits(o, a)) && !p.furniture.some((o) => o !== q && hits(o.box, a)), `${t}: no room to pull out a dining chair`);
+      tables++;
+    }
+    if (px === 0.045 && !studio) {
       p.unlabelled.forEach((r) => { noName[r] = (noName[r] || 0) + 1; });
       // the stair opens to the hall or lobby, and nothing is drawn across the way in
       const stair = f.rooms.find((r) => r.type === 'staircase'), face = stair?.openTo?.[0], span = stair && face ? openSpans(stair, f.rooms, face) : [];
@@ -78,6 +84,18 @@ for (const [w, d] of [[30, 40], [40, 60]]) for (const beds of [2, 3]) for (const
     }
   } }
 }
-console.log(`${layouts} layouts. ${checks - fails}/${checks} checks passed`);
+// neevv studio: same rooms and sizes, a 4-seat table in every living and dining room, and a kitchen door that leaves the counter whole
+for (const [w, d] of [[30, 40], [30, 50], [40, 40], [40, 60], [60, 40]]) for (const beds of [2, 3]) for (const facing of ['North', 'South', 'East', 'West']) for (const fsi of [1, 1.75]) {
+  const brief = { city: 'Bengaluru', state: 'Karnataka', country: 'IN', plotWidthFt: w, plotDepthFt: d, facing, fsi, vastuCompliance: true, parkingType: 'Open', budget: 'standard', architecturalStyle: 'contemporary_indian', bedroomsTotal: beds, masterBath: 'attached', wantsPuja: true, floorsPreference: 'auto', floors: [{ floorLabel: 'Ground Floor', bedrooms: 2, halls: 1, kitchens: 1, hasDining: true, hasPuja: true }] };
+  const home = generateLayoutsDetailed(brief).layouts, studio = generateLayoutsDetailed({ ...brief, studioPlan: true }).layouts, size = (l) => l.floors.map((f) => f.rooms.filter((r) => !/niche/i.test(r.name)).map((r) => [r.name, r.x, r.y, r.width, r.depth].join()).join(';')).join('|');
+  ok(home.length === studio.length, `${w}x${d} ${beds} ${facing} ${fsi}: ${studio.length} studio layouts, ${home.length} before`);
+  studio.forEach((l, i) => {
+    const t = `${w}x${d} ${beds} ${facing} ${fsi} ${l.name}`, p = planFloor(l, 0, 0.05, true, true), wt = p.furniture.find((q) => q.kind === 'worktop');
+    ok(home[i] && size(l) === size(home[i]) && l.vastuScore === home[i].vastuScore, `${t}: studio changes a room or the Vastu score`);
+    if (p.rooms.some((r) => /dining/i.test(r.name))) ok(p.furniture.some((q) => q.kind === 'dining table'), `${t}: no dining table`);
+    ok(wt && Math.max(wt.box.w, wt.box.h) >= 2000, `${t}: kitchen counter under 2 m`);
+  });
+}
+console.log(`${layouts} layouts, ${tables} dining tables. ${checks - fails}/${checks} checks passed`);
 console.log('Rooms too small for a name:', noName);
 if (fails) process.exit(1);

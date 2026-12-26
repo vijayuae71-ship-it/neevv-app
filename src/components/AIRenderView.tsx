@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { useEdition } from '@/hooks/useEdition';
+import { LineSelect, Tabs } from './StudioFields';
 import { Layout, ProjectRequirements } from '../types';
 import { buildArchitecturalPrompt } from '../utils/aiRenderPrompt';
 import { Camera, RefreshCw, Download, AlertTriangle, Sparkles, Eye } from 'lucide-react';
@@ -32,7 +34,10 @@ interface RenderResult {
   timestamp: number;
 }
 
+const STUDIO_VIEWS: Record<string, string> = { 'front-3/4': 'Front corner', 'front-elevation': 'Front', 'rear-3/4': 'Back corner', 'bird-eye': 'From above' };
+
 export const AIRenderView: React.FC<Props> = ({ layout, requirements }) => {
+  const studio = useEdition() === 'architect';
   const [renders, setRenders] = useState<RenderResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,6 +150,31 @@ export const AIRenderView: React.FC<Props> = ({ layout, requirements }) => {
   }
 
   const viewLabel = VIEW_ANGLES.find(v => v.id === selectedView)?.label || selectedView;
+
+  if (studio) return (
+    <div>
+      <div className="border-b border-studio-ink px-4 py-2 md:px-7">
+        <Tabs label="Side of the house" options={VIEW_ANGLES.map((v) => ({ value: v.id, label: STUDIO_VIEWS[v.id] }))} value={selectedView} onPick={(v) => { if (loading) return; setSelectedView(v); setActiveRender(renders.find((r) => r.viewAngle === v) ?? null); }} />
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-3 pb-3 pt-1">
+          <div className="w-52"><LineSelect label="Quality" value={selectedModel} disabled={loading} onChange={(e) => setSelectedModel(e.target.value)} options={[{ value: 'neevv-gen', label: 'Quick' }, { value: 'neevv-gen-pro', label: 'Finer' }]} /></div>
+          <button type="button" onClick={generateRender} disabled={loading} className="min-h-12 bg-studio-brand px-5 font-semibold text-white hover:bg-studio-ink disabled:bg-[#667080]">{loading ? 'Making the picture…' : renders.some((r) => r.viewAngle === selectedView) ? 'Make another picture' : 'Make the picture'}</button>
+          {activeRender && !loading && <button type="button" onClick={downloadRender} className="min-h-12 font-semibold underline underline-offset-4 hover:text-studio-brand">Download</button>}
+        </div>
+      </div>
+      {error && <p role="alert" className="border-b border-studio-ink px-4 py-4 font-semibold text-[#9E2F22] md:px-7">{error}</p>}
+      {loading ? <p role="status" className="px-4 py-14 md:px-7">Making the picture. This takes about 15 to 30 seconds.</p>
+        : activeRender ? <img src={activeRender.imageData} alt={`AI picture, ${STUDIO_VIEWS[activeRender.viewAngle] ?? activeRender.viewAngle}`} className="w-full" />
+          : <p className="max-w-[60ch] px-4 py-14 text-studio-body md:px-7">No picture of this side yet. Choose a side of the house, then make the picture.</p>}
+      {renders.length > 1 && (
+        <div className="flex gap-3 overflow-x-auto border-t border-studio-ink px-4 py-4 md:px-7">
+          {renders.map((r) => (
+            <button key={r.timestamp} type="button" aria-pressed={activeRender?.timestamp === r.timestamp} onClick={() => setActiveRender(r)} className="shrink-0 text-left text-[15px]">
+              <img src={r.imageData} alt="" className="h-16 w-24 object-cover" /><span className={activeRender?.timestamp === r.timestamp ? 'studio-picked font-bold text-studio-brand' : ''}>{STUDIO_VIEWS[r.viewAngle] ?? r.viewAngle}</span></button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="flex flex-col h-full">

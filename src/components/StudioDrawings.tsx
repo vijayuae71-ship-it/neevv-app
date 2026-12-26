@@ -1,21 +1,30 @@
 'use client';
 
+import { CAD_RULE } from '@/utils/studioWords';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BOQ, Layout, ProjectRequirements } from '../types';
-import { authFetch } from '@/utils/authFetch';
-import { useAuth } from '@/hooks/useAuth';
+import { useSheetStyle } from '@/hooks/useSheetStyle';
 import { tagToProject } from '@/utils/projectAssetsClient';
 import { formatCostRange } from '@/utils/projectEstimate';
-import { generateProgrammaticDrawing, generateVectorDrawing, sheetIndex } from '../utils/drawingEngine';
+import { generatePhoneDrawing, generateVectorDrawing, sheetIndex } from '../utils/drawingEngine';
 import { downloadCADSet, downloadVectorPDF } from '../utils/drawingSetExport';
 import type { DesignSeed } from '../utils/drawingPrompts';
 import type { VectorSheet } from '../utils/vectorCanvas';
+import { drawingArea, paintSheet } from '../utils/sheetStyle';
 import { planFloor } from '../utils/planSketch';
 import ElevationLookPicker from './ElevationLookPicker';
 import { PlanSketch } from './PlanSketch';
 import { FrameAction } from './StudioFrame';
+import { cityToday, studioProjectName } from '@/utils/projectName';
 import { LineSelect, ScreenTitle } from './StudioFields';
 import { aiDrawingMap, sheetNotes, type DrawingType } from './WorkingDrawings';
+
+/** Sheets that neevv studio draws in its own way, so the shared description does not fit. */
+const OWN_NOTES: Partial<Record<DrawingType, string>> = {
+  waterTank: 'Underground sump in section and plan, and the ready-made overhead tank on its stand, with pipes and valves. Sizes come from the number of people.',
+  waterproofing: 'Roof edge and outlet, and the sunken bath floor, layer by layer: membrane, screed and tiles. The order of work includes the 48-hour water test.',
+  stp: 'Order of the tanks in a sewage treatment plant. A diagram, not to scale; needed only where the authority asks for treatment on the plot.',
+};
 
 const NAMES: Partial<Record<DrawingType, string>> = {
   coverSheet: 'Cover and register', sitePlan: 'Site plan', workingPlan: 'Working plan', terracePlan: 'Terrace plan', doorWindow: 'Doors and windows',
@@ -24,6 +33,8 @@ const NAMES: Partial<Record<DrawingType, string>> = {
   elevation: 'Front elevation', sideElevation: 'Side and rear elevations', brickwork: 'Brickwork', electrical: 'Electrical', plumbing: 'Plumbing', tiling: 'Tiling',
   staircase: 'Staircase', waterTank: 'Water tanks', waterproofing: 'Waterproofing', stp: 'Sewage treatment',
 };
+/** sheets with one large drawing and the notes in a column at the right */
+const ONE_DRAWING: DrawingType[] = ['sitePlan', 'workingPlan', 'terracePlan', 'elevation', 'section', 'sectionBB', 'excavation', 'foundation', 'rccDetail', 'brickwork', 'electrical', 'plumbing', 'tiling'];
 const LOOKS: DrawingType[] = ['elevation', 'sideElevation'];
 const FLOORS = ['Ground floor', 'First floor'];
 
@@ -59,6 +70,10 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
   const [at, setAt] = useState(() => Math.max(0, sheets.findIndex((s) => s.id === 'workingPlan')));
   const sheet = sheets[Math.min(at, sheets.length - 1)];
   const [full, setFull] = useState(false);
+  // a phone opens on the drawing itself, a wide screen on the whole sheet
+  const [narrow] = useState(() => window.innerWidth < 1000);
+  const [whole, setWhole] = useState(!narrow);
+  const startZoom = (i: number, all: boolean) => narrow && !all && !ONE_DRAWING.includes(sheets[i].id) ? 200 : 100;
   const [zoom, setZoom] = useState(100);
   const [picture, setPicture] = useState<{ of: string; uri: string } | null>(null);
   const [vectors, setVectors] = useState<VectorSheet[]>([]);
@@ -66,11 +81,14 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
   const [busy, setBusy] = useState<'pdf' | 'dxf' | null>(null);
   const [failed, setFailed] = useState(false);
   const readable = sheet.id === 'workingPlan' && !full;
-  const show = (i: number) => { setAt(i); setZoom(100); };
+  const show = (i: number) => { setAt(i); setZoom(startZoom(i, whole)); };
+  const cropped = !whole && sheet.id !== 'workingPlan';
 
+  const { key: look, practice } = useSheetStyle();
   // draw the whole set in the background, one sheet at a time, so the screen stays quick
   const latest = useRef({ drawn, onDrawn }); latest.current = { drawn, onDrawn };
   useEffect(() => {
+    if (!look) return;
     let live = true; const done: VectorSheet[] = [], missing: string[] = [];
     setVectors([]); setUndrawn([]);
     (async () => {
@@ -84,7 +102,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
       for (const s of sheets) if (!missing.includes(s.no) && !latest.current.drawn.includes(s.key)) latest.current.onDrawn(s.key);
     })();
     return () => { live = false; };
-  }, [sheets, layout, r, structure, boq]);
+  }, [sheets, layout, r, structure, boq, look]);
   const ready = vectors.length > 0;
   useEffect(() => {
     if (!projectId || !ready) return;
@@ -93,25 +111,15 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
 
   // the sheet on show, as a picture
   useEffect(() => {
-    if (readable) return;
+    if (readable || !look) return;
     setPicture(null);
     const t = setTimeout(() => {
-      try { setPicture({ of: sheet.key, uri: generateProgrammaticDrawing(sheet.type, layout, r, structure, boq, sheet.floor) || '' }); } catch { setPicture({ of: sheet.key, uri: '' }); }
+      try { const one = ONE_DRAWING.includes(sheet.id), v = (cropped && narrow && one ? generatePhoneDrawing : generateVectorDrawing)(sheet.type, layout, r, structure, boq, sheet.floor); setPicture({ of: sheet.key, uri: paintSheet(v, cropped || !narrow ? 2 : 1.5, cropped ? drawingArea(v, one) : undefined).toDataURL('image/png') }); } catch { setPicture({ of: sheet.key, uri: '' }); }
     }, 20);
     return () => clearTimeout(t);
-  }, [readable, sheet, layout, r, structure, boq]);
+  }, [readable, sheet, layout, r, structure, boq, look, cropped, narrow]);
 
-  const { user } = useAuth();
-  const signedIn = !!user && !user.isAnonymous;
-  const [practice, setPractice] = useState('');
-  useEffect(() => {
-    if (!signedIn) { setPractice(''); return; }
-    let here = true;
-    authFetch('/api/pro-profile').then((x) => x.json()).then((d) => { if (here) setPractice(d.pro?.businessName ?? ''); }).catch(() => undefined);
-    return () => { here = false; };
-  }, [signedIn]);
-
-  const project = r.projectName || `${r.plotWidthFt} × ${r.plotDepthFt} ft home`;
+  const project = studioProjectName(r);
   async function download(kind: 'pdf' | 'dxf') {
     setBusy(kind); setFailed(false);
     try {
@@ -131,8 +139,8 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
       <ScreenTitle title={`${sheets.length} sheets, ready for your red pen`}><p>They all follow {letter ? `layout ${letter}` : 'the layout you chose'}. Review and complete each one before you issue it.</p></ScreenTitle>
       {failed && <p role="alert" className="border-b border-studio-ink px-4 py-3 font-semibold text-[#9E2F22] md:px-7">The files could not be made. Please try again.</p>}
       {undrawn.length > 0 && <p role="alert" className="border-b border-studio-ink px-4 py-3 font-semibold text-[#9E2F22] md:px-7">These sheets could not be drawn and are left out of the set: {undrawn.join(', ')}.</p>}
-      <div className="flex flex-1 flex-col lg:flex-row">
-        <section aria-label={sheet.name} className="min-w-0 border-b border-studio-ink px-4 py-5 md:px-7 lg:flex-[2_1_440px] lg:border-b-0 lg:border-r">
+      <div className={`flex flex-1 flex-col ${readable ? 'lg:flex-row' : ''}`}>
+        <section aria-label={sheet.name} className={`min-w-0 border-b border-studio-ink px-4 py-5 md:px-7 ${readable ? 'lg:flex-[2_1_440px] lg:border-b-0 lg:border-r' : ''}`}>
           <div className="flex flex-wrap items-end gap-x-5">
             <div className="min-w-0 flex-[1_1_100%] sm:flex-1"><LineSelect label="Sheet" value={String(at)} onChange={(e) => show(Number(e.target.value))} options={sheets.map((s, i) => ({ value: String(i), label: `${s.no}  ${s.name}` }))} /></div>
             <button type="button" className={small} disabled={at === 0} onClick={() => show(at - 1)}>Previous sheet</button>
@@ -147,9 +155,10 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
             </div>
           )}
           <div className="mb-4 mt-2 flex flex-wrap items-center justify-between gap-x-6">
-            <p className="text-studio-body">{sheet.id === 'workingPlan' ? `${FLOORS[sheet.level]} working plan. All dimensions in mm.` : 'A3 sheet, as it prints.'}</p>
+            <p className="text-studio-body">{sheet.id === 'workingPlan' ? `${FLOORS[sheet.level]} working plan. All dimensions in mm.` : cropped ? (zoom > 100 ? 'Swipe the drawing sideways to see the rest.' : 'The drawing only. Notes are on the full sheet.') : 'A3 sheet, as it prints.'}</p>
             <div className="flex flex-wrap items-center gap-x-4">
               {sheet.id === 'workingPlan' && <button type="button" className={small} onClick={() => { setFull(!full); setZoom(100); }}>{full ? 'See the plan' : 'See the full sheet'}</button>}
+              {sheet.id !== 'workingPlan' && <button type="button" className={small} onClick={() => { setWhole(!whole); setZoom(startZoom(at, !whole)); }}>{whole ? 'See the drawing only' : 'See the full sheet'}</button>}
               {!readable && <>
                 <button type="button" className={small} disabled={zoom <= 100} onClick={() => setZoom(zoom - 100)}>Smaller</button>
                 <button type="button" className={small} disabled={zoom >= 400} onClick={() => setZoom(zoom + 100)}>Larger</button>
@@ -164,24 +173,24 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
                 <img src={picture.uri} alt={`${sheet.no} ${sheet.name}`} className="block h-auto max-w-none" style={{ width: `${zoom}%` }} />
               </div>}
         </section>
-        <section aria-label="Sheet details" className="flex min-w-0 flex-col lg:flex-[1_1_310px]">
-          <div className="px-4 py-6 md:px-7">
+        <section aria-label="Sheet details" className={`flex min-w-0 flex-col ${readable ? 'lg:flex-[1_1_310px]' : 'lg:flex-1 lg:flex-row'}`}>
+          <div className={`px-4 py-6 md:px-7 ${readable ? '' : 'lg:flex-[2_1_440px]'}`}>
             {sheet.id === 'workingPlan' ? (
               <table className="w-full border-collapse text-base tabular-nums">
                 <caption className="pb-2 text-left font-bold">Clear room sizes in mm</caption>
                 <thead><tr className="text-studio-body"><th scope="col" className="py-1.5 text-left font-medium">Room</th><th scope="col" className="py-1.5 text-right font-medium">Size</th><th scope="col" className="py-1.5 pl-3 text-right font-medium">m²</th></tr></thead>
                 <tbody>{rooms.map((x) => <tr key={x.id} className="border-t border-studio-line"><td className="py-[7px] pr-2">{x.name}</td><td className="whitespace-nowrap py-[7px] text-right">{x.clear.w} × {x.clear.h}</td><td className="py-[7px] pl-3 text-right">{x.area.toFixed(1)}</td></tr>)}</tbody>
               </table>
-            ) : (<><h2 className="!text-[17px] font-bold !tracking-normal">About this sheet</h2><p className="mt-2 text-base text-studio-body">{sheetNotes(r)[sheet.id]}</p></>)}
+            ) : (<><h2 className="!text-[17px] font-bold !tracking-normal">About this sheet</h2><p className="mt-2 text-base text-studio-body">{OWN_NOTES[sheet.id] ?? sheetNotes(r)[sheet.id]}</p></>)}
             {LOOKS.includes(sheet.id) && <div className="mt-5"><ElevationLookPicker seed={layout.designSeed} onChange={onLookChange} /></div>}
-            <p className="mt-6 text-studio-body">Need CAD files? Every sheet comes as DXF, which opens in AutoCAD, BricsCAD and LibreCAD.</p>
+            <p className="mt-6 text-studio-body">{CAD_RULE} DXF opens at true size in AutoCAD, BricsCAD and LibreCAD, so you can set the final scale there.</p>
             <button type="button" className={`mt-3 ${second}`} onClick={() => download('dxf')} disabled={!ready || !!busy}>{busy === 'dxf' ? 'Preparing…' : 'Download DXF files'}</button>
           </div>
-          <div className="mt-auto border-t border-studio-ink">
+          <div className={`mt-auto border-t border-studio-ink ${readable ? '' : 'lg:mt-0 lg:flex-[1_1_310px] lg:border-l lg:border-t-0'}`}>
             <div className="flex items-baseline justify-between gap-3 border-b border-studio-ink px-4 py-3.5 md:px-7">
               {practice ? <b className="min-w-0 break-words text-xl">{practice}</b> : <button type="button" onClick={onBusiness} className="min-h-6 text-left text-xl font-bold underline underline-offset-4 hover:text-studio-brand">Add your practice name</button>}<span>Draft</span>
             </div>
-            <p className="border-b border-studio-ink px-4 py-3 md:px-7">{project}<br /><span className="text-studio-body">{r.plotWidthFt} × {r.plotDepthFt} ft plot, {r.city}</span></p>
+            <p className="border-b border-studio-ink px-4 py-3 md:px-7">{project}<br /><span className="text-studio-body">{r.plotWidthFt} × {r.plotDepthFt} ft plot, {cityToday(r.city)}</span></p>
             <div className="grid grid-cols-2"><p className="border-r border-studio-ink px-4 py-3 md:px-7">Sheet<br /><b>{sheet.no}</b></p><p className="px-4 py-3">Checked by<br /><b>Not yet</b></p></div>
           </div>
         </section>

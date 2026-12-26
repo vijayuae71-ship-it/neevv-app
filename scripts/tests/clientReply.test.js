@@ -7,7 +7,7 @@ const { execSync } = require('child_process');
 const os = require('os'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../..');
 const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'neevv-test-'));
-try { execSync(`npx tsc --outDir ${OUT} --module commonjs --target es2019 --skipLibCheck --esModuleInterop src/utils/clientReply.ts src/utils/shareSnapshot.ts src/utils/planSketch.ts src/utils/layoutGenerator.ts src/utils/renderFloorPlan.ts src/utils/proProfile.ts src/utils/projectAssets.ts`, { stdio: 'pipe', cwd: ROOT }); } catch { /* the "@/" paths are resolved below */ }
+try { execSync(`npx tsc --outDir ${OUT} --module commonjs --target es2019 --skipLibCheck --esModuleInterop src/utils/clientReply.ts src/utils/projectName.ts src/utils/shareSnapshot.ts src/utils/planSketch.ts src/utils/layoutGenerator.ts src/utils/renderFloorPlan.ts src/utils/proProfile.ts src/utils/projectAssets.ts`, { stdio: 'pipe', cwd: ROOT }); } catch { /* the "@/" paths are resolved below */ }
 const Module = require('module'), load = Module._load;
 Module._load = function (q, ...a) { return /firebase-admin/.test(q) ? { getAdminDb: () => null } : load.call(this, q.startsWith('@/') ? path.join(OUT, q.slice(2)) : q, ...a); };
 const at = (f) => require(path.join(OUT, 'utils', f));

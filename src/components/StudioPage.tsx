@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { ARCHITECT_COPY } from '@/utils/edition';
 import { CONTACT } from '@/utils/brand';
+import { DEFAULT_PRICING } from '@/utils/studioPricing';
 import { costParts, estimateLayoutBOQ, formatCostRange } from '@/utils/projectEstimate';
 import { inWords, layoutFacts } from '@/utils/layoutFacts';
 import { meetingTurns, plotLine } from '@/utils/meetingDemo';
@@ -10,14 +11,15 @@ import { planFloor, shortName } from '@/utils/planSketch';
 import { sheetIndex } from '@/utils/drawingEngine';
 import { PlanSketch } from './PlanSketch';
 import { FINISH } from './StudioFields';
+import { CAD_RULE } from '@/utils/studioWords';
 
 // Every line here describes what the app does today.
 const NOTES = [
   'Layout, details and materials stay your call.',
   'You confirm local bylaws and approvals.',
   'You choose what is signed and issued.',
-  'Material and labour rates are yours to change. Ours are indicative market prices.',
-  'Sheets come as PDF, and as DXF for your CAD software.',
+  `Every rate is yours to change. Ours are estimates at ${DEFAULT_PRICING.year} prices.`,
+  CAD_RULE,
 ];
 const QUESTIONS = [
   ['Can I start from a plan I already have?', 'Yes. Upload the drawing, correct what was read from it and carry on.'],
@@ -38,20 +40,30 @@ function Meeting() {
   const change = at > 0 ? (cost - turns[at - 1].cost) / 100000 : 0;
   const fact = (label: string, value: string, cls: string) => <div className={`border-studio-ink px-5 py-3.5 md:px-7 ${cls}`}><span className="text-sm text-studio-body">{label}</span><br /><b>{value}</b></div>;
   return (
-    <div id="try">
+    <div id="try" className="scroll-mt-16">
+      <div className={`${PAD} flex flex-wrap items-end justify-between gap-x-12 gap-y-3 border-t border-studio-ink pb-7 pt-9 md:pt-12`}>
+        <h2 className={H2}>Try a first meeting</h2>
+        <p className="mb-1.5 max-w-[40ch] text-studio-body">Tap what your client says. The plan and the cost are drawn again.</p>
+      </div>
       <div className="border-t border-studio-ink lg:flex">
         <div className={`${PAD} border-b border-studio-ink py-6 lg:w-[312px] lg:shrink-0 lg:border-b-0 lg:border-r`}>
-          <p className="mb-2 text-[15px] text-studio-body">Your client says</p>
+          <h3 className={`mb-2 ${H3}`}>Your client says</h3>
           {turns.map((t, i) => (
             <button key={t.says} type="button" aria-pressed={i === at} onClick={() => setAt(i)}
               className={`block min-h-12 w-full py-[11px] text-left text-xl leading-[1.35] ${i === at ? 'font-bold text-studio-brand' : 'font-medium hover:text-studio-brand'}`}><span className={i === at ? 'studio-picked !underline-offset-[6px]' : ''}>“{t.says}”</span></button>
           ))}
           {/* on a phone the plans are long, so the cost is also shown right under the lines */}
-          <p aria-hidden="true" className="mt-3.5 whitespace-nowrap border-t border-studio-line pt-3.5 text-[29px] font-extrabold leading-tight tracking-[-0.03em] md:hidden">{formatCostRange(cost)}</p>
-          <p className="mt-3.5 text-[15px] text-studio-body">Tap a line. The plan and the cost are drawn again.</p>
+          <div aria-hidden="true" className="mt-4 border-t border-studio-line pt-4 md:hidden">
+            <p className="text-[21px] font-bold tracking-[-0.01em]">What it should cost</p>
+            <p className="mt-1 whitespace-nowrap text-[29px] font-extrabold leading-tight tracking-[-0.03em]">{formatCostRange(cost)}</p>
+            <p className="mt-1 text-[15px] text-studio-body">To build this house in Bengaluru, at {DEFAULT_PRICING.year} prices.</p>
+          </div>
         </div>
-        <div className={`${PAD} flex min-w-0 flex-1 flex-wrap justify-center gap-x-9 gap-y-6 py-6`}>
-          {layout.floors.map((f, i) => <div key={f.floor} className="min-w-0 max-w-[430px] flex-[1_1_270px]"><p className="mb-2 font-semibold">{FLOOR[i]}</p><PlanSketch layout={layout} facing={req.facing} floorIndex={f.floor} sheet bare /></div>)}
+        <div className={`${PAD} min-w-0 flex-1 py-6`}>
+          <h3 className={`mb-4 ${H3}`}>The plan you show them</h3>
+          <div className="flex flex-wrap justify-center gap-x-9 gap-y-6">
+            {layout.floors.map((f, i) => <div key={f.floor} className="min-w-0 max-w-[430px] flex-[1_1_270px]"><p className="mb-2 font-semibold">{FLOOR[i]}</p><PlanSketch layout={layout} facing={req.facing} floorIndex={f.floor} sheet bare /></div>)}
+          </div>
         </div>
       </div>
       <div aria-live="polite" className="grid grid-cols-2 border-t border-studio-ink md:grid-cols-3 lg:grid-cols-[1.2fr_1fr_.8fr_2.6fr]">
@@ -59,7 +71,7 @@ function Meeting() {
         {fact('Built-up', `${layout.builtUpAreaSqFt.toLocaleString('en-IN')} sq ft`, 'md:border-r')}
         {fact('Vastu', `${layout.vastuScore}%`, 'max-md:col-span-2 max-md:border-t lg:border-r')}
         <div className={`${PAD} col-span-full flex flex-wrap items-end justify-between gap-x-6 gap-y-0.5 border-t border-studio-ink py-3 lg:col-span-1 lg:border-t-0`}>
-          <div><span className="text-sm text-studio-body">Estimated cost, Bengaluru rates</span><br /><b className="whitespace-nowrap text-[clamp(27px,2.7vw,36px)] leading-[1.15] tracking-[-0.03em] tabular-nums">{formatCostRange(cost)}</b></div>
+          <div><span className="text-sm text-studio-body">Estimated cost, Bengaluru, {DEFAULT_PRICING.year} prices</span><br /><b className="whitespace-nowrap text-[clamp(27px,2.7vw,36px)] leading-[1.15] tracking-[-0.03em] tabular-nums">{formatCostRange(cost)}</b></div>
           <span className="text-[15px] font-semibold text-[#7A4A0C]">{at === 0 ? FINISH[req.budget] : Math.abs(change) < 0.1 ? 'About the same as before' : `About ₹${Math.abs(change).toFixed(1)} lakh ${change > 0 ? 'more' : 'less'}`}</span>
         </div>
       </div>
@@ -144,8 +156,11 @@ export default function StudioPage({ onStart, header }: { onStart: () => void; h
           <section aria-label="Try a client meeting" className="border-b border-studio-ink">
             <div className="md:grid md:grid-cols-[1.25fr_1fr]">
               <h1 className={`studio-title ${PAD} self-center py-7 !text-[clamp(38px,5.4vw,78px)] !leading-[0.98] md:py-11`}>{ARCHITECT_COPY.headline}</h1>
-              <div className="relative aspect-[4/3] border-t border-studio-ink md:aspect-auto md:min-h-[340px] md:border-l md:border-t-0 lg:min-h-[400px]">
-                <img src="/studio/hero-meeting.webp" width={1600} height={1397} fetchPriority="high" alt="An architect shows a client a floor plan on a tablet at a studio desk" className="absolute inset-0 h-full w-full object-cover object-[60%_30%]" />
+              <div className="relative hidden aspect-[4/3] border-t border-studio-ink min-[760px]:block md:aspect-auto md:min-h-[340px] md:border-l md:border-t-0 lg:min-h-[400px]">
+                <picture>
+                  <source media="(max-width: 759px)" srcSet="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" />{/* not shown on phones, so not downloaded there */}
+                  <img src="/studio/hero-meeting.webp" width={1600} height={1397} fetchPriority="high" alt="An architect shows a client a floor plan on a tablet at a studio desk" className="absolute inset-0 h-full w-full object-cover object-[60%_30%]" />
+                </picture>
               </div>
             </div>
             <Meeting />

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Layout } from '../types';
+import { useEdition } from '@/hooks/useEdition';
 import { planFloor, textWidth, type Box } from '@/utils/planSketch';
 
 /**
@@ -35,7 +36,8 @@ function Floor({ layout, facing, floor, label, bare, mode }: { layout: Layout; f
   // the margin for dimensions is a fixed share of the picture, so the text in it stays readable at any size
   const m = sheet ? Math.max(1300, W0 * 0.2) : 60, e = 60, foot = sheet ? m * 1.25 : e;
   const vw = W0 + m + e, vh = H0 + m + foot, px = width / vw;
-  const p = useMemo(() => planFloor(layout, floor, px, mode !== 'compact'), [layout, floor, px, mode]);
+  const studio = useEdition() === 'architect' || bare; // the client's page has no edition of its own
+  const p = useMemo(() => planFloor(layout, floor, px, mode !== 'compact', studio), [layout, floor, px, mode, studio]);
   const { W, H } = p, f = (n: number) => n / px, small = Math.min(f(10), m * 0.2);
   const names = p.rooms.map((r) => `${r.name} ${r.clear.w} by ${r.clear.h}`).join(', ');
 

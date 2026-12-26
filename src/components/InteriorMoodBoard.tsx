@@ -1,13 +1,29 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Room, Layout, InteriorStyle, RoomInterior, RoomFinishType, ColorPalette, InteriorMoodBoard as MoodBoardType } from '../types';
-import { STYLE_TEMPLATES, getDefaultFurniture, getDefaultMaterials, mapRoomTypeToFinish } from '../utils/interiorTemplates';
+import { STYLE_TEMPLATES, mapRoomTypeToFinish } from '../utils/interiorTemplates';
+import { buildRoomInterior, extractDesignableRooms, type InteriorChoices } from '../utils/interiorChoices';
 import { RoomPhotoStyle } from './RoomPhotoStyle';
+import { useEdition } from '@/hooks/useEdition';
+import { FrameAction } from './StudioFrame';
+import { Choices, LineField, LineSelect, ScreenTitle, Tabs } from './StudioFields';
+import { Block, Facts, rupees } from './StudioTables';
 
 interface Props {
   layout: Layout;
   onComplete: (rooms: RoomInterior[]) => void;
+  /** neevv studio: the project cost, and a line when this opened in place of another part */
+  cost?: string;
+  note?: string;
+  /** neevv studio: what was chosen before, and where every change is kept */
+  kept?: InteriorChoices | null;
+  onKeep?: (now: Pick<InteriorChoices, 'style' | 'step'> & { rooms: { room: RoomInterior; off: string[] }[] }) => void;
+  /** neevv studio: the look already picked in the brief */
+  look?: InteriorStyle;
+  /** neevv studio: the tabs of the finished interior, and its cost */
+  tabs?: React.ReactNode;
+  side?: React.ReactNode;
 }
 
 type SubStep = 'style' | 'customize' | 'preview';
@@ -27,68 +43,13 @@ const SPECIAL_FEATURE_OPTIONS = ['Accent Wall', 'Wall Niche', 'Mirror Panel', 'L
 const fmt = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n);
 
-function getElectricalDefaults(roomType: RoomFinishType) {
-  switch (roomType) {
-    case 'bedroom':
-    case 'master_bedroom':
-      return { switches: 3, sockets: 4, dataPoints: 1, lightPoints: 3, fanPoints: 1, acPoints: 1 };
-    case 'living':
-      return { switches: 4, sockets: 6, dataPoints: 2, lightPoints: 5, fanPoints: 2, acPoints: 1 };
-    case 'kitchen':
-      return { switches: 3, sockets: 5, dataPoints: 0, lightPoints: 3, fanPoints: 0, acPoints: 0 };
-    case 'bathroom':
-      return { switches: 2, sockets: 1, dataPoints: 0, lightPoints: 2, fanPoints: 0, acPoints: 0 };
-    default:
-      return { switches: 2, sockets: 3, dataPoints: 1, lightPoints: 2, fanPoints: 1, acPoints: 0 };
-  }
-}
-
-function getDefaultCeiling(roomType: RoomFinishType): RoomInterior['ceilingType'] {
-  switch (roomType) {
-    case 'bedroom':
-    case 'master_bedroom':
-    case 'living':
-      return 'false_ceiling_peripheral';
-    default:
-      return 'plain';
-  }
-}
-
 /** Photo shown on each style card. A style without an entry shows no photo. */
 const STYLE_PHOTOS: Partial<Record<InteriorStyle, string>> = {
   modern_minimalist: '/style-photos/modern_minimalist.jpg',
   contemporary_indian: '/style-photos/contemporary_indian.jpg',
   traditional: '/style-photos/traditional.jpg',
 };
-
-function extractDesignableRooms(layout: Layout): Room[] {
-  const allRooms = layout.floors.flatMap(f => f.rooms);
-  return allRooms.filter(r =>
-    !['staircase', 'passage', 'parking', 'store', 'utility'].includes(r.type)
-  );
-}
-
-function buildRoomInterior(room: Room, style: InteriorStyle): RoomInterior {
-  const finishType = mapRoomTypeToFinish(room.type);
-  const furniture = getDefaultFurniture(finishType, style, room.type as string, room.width * room.depth > 2000 ? room.width * room.depth / 1e6 : room.width * room.depth);
-  const materials = getDefaultMaterials(finishType, style);
-  const palette = { ...STYLE_TEMPLATES[style].palette };
-
-  return {
-    roomId: room.id,
-    roomName: room.name,
-    roomType: finishType,
-    style,
-    palette,
-    flooring: materials.flooring,
-    wallFinish: materials.wallFinish,
-    ceilingType: getDefaultCeiling(finishType),
-    ceilingHeight: getDefaultCeiling(finishType) === 'plain' ? 3000 : 2900,
-    furniture,
-    electricalPoints: getElectricalDefaults(finishType),
-    specialFeatures: [],
-  };
-}
+const STUDIO_PHOTOS: typeof STYLE_PHOTOS = { ...STYLE_PHOTOS, industrial: '/style-photos/industrial.jpg' };
 
 function initialExclusions(interiors: RoomInterior[]): Record<string, Set<string>> {
   const out: Record<string, Set<string>> = {};
@@ -112,14 +73,22 @@ function ColorSwatch({ color, size = 24, onClick }: { color: string; size?: numb
    MAIN COMPONENT
    ================================================================ */
 
-export default function InteriorMoodBoard({ layout, onComplete }: Props) {
-  const [subStep, setSubStep] = useState<SubStep>('style');
-  const [globalStyle, setGlobalStyle] = useState<InteriorStyle | null>(null);
-  const [roomInteriors, setRoomInteriors] = useState<RoomInterior[]>([]);
+export default function InteriorMoodBoard({ layout, onComplete, cost, note, kept, onKeep, look, tabs, side }: Props) {
+  const studio = useEdition() === 'architect';
+  const [subStep, setSubStep] = useState<SubStep>(kept ? (kept.done ? 'preview' : kept.step) : 'style');
+  const [globalStyle, setGlobalStyle] = useState<InteriorStyle | null>(kept?.style ?? look ?? null);
+  const [appliedStyle, setAppliedStyle] = useState<InteriorStyle | null>(kept?.style ?? null);
+  const [roomInteriors, setRoomInteriors] = useState<RoomInterior[]>(() => kept?.rooms.map((k) => k.room) ?? []);
   const [selectedRoomIdx, setSelectedRoomIdx] = useState(0);
   const [configuredSet, setConfiguredSet] = useState<Set<string>>(new Set());
   // Track excluded furniture per room (by furniture id)
-  const [excludedFurniture, setExcludedFurniture] = useState<Record<string, Set<string>>>({});
+  const [excludedFurniture, setExcludedFurniture] = useState<Record<string, Set<string>>>(() => Object.fromEntries((kept?.rooms ?? []).map((k) => [k.room.roomId, new Set(k.off)])));
+  // neevv studio: every change goes straight into the project
+  const keep = useRef(onKeep);
+  keep.current = onKeep;
+  useEffect(() => {
+    if (roomInteriors.length && appliedStyle) keep.current?.({ style: appliedStyle, step: subStep, rooms: roomInteriors.map((room) => ({ room, off: [...(excludedFurniture[room.roomId] ?? [])] })) });
+  }, [appliedStyle, subStep, roomInteriors, excludedFurniture]);
 
   const designableRooms = extractDesignableRooms(layout);
 
@@ -129,6 +98,7 @@ export default function InteriorMoodBoard({ layout, onComplete }: Props) {
     if (!globalStyle) return;
     const interiors = designableRooms.map(r => buildRoomInterior(r, globalStyle));
     setRoomInteriors(interiors);
+    setAppliedStyle(globalStyle);
     setSelectedRoomIdx(0);
     setConfiguredSet(new Set());
     setExcludedFurniture(initialExclusions(interiors));
@@ -249,6 +219,104 @@ export default function InteriorMoodBoard({ layout, onComplete }: Props) {
   /* ================================================================
      RENDER
      ================================================================ */
+
+  if (studio) {
+    const steps: { value: SubStep; label: string }[] = [{ value: 'style', label: '1. Style' }, { value: 'customize', label: '2. Rooms' }, { value: 'preview', label: '3. Review' }];
+    const started = roomInteriors.length > 0;
+    const go = (to: SubStep) => { setSubStep(to); window.setTimeout(() => document.getElementById('interior-top')?.scrollIntoView({ block: 'start' }), 0); };
+    const swatches = (p: ColorPalette) => <span className="flex gap-1.5" aria-hidden>{[p.primary, p.secondary, p.accent, p.wall, p.ceiling].map((c, i) => <span key={i} className="h-5 w-5 border border-studio-ink" style={{ backgroundColor: c }} />)}</span>;
+    const titles: Record<SubStep, [string, string]> = {
+      style: ['Choose a style', 'It fills in the finishes and furniture for every room. You can change each room next.'],
+      customize: ['Set each room', 'Every room starts from the style. Change only what you want to.'],
+      preview: ['Review the rooms', 'Next come the interior drawings and the interior cost.'],
+    };
+    const room = currentRoom, bath = room && mapRoomTypeToFinish(designableRooms[selectedRoomIdx]?.type) === 'bathroom';
+    const withOwn = (list: string[], own: string) => (list.includes(own) ? list : [own, ...list]).map((v) => ({ value: v, label: v }));
+    const rateField = (label: string, m: RoomInterior['flooring'], save: (rate: number) => void) => (
+      <LineField label={`${label}, ₹ per ${m.unit === 'sqft' ? 'sq ft' : m.unit}`} type="number" inputMode="decimal" min={0} value={m.ratePerUnit} onChange={(e) => save(Math.max(0, Number(e.target.value) || 0))} />
+    );
+    return (
+      <div id="interior-top" className="pb-10 text-[17px] leading-normal">
+        {subStep === 'style' && <FrameAction cost={cost} label="Set the rooms" disabled={!globalStyle} onClick={() => { if (!started || appliedStyle !== globalStyle) handleApplyGlobalStyle(); go('customize'); }} />}
+        {subStep === 'customize' && <FrameAction cost={cost} label="Review the rooms" onClick={() => go('preview')} />}
+        {subStep === 'preview' && <FrameAction cost={cost} label="Draw the rooms" goesNext onClick={() => onComplete(getFinalRooms())} />}
+        <ScreenTitle title={titles[subStep][0]} side={side}>{note && <p className="mb-1 font-semibold text-studio-ink">{note}</p>}<p>{titles[subStep][1]}</p></ScreenTitle>
+        {tabs}
+        {started && <div className="border-b border-studio-ink px-4 py-2 md:px-7"><Tabs label="Interior steps" options={steps} value={subStep} onPick={go} /></div>}
+
+        {subStep === 'style' && (<>
+          <ul className="grid md:grid-cols-2 xl:grid-cols-3">
+            {ALL_STYLES.map((k) => {
+              const t = STYLE_TEMPLATES[k], on = globalStyle === k;
+              return (
+                <li key={k} className="border-b border-studio-line md:border-r">
+                  <button type="button" aria-pressed={on} onClick={() => setGlobalStyle(k)} className="group flex h-full w-full flex-col px-4 py-5 text-left md:px-7">
+                    {STUDIO_PHOTOS[k] && <img src={STUDIO_PHOTOS[k]} alt={`${t.styleName} living room`} className="mb-3 aspect-[16/9] w-full object-cover" loading="lazy" />}
+                    <span className={`text-[21px] font-bold ${on ? 'studio-picked text-studio-brand' : 'group-hover:text-studio-brand'}`}>{t.styleName}</span>
+                    <span className="mb-3 mt-2 text-studio-body">{t.keyMaterials.slice(0, 3).join(', ')}</span>
+                    {swatches(t.palette)}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {started && globalStyle && appliedStyle !== globalStyle && <p role="status" className="px-4 py-4 font-semibold md:px-7">A new style replaces the changes you made to the rooms.</p>}
+          <Block title="Or start from a photo" note="Upload a photo of an existing room to see which styles suit it."><div className="studio-plain"><RoomPhotoStyle chosen={globalStyle} onChoose={(st) => setGlobalStyle(st)} /></div></Block>
+        </>)}
+
+        {subStep === 'customize' && room && (<>
+          <div className="border-b border-studio-ink px-4 py-2 md:px-7"><div className="py-2 md:hidden"><LineSelect label="Room" value={String(selectedRoomIdx)} onChange={(e) => setSelectedRoomIdx(Number(e.target.value))} options={roomInteriors.map((ri, i) => ({ value: String(i), label: ri.roomName }))} /></div><Tabs className="hidden md:flex" label="Rooms" options={roomInteriors.map((ri, i) => ({ value: i, label: ri.roomName }))} value={selectedRoomIdx} onPick={setSelectedRoomIdx} /></div>
+          <Block title={room.roomName}>
+            <div className="grid max-w-[760px] grid-cols-2 gap-x-6 gap-y-5">
+              <LineSelect wide label="Style of this room" value={room.style} onChange={(e) => handleStyleOverride(e.target.value as InteriorStyle)} options={ALL_STYLES.map((s) => ({ value: s, label: STYLE_TEMPLATES[s].styleName }))} />
+              <LineSelect label="Floor" value={room.flooring.name} onChange={(e) => handleFlooringChange(e.target.value)} options={withOwn(FLOORING_OPTIONS, room.flooring.name)} />
+              {rateField('Floor rate', room.flooring, (ratePerUnit) => updateCurrentRoom({ flooring: { ...room.flooring, ratePerUnit } }))}
+              <LineSelect label={bath ? 'Wall tiles' : 'Walls'} value={room.wallFinish.name} onChange={(e) => handleWallFinishChange(e.target.value)}
+                options={bath ? withOwn(['Ceramic Wall Tiles — Skirting (150mm)', 'Ceramic Wall Tiles — Dado (900mm)', 'Ceramic Wall Tiles — Half Wall (1200mm)', 'Ceramic Wall Tiles (up to 7 ft)', 'Ceramic Wall Tiles — Floor to Ceiling'], room.wallFinish.name).map((o) => ({ ...o, label: o.label.replace('Ceramic Wall Tiles — ', '').replace('Ceramic Wall Tiles (up to 7 ft)', 'Up to 7 ft') })) : withOwn(WALL_FINISH_OPTIONS, room.wallFinish.name)} />
+              {rateField('Wall rate', room.wallFinish, (ratePerUnit) => updateCurrentRoom({ wallFinish: { ...room.wallFinish, ratePerUnit } }))}
+            </div>
+            <p className="mt-3 max-w-[72ch] text-[15px] text-studio-body">A rate stays the same when you change the material, so check it.</p>
+          </Block>
+          <Block><div className="max-w-[760px]"><Choices small legend="Ceiling" options={CEILING_OPTIONS.map((o) => ({ value: o.value, label: o.label.charAt(0) + o.label.slice(1).toLowerCase() }))} value={room.ceilingType} onPick={handleCeilingChange} /></div></Block>
+          <Block title="Colours"><div className="flex flex-wrap gap-x-6 gap-y-3">
+            {(['primary', 'secondary', 'accent', 'wall', 'ceiling'] as const).map((k) => (
+              <label key={k} className="flex cursor-pointer items-center gap-2.5 capitalize"><input type="color" value={room.palette[k]} onChange={(e) => handlePaletteChange(k, e.target.value)} className="h-11 w-11 cursor-pointer border border-studio-ink bg-transparent p-0" />{k === 'primary' ? 'Main' : k === 'secondary' ? 'Second' : k}</label>
+            ))}</div></Block>
+          <Block title="Furniture" note="Untick what the room does not need. Sizes are width, depth and height in mm.">
+            <ul className="max-w-[760px]">
+              {room.furniture.map((f) => (
+                <li key={f.id} className="border-t border-studio-line"><label className="grid cursor-pointer grid-cols-[22px_1fr_auto] items-start gap-x-3 py-2.5">
+                  <input type="checkbox" checked={!excludedFurniture[room.roomId]?.has(f.id)} onChange={() => toggleFurnitureItem(f.id)} className="mt-1 h-5 w-5 accent-[var(--color-studio-brand)]" />
+                  <span className="min-w-0"><b className="font-semibold">{f.name}</b><span className="block text-[15px] text-studio-body">{f.widthMM} × {f.depthMM} × {f.heightMM}, {f.material}</span></span>
+                  <span className="tabular-nums">{rupees(f.estimatedCost)}</span></label></li>
+              ))}
+              <li className="flex justify-between border-t border-studio-ink py-2.5 font-bold tabular-nums"><span>Furniture in this room</span><span>{rupees(roomFurnitureCost(room))}</span></li>
+            </ul>
+          </Block>
+          <Block title="Extras"><div className="grid max-w-[760px] sm:grid-cols-2">
+            {SPECIAL_FEATURE_OPTIONS.map((f) => <label key={f} className="flex min-h-12 cursor-pointer items-center gap-3 border-t border-studio-line"><input type="checkbox" checked={room.specialFeatures.includes(f)} onChange={() => toggleFeature(f)} className="h-5 w-5 accent-[var(--color-studio-brand)]" />{f.charAt(0) + f.slice(1).toLowerCase().replace('led', 'LED')}</label>)}
+          </div></Block>
+          {selectedRoomIdx < roomInteriors.length - 1 && <p className="px-4 py-5 md:px-7"><button type="button" onClick={() => { setSelectedRoomIdx(selectedRoomIdx + 1); go('customize'); }} className="min-h-11 font-semibold underline underline-offset-4 hover:text-studio-brand">Go to {roomInteriors[selectedRoomIdx + 1].roomName}</button></p>}
+        </>)}
+
+        {subStep === 'preview' && (<>
+          <Block><Facts rows={[{ label: 'Rooms', value: roomInteriors.length }, { label: 'Furniture in all rooms', value: rupees(totalEstimatedCost), note: 'Finishes and labour are added in the interior cost.' }]} /></Block>
+          {getFinalRooms().map((ri, i) => (
+            <Block key={ri.roomId} title={ri.roomName} note={`${designableRooms[i] ? `${getFloorLabel(designableRooms[i]).charAt(0)}${getFloorLabel(designableRooms[i]).slice(1).toLowerCase()}, ` : ''}${STYLE_TEMPLATES[ri.style].styleName}`}>
+              {swatches(ri.palette)}
+              <div className="mt-3"><Facts rows={[
+                { label: 'Floor', value: ri.flooring.name }, { label: 'Walls', value: ri.wallFinish.name },
+                { label: 'Ceiling', value: CEILING_OPTIONS.find((o) => o.value === ri.ceilingType)?.label ?? ri.ceilingType },
+                { label: `Furniture, ${ri.furniture.length} ${ri.furniture.length === 1 ? 'item' : 'items'}`, value: rupees(roomFurnitureCost(roomInteriors[i])) },
+                ...(ri.specialFeatures.length ? [{ label: 'Extras', value: ri.specialFeatures.join(', ') }] : []),
+              ]} /></div>
+              <button type="button" onClick={() => { setSelectedRoomIdx(i); go('customize'); }} className="mt-2 min-h-11 font-semibold underline underline-offset-4 hover:text-studio-brand">Change this room</button>
+            </Block>
+          ))}
+        </>)}
+      </div>
+    );
+  }
 
   return (
     <div className="relative w-full px-4 pb-4 pt-1">

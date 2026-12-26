@@ -2,7 +2,8 @@
 
 import { useCallback, useRef, useEffect, useState } from 'react';
 import { authFetch } from '@/utils/authFetch';
-import { Layout, ProjectRequirements, BOQ } from '@/types';
+import { Layout, ProjectRequirements, BOQ, OfficeRequirements } from '@/types';
+import { interiorForCloud, type InteriorChoices } from '@/utils/interiorChoices';
 
 const DEBOUNCE_MS = 3000;
 
@@ -16,6 +17,18 @@ interface UseProjectAutoSaveArgs {
   generatedDrawingTypes?: string[];
   /** neevv studio: the note shown to the client. Left out of the save when undefined. */
   clientNote?: string;
+  /** neevv studio: the interior choices, and what the office and single room tools need to reopen. Left out of the save when undefined. */
+  interior?: InteriorChoices | null;
+  toolBrief?: ToolBrief;
+  /** neevv studio: the name shown on every screen */
+  displayName?: string;
+}
+
+/** The brief of the office and single room tools, which is not a home brief. */
+export interface ToolBrief {
+  office?: OfficeRequirements;
+  officeStep?: string;
+  room?: { type: string; width: number; depth: number; style: string; door: string; window: string };
 }
 
 interface UseProjectAutoSaveResult {
@@ -109,7 +122,7 @@ function generateProjectName(args: UseProjectAutoSaveArgs): string {
 }
 
 export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAutoSaveResult {
-  const { mode, step, requirements, selectedLayout, boq, drawingsGenerated, generatedDrawingTypes, clientNote } = args;
+  const { mode, step, requirements, selectedLayout, boq, drawingsGenerated, generatedDrawingTypes, clientNote, interior, toolBrief, displayName } = args;
 
   const [projectId, setProjectId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -120,8 +133,15 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
   const pendingRef = useRef(false);
   const generationRef = useRef(0);
 
+  /* neevv studio: work left within the last seconds is still saved, and each tool keeps its own project */
+  const workRef = useRef<UseProjectAutoSaveArgs | null>(null);
+  const unsavedRef = useRef(false);
+  const savedModeRef = useRef<string | null>(null);
+
   const setCloudProjectId = useCallback((id: string | null) => {
     generationRef.current += 1;
+    unsavedRef.current = false;
+    savedModeRef.current = null;
     projectIdRef.current = id;
     setProjectId(id);
     writeStoredId(id ? { id, key: projectKey(latestArgsRef.current) } : null);
@@ -133,6 +153,8 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
       debounceTimer.current = null;
     }
     pendingRef.current = false;
+    unsavedRef.current = false;
+    savedModeRef.current = null;
     generationRef.current += 1;
     projectIdRef.current = null;
     setProjectId(null);
@@ -150,7 +172,8 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
   }, []);
 
   const performSave = useCallback(async (): Promise<boolean> => {
-    const current = latestArgsRef.current;
+    const live = latestArgsRef.current;
+    const current = live.displayName !== undefined && !hasMeaningfulData(live) && unsavedRef.current && workRef.current ? workRef.current : live;
     if (!hasMeaningfulData(current)) return false;
 
     // Serialize saves: a second save while the first (which may be creating the
@@ -160,7 +183,13 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
       return false;
     }
     inFlightRef.current = true;
-    const generation = generationRef.current;
+    let generation = generationRef.current;
+    if (current.displayName !== undefined && projectIdRef.current && savedModeRef.current && savedModeRef.current !== current.mode) {
+      // a room or an office never writes over the home that was open before it
+      projectIdRef.current = null;
+      generation = generationRef.current += 1;
+    }
+    unsavedRef.current = false;
 
     // After a page reload, keep updating the same cloud project instead of creating a new one.
     if (!projectIdRef.current) {
@@ -174,7 +203,7 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
     setSaving(true);
     try {
       const projectData = {
-        name: generateProjectName(current),
+        name: current.displayName ?? generateProjectName(current),
         mode: current.mode,
         step: current.step,
         requirements: current.requirements,
@@ -184,6 +213,8 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
         drawingsGenerated: (current.generatedDrawingTypes ?? []).length,
         generatedDrawingTypes: current.generatedDrawingTypes ?? [],
         clientNote: current.clientNote,
+        interior: current.interior === undefined ? undefined : interiorForCloud(current.interior),
+        toolBrief: current.toolBrief,
       };
 
       const res = await authFetch('/api/save-project', {
@@ -201,6 +232,7 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
       // Ignore the id if the user started a new project / opened another one meanwhile.
       if (data?.success && data?.projectId && generation === generationRef.current) {
         projectIdRef.current = data.projectId;
+        savedModeRef.current = current.mode;
         setProjectId(data.projectId);
         writeStoredId({ id: data.projectId, key: projectKey(current) });
       }
@@ -209,6 +241,7 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
     } catch (err) {
       // Swallow errors — auto-save should never interrupt the user's flow.
       // The next debounced attempt (or manual saveNow) will retry.
+      if (generation === generationRef.current) unsavedRef.current = true;
       console.error('[useProjectAutoSave] save failed:', err);
       return false;
     } finally {
@@ -235,6 +268,7 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
   // Debounced auto-save whenever tracked data changes.
   useEffect(() => {
     if (!hasMeaningfulData({ mode, step, requirements, selectedLayout, boq, drawingsGenerated, generatedDrawingTypes, clientNote })) {
+      if (displayName !== undefined && unsavedRef.current) void performSave();
       return;
     }
 
@@ -242,6 +276,8 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
       clearTimeout(debounceTimer.current);
     }
 
+    workRef.current = latestArgsRef.current;
+    unsavedRef.current = true;
     debounceTimer.current = setTimeout(() => {
       performSave();
     }, DEBOUNCE_MS);
@@ -262,6 +298,9 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
     drawingsGenerated,
     generatedDrawingTypes,
     clientNote,
+    interior,
+    toolBrief,
+    displayName,
     hasMeaningfulData,
     performSave,
   ]);

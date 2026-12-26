@@ -17,6 +17,7 @@ import ElevationLookPicker from './ElevationLookPicker';
 import { generateProgrammaticDrawing, PROGRAMMATIC_TYPES, sheetNumber } from '../utils/drawingEngine';
 import { tagToProject } from '@/utils/projectAssetsClient';
 import { useActiveProjectId } from '@/utils/activeProject';
+import { useSheetStyle } from '@/hooks/useSheetStyle';
 import { buildingSheets, downloadVectorPDF, downloadCADSet } from '../utils/drawingSetExport';
 import { isOfficeLayout } from '../utils/officeServices';
 
@@ -198,7 +199,8 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
   const [generatingAll, setGeneratingAll] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  const drawingsStorageKey = `neevv-drawings-v4-${requirements.plotWidthFt}x${requirements.plotDepthFt}-${layout.designSeed?.seedId || layout.id || 'default'}-${requirements.city || 'city'}`;
+  const { key: look } = useSheetStyle();
+  const drawingsStorageKey = `neevv-drawings-v4-${requirements.plotWidthFt}x${requirements.plotDepthFt}-${layout.designSeed?.seedId || layout.id || 'default'}-${requirements.city || 'city'}${look.startsWith('studio') ? `-${look}` : ''}`; // a new logo is a new picture of every sheet
 
   const saveDrawingToCache = useCallback(async (cacheKey: string, imageData: string) => {
     try {

@@ -7,7 +7,7 @@ const { execSync } = require('child_process');
 const os = require('os'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../..');
 const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'neevv-test-'));
-try { execSync(`npx tsc --outDir ${OUT} --module commonjs --target es2019 --skipLibCheck --esModuleInterop src/utils/shareSnapshot.ts src/utils/clientNote.ts src/utils/proProfile.ts src/utils/renderFloorPlan.ts src/utils/projectAssets.ts src/utils/layoutGenerator.ts`, { stdio: 'pipe', cwd: ROOT }); } catch { /* the "@/" paths are resolved below */ }
+try { execSync(`npx tsc --outDir ${OUT} --module commonjs --target es2019 --skipLibCheck --esModuleInterop src/utils/shareSnapshot.ts src/utils/clientNote.ts src/utils/projectName.ts src/utils/proProfile.ts src/utils/renderFloorPlan.ts src/utils/projectAssets.ts src/utils/layoutGenerator.ts`, { stdio: 'pipe', cwd: ROOT }); } catch { /* the "@/" paths are resolved below */ }
 const data = { projects: {}, proProfiles: {} };
 const db = { collection: (c) => ({ doc: (id) => ({ get: async () => ({ exists: !!data[c][id], data: () => data[c][id] }) }) }) };
 const Module = require('module'), load = Module._load;

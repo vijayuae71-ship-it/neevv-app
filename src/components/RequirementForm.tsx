@@ -2,20 +2,21 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { supportedBedrooms, MAX_BEDROOMS } from '../utils/layoutGenerator';
-import { ProjectRequirements, FloorProgram, Facing, ParkingType, BudgetRange, ArchitecturalStyle, CustomRateSheet } from '../types';
+import { ProjectRequirements, FloorProgram, Facing, ParkingType, BudgetRange, ArchitecturalStyle } from '../types';
+import { keepPricing } from '../utils/studioPricing';
 import StudioLivePlan, { useLivePlan } from './StudioLivePlan';
 import { MapPin, Ruler, Home, Compass, Car, Star, IndianRupee, Palette, ArrowLeft, ArrowRight } from 'lucide-react';
 import { BUILDING_TYPES, COUNTRIES, DESIGN_STYLES, REGIONS, type BuildingType, type DesignStyleId, type Region } from '../utils/designStyles';
 import { useEdition } from '@/hooks/useEdition';
+import { cityToday, studioProjectName } from '@/utils/projectName';
 import { wordingFor } from '@/utils/wording';
 import { formatCostRange } from '@/utils/projectEstimate';
-import { FrameAction } from './StudioFrame';
+import { FrameAction, FrameTitle } from './StudioFrame';
 import { Choices, FINISH, LineField, LineSelect, ScreenTitle } from './StudioFields';
 
 interface Props {
   onSubmit: (req: ProjectRequirements) => void;
   initialValues?: ProjectRequirements | null;
-  customRates?: CustomRateSheet | null;
 }
 
 const STATES = [
@@ -48,7 +49,7 @@ const SOILS = ['Hard Rock', 'Medium/Stiff Soil', 'Soft Soil', 'Marine Clay', 'Bl
 const SETBACK_DEFAULTS = { front: 1.5, rear: 1.5, left: 1.0, right: 1.0 };
 const MIN_W = 30, MIN_D = 40;
 
-export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, customRates }) => {
+export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) => {
   const edition = useEdition();
   const studio = edition === 'architect';
   const [projectName, setProjectName] = useState(initialValues?.projectName ?? '');
@@ -59,6 +60,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
   const [plotD, setPlotD] = useState(initialValues?.plotDepthFt ?? 40);
   const [facing, setFacing] = useState<Facing>(initialValues?.facing ?? 'East');
   const [city, setCity] = useState(initialValues?.city ?? 'Bangalore');
+  useEffect(() => { if (studio) setCity(cityToday); }, [studio]);
   const [state, setState] = useState(initialValues?.state ?? 'Karnataka');
   const [vastu, setVastu] = useState(initialValues?.vastuCompliance ?? true);
   const [budget, setBudget] = useState<BudgetRange>(initialValues?.budget ?? 'standard');
@@ -107,7 +109,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
     const floors: FloorProgram[] = [{ floorLabel: 'Ground Floor', bedrooms, halls: 1, kitchens: 1, hasDining: true, hasPuja: pooja }];
     return {
       projectName: projectName.trim() || undefined,
-      city,
+      city: studio ? cityToday(city) : city,
       state,
       plotWidthFt: plotW,
       plotDepthFt: plotD,
@@ -128,11 +130,12 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
       buildingType: buildingType === 'independent' ? undefined : buildingType,
       designStyle: designStyle || undefined,
       country: 'IN',
+      studioPlan: studio || undefined,
     };
   };
   const handleSubmit = () => { if (!briefInvalid) onSubmit(buildRequirements()); };
   // neevv studio: the plan and cost follow the brief as it is typed
-  const live = useLivePlan(studio && !briefInvalid ? buildRequirements() : null, customRates);
+  const live = useLivePlan(studio && !briefInvalid ? keepPricing(buildRequirements(), initialValues) : null);
 
 
   const plotAreaSqFt = plotW * plotD;
@@ -501,6 +504,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
       <div className="flex min-h-full flex-col text-[17px] leading-normal">
         <FrameAction cost={live.cost ? formatCostRange(live.cost) : undefined} label="See the layouts" onClick={handleSubmit} disabled={briefInvalid}
           note={count === 1 ? '1 layout fits' : count ? `${count} layouts fit` : 'No plan yet'} />
+        <FrameTitle name={studioProjectName({ projectName, plotWidthFt: plotW, plotDepthFt: plotD })} />
         <ScreenTitle title="What does your client want?"><p>Ask them, tap the answer, and watch the plan together.</p></ScreenTitle>
         <div className="flex flex-1 flex-col lg:flex-row">
           <form className="flex min-w-0 flex-col gap-7 border-b border-studio-ink px-4 py-6 md:px-7 lg:w-[40%] lg:shrink-0 lg:border-b-0 lg:border-r" onSubmit={(e) => { e.preventDefault(); handleSubmit(); }}>
@@ -516,7 +520,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
                 <LineField label="Width in feet" type="number" inputMode="numeric" value={plotW || ''} onChange={(e) => { pick('plot'); setPlotW(Number(e.target.value)); }} />
                 <LineField label="Depth in feet" type="number" inputMode="numeric" value={plotD || ''} onChange={(e) => { pick('plot'); setPlotD(Number(e.target.value)); }} />
                 <LineSelect label="The road is on the" value={facing} onChange={(e) => { pick('plot'); setFacing(e.target.value as Facing); }} options={FACINGS.map((f) => ({ value: f, label: f }))} />
-                <LineField label="City" value={city} onChange={(e) => setCity(e.target.value)} />
+                <LineField label="City" value={city} onChange={(e) => setCity(e.target.value)} onBlur={() => setCity(cityToday)} />
                 <LineField label="FSI your authority permits" type="number" inputMode="decimal" step={0.1} value={fsi || ''} onChange={(e) => setFsi(Number(e.target.value))} />
                 <LineSelect label="State" value={state} onChange={(e) => setState(e.target.value)} options={STATES.map((v) => ({ value: v, label: v }))} />
                 <LineField wide label="Project name" value={projectName} maxLength={60} placeholder="Residence, Whitefield" onChange={(e) => setProjectName(e.target.value)} />

@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { RATE_COVERS } from './studioPricing';
 
 /** One BOQ line as exported. `area` is the room or zone when the BOQ has one; otherwise leave it empty. */
 export interface BOQExcelLine {
@@ -56,6 +57,8 @@ export async function downloadBOQExcel(
   sheetName = 'BOQ',
   /** Optional contingency added on top of the lines, e.g. 0.03 for 3%. Written as a formula on the line total. */
   contingency?: { pct: number; label: string },
+  /** What the prices are, on its own line under the total. */
+  priceNote?: string,
 ): Promise<void> {
   const rows: Cell[][] = [];
   rows.push(HEADER.map((h) => ({ kind: 'text', value: h, style: STYLE_BOLD }) as Cell));
@@ -95,6 +98,7 @@ export async function downloadBOQExcel(
   totalCells[3] = { kind: 'text', value: 'Total', style: STYLE_BOLD };
   totalCells[7] = { kind: 'formula', formula: `SUM(H${first}:H${sumEnd})`, value: grand, style: STYLE_BOLD };
   rows.push(totalCells);
+  if (priceNote) rows.push(HEADER.map((_, i) => ({ kind: 'text', value: i === 3 ? priceNote : '' }) as Cell));
 
   const sheetRows = rows
     .map((cells, ri) => {
@@ -110,7 +114,7 @@ export async function downloadBOQExcel(
   const sheetXml =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
-    `<dimension ref="A1:${lastCol}${totalRow}"/>` +
+    `<dimension ref="A1:${lastCol}${rows.length}"/>` +
     `<cols>${cols}</cols><sheetData>${sheetRows}</sheetData></worksheet>`;
 
   const safeName = sheetName.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'BOQ';
@@ -172,8 +176,9 @@ export async function downloadBOQExcel(
 }
 
 /** The building BOQ as a workbook, the same file from every screen that offers it. */
-export const downloadBuildingBOQ = (boq: { lineItems: BOQExcelLine[] }) =>
+export const downloadBuildingBOQ = (boq: { lineItems: BOQExcelLine[]; pricing?: { priceYear?: number } }) =>
   downloadBOQExcel(
     boq.lineItems.map((li) => ({ sno: li.sno, category: li.category, description: li.description, quantity: li.quantity, unit: li.unit, rate: li.rate, amount: li.amount, remark: li.remark })),
     'neevv-building-boq.xlsx', 'Building BOQ', { pct: 0.03, label: '3% contingency (as in the app total)' },
+    boq.pricing?.priceYear ? `Prices for ${boq.pricing.priceYear}. ${RATE_COVERS}` : undefined,
   );

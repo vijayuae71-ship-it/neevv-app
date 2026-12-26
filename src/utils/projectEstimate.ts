@@ -1,8 +1,9 @@
-import type { BOQ, Column, CustomRateSheet, Layout, ProjectRequirements } from '../types';
+import type { BOQ, Column, Layout, ProjectRequirements } from '../types';
 import { designStructure, type StructuralDesignResult } from './structuralEngine';
 import { generateBBS, type BBSResult } from './bbsGenerator';
 import { getDefaultCityData } from './indianCityData';
 import { calculateBOQ } from './boqCalculator';
+import { projectPricing } from './studioPricing';
 import { requirementsForLayout } from './layoutGenerator';
 import { extractOpeningsSchedule } from './openingsExtractor';
 
@@ -65,23 +66,27 @@ export function designProject(layout: Layout, req: ProjectRequirements): { struc
   return { structuralResult: result, bbsResult: bbs };
 }
 
+/** The BOQ of a neevv studio project: its price year, its area and the architect's own rates. */
+export const studioBOQ = (layout: Layout, r: ProjectRequirements, sr?: StructuralDesignResult | null, bbs?: BBSResult | null) =>
+  calculateBOQ(layout, [], r.floors?.length || 1, sr ?? undefined, bbs ?? undefined, { city: r.city, budget: r.budget, designStyle: r.designStyle, pricing: projectPricing(r) });
+
 /**
- * The cost a layout will show once it is locked, worked out before it is locked.
+ * neevv studio: the cost a layout will show once it is locked, worked out before it is locked.
  * Uses the same engines on a copy, so the plan passed in is not changed. Null when it cannot be costed.
  */
-export function estimateLayoutBOQ(layout: Layout, req: ProjectRequirements, customRates?: CustomRateSheet | null): BOQ | null {
+export function estimateLayoutBOQ(layout: Layout, req: ProjectRequirements): BOQ | null {
   try {
     const copy: Layout = { ...layout, floors: layout.floors.map((f) => ({ ...f })), openingsSchedule: layout.openingsSchedule ?? extractOpeningsSchedule(layout) };
     const r = layout.plannerVersion ? requirementsForLayout(req, copy) : req;
     const { structuralResult, bbsResult } = designProject(copy, r);
-    const boq = calculateBOQ(copy, customRates?.materials ?? [], r.floors.length, structuralResult, bbsResult, { city: r.city, budget: r.budget, designStyle: r.designStyle });
+    const boq = studioBOQ(copy, r, structuralResult, bbsResult);
     return Number.isFinite(boq.totalCost) && boq.totalCost > 0 ? boq : null;
   } catch {
     return null;
   }
 }
 
-export const estimateLayoutCost = (layout: Layout, req: ProjectRequirements, customRates?: CustomRateSheet | null): number | null => estimateLayoutBOQ(layout, req, customRates)?.totalCost ?? null;
+export const estimateLayoutCost = (layout: Layout, req: ProjectRequirements): number | null => estimateLayoutBOQ(layout, req)?.totalCost ?? null;
 
 const PARTS: [string, string][] = [
   ['structural', 'Structure'], ['masonry', 'Masonry and plaster'], ['finishing', 'Finishes'],

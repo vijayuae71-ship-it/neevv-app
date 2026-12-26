@@ -5,6 +5,7 @@ import { Camera, Loader2, Sparkles } from 'lucide-react';
 import type { InteriorStyle } from '../types';
 import { STYLE_TEMPLATES } from '../utils/interiorTemplates';
 import { shrinkImage, fileToDataUri } from '@/utils/imageShrink';
+import { useEdition } from '@/hooks/useEdition';
 import { authFetch } from '@/utils/authFetch';
 
 type Suggestion = { style: InteriorStyle; score: number; reason: string; changes: string[] };
@@ -12,6 +13,7 @@ type Result = { roomType: string; roomDescription: string; photoQuality: 'good' 
 
 /** Upload a photo of an existing room; the app suggests the styles that suit it and the changes they need. */
 export const RoomPhotoStyle: React.FC<{ onChoose: (style: InteriorStyle) => void; chosen: InteriorStyle | null }> = ({ onChoose, chosen }) => {
+  const studio = useEdition() === 'architect';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -34,8 +36,8 @@ export const RoomPhotoStyle: React.FC<{ onChoose: (style: InteriorStyle) => void
     <div className="card bg-base-200 mb-6">
       <div className="card-body p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <Sparkles size={18} className="text-amber-600" />
-          <div className="flex-1 min-w-[200px]">
+          {!studio && <Sparkles size={18} className="text-amber-600" />}
+          <div className={studio ? 'hidden' : 'flex-1 min-w-[200px]'}>
             <h3 className="font-semibold">Have a photo of your room?</h3>
             <p className="text-xs opacity-70">Upload it and we will suggest the styles that suit this room, and what to change for each.</p>
           </div>

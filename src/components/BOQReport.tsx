@@ -4,11 +4,12 @@ import React, { useMemo, useState } from 'react';
 import MaterialListTable from './MaterialListTable';
 import { buildingMaterialList } from '@/utils/materialList';
 import { downloadBuildingBOQ } from '@/utils/boqExcel';
+import { RATE_COVERS } from '@/utils/studioPricing';
 import { formatCostRange } from '@/utils/projectEstimate';
 import { BOQ, BOQLineItem, Layout } from '../types';
 import { Package, Zap, Droplets, Building2, Ruler, Layers, DoorOpen, PieChart, IndianRupee } from 'lucide-react';
 
-type PricingInfo = { cityLabel: string; specLabel: string; contingencyPct: number; buildingCost: number; siteAndServicesCost: number; buildingCostPerSqFt: number };
+type PricingInfo = { cityLabel: string; specLabel: string; contingencyPct: number; buildingCost: number; siteAndServicesCost: number; buildingCostPerSqFt: number; priceYear?: number };
 
 interface Props {
   boq: BOQ;
@@ -105,9 +106,9 @@ export const BOQReport: React.FC<Props> = ({ boq, layout, steelByDia }) => {
       <div className="flex-1 overflow-y-auto p-4">
         <div className="max-w-3xl mx-auto space-y-4">
           <div className="text-xs text-gray-500 font-mono">
-            {layout.name} • {boq.numFloors} floor(s) • {boq.totalBuiltUpAreaSqFt.toLocaleString()} sqft total built-up • Rates: Current market prices
+            {layout.name} • {boq.numFloors} floor(s) • {boq.totalBuiltUpAreaSqFt.toLocaleString()} sqft total built-up • Rates: {pricing?.priceYear ? `${pricing.priceYear} prices, ${pricing.cityLabel}` : 'Current market prices'}
           </div>
-          <p className="text-xs text-amber-800 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2">{COST_NOTE} Total estimate shown as a ±10% range; itemized quantities and rates are indicative.</p>
+          <p className="text-xs text-amber-800 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2">{pricing?.priceYear ? RATE_COVERS : COST_NOTE} Total estimate shown as a ±10% range; itemized quantities and rates are indicative.</p>
 
           {/* ─── SUMMARY TAB ─── */}
           {tab === 'summary' && (

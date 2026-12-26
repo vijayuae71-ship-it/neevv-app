@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useEdition } from '@/hooks/useEdition';
 import { Camera, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { authFetch } from '@/utils/authFetch';
 import { shrinkImage, fileToDataUri } from '@/utils/imageShrink';
@@ -224,6 +225,7 @@ const AiWalkthrough: React.FC<{ pictureId: string; onGate: (code: Gate, balance?
 };
 
 export const RoomRestyle: React.FC = () => {
+  const studio = useEdition() === 'architect';
   const { user, loading: authLoading } = useAuth();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -365,11 +367,11 @@ export const RoomRestyle: React.FC = () => {
 
 
   return (
-    <div className="space-y-4 p-2 pr-14 md:pr-2 pb-28">
-      <div>
+    <div className={studio ? 'space-y-4' : 'space-y-4 p-2 pr-14 md:pr-2 pb-28'}>
+      {!studio && <div>
         <h2 className="text-xl font-bold">Restyle my rooms</h2>
         <p className="text-sm opacity-70">Upload a wide photo of a room and see a before and after. AI picture for the look only.</p>
-      </div>
+      </div>}
 
       {/* credits and sign-in */}
       {!signedIn ? (

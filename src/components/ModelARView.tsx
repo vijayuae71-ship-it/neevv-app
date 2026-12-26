@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useEffect, useState } from 'react';
+import { useEdition } from '@/hooks/useEdition';
 import { Layout, ProjectRequirements } from '../types';
 import { buildScene } from '../utils/sceneBuilder';
 import { tagToProject } from '@/utils/projectAssetsClient';
@@ -58,6 +59,7 @@ interface Props {
 const TABLE_M = 1.5;
 
 export const ModelARView: React.FC<Props> = ({ layout, requirements, structuralResult }) => {
+  const studio = useEdition() === 'architect';
   const modelRef = useRef<HTMLElement>(null);
   const [arSupported, setArSupported] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -244,9 +246,9 @@ export const ModelARView: React.FC<Props> = ({ layout, requirements, structuralR
   return (
     <div className="relative w-full h-full min-h-[500px] bg-gradient-to-b from-gray-50 to-gray-100 rounded-xl overflow-hidden border border-gray-200">
       {/* Header */}
-      <div className="absolute top-3 left-3 z-20 flex items-center gap-2">
+      <div className={`absolute top-3 left-3 z-20 flex items-center gap-2 ${studio ? 'hidden' : ''}`}>
         <div className="bg-white/90 backdrop-blur-sm rounded-lg px-3 py-1.5 shadow-sm border border-gray-200">
-          <span className="text-xs font-bold text-[#4f6f52]">
+          <span className="text-xs font-bold text-[var(--studio-action,#4f6f52)]">
             AR Model — your {requirements.plotWidthFt}′ × {requirements.plotDepthFt}′ design
           </span>
         </div>
@@ -259,15 +261,15 @@ export const ModelARView: React.FC<Props> = ({ layout, requirements, structuralR
       </div>
 
       {/* Phone AR status: the phone's AR app loads the saved model, not the in-browser preview */}
-      <div className="absolute top-12 left-3 right-3 z-20 flex flex-col gap-1 pointer-events-none">
+      <div className={`absolute left-3 right-3 z-20 flex flex-col gap-1 pointer-events-none ${studio ? 'top-3' : 'top-12'}`}>
         <span className={`self-start text-[11px] font-semibold px-2 py-1 rounded-full ${arStatus.state === 'ready' ? 'bg-green-100 text-green-800' : arStatus.state === 'failed' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-600'}`}>
           {arStatus.state === 'ready' ? 'Phone AR ready' : arStatus.state === 'failed' ? `Phone AR not available: ${arStatus.detail}` : 'Preparing phone AR…'}
         </span>
         <span className="self-start text-[11px] text-gray-600 bg-white/80 rounded px-2 py-0.5">This is a 3D preview. On your phone, tap <b>View in Your Space</b>, slowly move the phone over the floor until the house appears, then tap to place it.</span>
         <div className="self-start flex gap-1 pointer-events-auto">
-          <button onClick={() => setArSize('table')} className={`text-[11px] px-2 py-1 rounded-full border ${arSize === 'table' ? 'bg-[#4f6f52] text-white border-[#4f6f52]' : 'bg-white/90 text-gray-700 border-gray-300'}`}>Table-top model</button>
-          <button onClick={() => setArSize('walk')} disabled={!srcs.walk0} className={`text-[11px] px-2 py-1 rounded-full border disabled:opacity-50 ${arSize === 'walk' ? 'bg-[#4f6f52] text-white border-[#4f6f52]' : 'bg-white/90 text-gray-700 border-gray-300'}`}>Walk through (life size)</button>
-          <button onClick={() => setArSize('life')} disabled={!srcs.life} className={`text-[11px] px-2 py-1 rounded-full border disabled:opacity-50 ${arSize === 'life' ? 'bg-[#4f6f52] text-white border-[#4f6f52]' : 'bg-white/90 text-gray-700 border-gray-300'}`}>Whole plot (life size)</button>
+          <button onClick={() => setArSize('table')} className={`text-[11px] px-2 py-1 rounded-full border ${arSize === 'table' ? 'bg-[var(--studio-action,#4f6f52)] text-white border-[var(--studio-action,#4f6f52)]' : 'bg-white/90 text-gray-700 border-gray-300'}`}>Table-top model</button>
+          <button onClick={() => setArSize('walk')} disabled={!srcs.walk0} className={`text-[11px] px-2 py-1 rounded-full border disabled:opacity-50 ${arSize === 'walk' ? 'bg-[var(--studio-action,#4f6f52)] text-white border-[var(--studio-action,#4f6f52)]' : 'bg-white/90 text-gray-700 border-gray-300'}`}>Walk through (life size)</button>
+          <button onClick={() => setArSize('life')} disabled={!srcs.life} className={`text-[11px] px-2 py-1 rounded-full border disabled:opacity-50 ${arSize === 'life' ? 'bg-[var(--studio-action,#4f6f52)] text-white border-[var(--studio-action,#4f6f52)]' : 'bg-white/90 text-gray-700 border-gray-300'}`}>Whole plot (life size)</button>
         </div>
         {arSize === 'walk' && layout.floors.length > 1 && (
           <div className="self-start flex gap-1 pointer-events-auto">
@@ -288,7 +290,7 @@ export const ModelARView: React.FC<Props> = ({ layout, requirements, structuralR
       )}
       {!isLoaded && !modelError && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm">
-          <div className="animate-spin rounded-full h-10 w-10 border-4 border-[#4f6f52] border-t-transparent" />
+          <div className="animate-spin rounded-full h-10 w-10 border-4 border-[var(--studio-action,#4f6f52)] border-t-transparent" />
           <p className="mt-3 text-sm text-gray-600 font-medium">Loading 3D Model...</p>
         </div>
       )}
@@ -316,13 +318,13 @@ export const ModelARView: React.FC<Props> = ({ layout, requirements, structuralR
         {/* AR button custom styling */}
         <button
           slot="ar-button"
-          className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-[#4f6f52] text-white px-6 py-3 rounded-full font-bold text-sm shadow-lg hover:bg-[#3d5840] transition-colors flex items-center gap-2 z-30"
+          className="absolute bottom-20 left-1/2 -translate-x-1/2 bg-[var(--studio-action,#4f6f52)] text-white px-6 py-3 rounded-full font-bold text-sm shadow-lg hover:bg-[var(--studio-action-dark,#3d5840)] transition-colors flex items-center gap-2 z-30"
         >
           <Smartphone size={16} />
           View in Your Space (AR)
         </button>
 
-        {arSize !== 'walk' && (<>
+        {arSize !== 'walk' && !studio && (<>
         {/* Hotspot — Front Pillar: "Get Quote for Cement and all materials" */}
         <button
           className="hotspot"
@@ -378,7 +380,7 @@ export const ModelARView: React.FC<Props> = ({ layout, requirements, structuralR
         {/* Poster placeholder during load */}
         <div slot="poster" className="flex items-center justify-center w-full h-full bg-gray-100">
           <div className="text-center">
-            <div className="animate-pulse text-4xl mb-2">\uD83C\uDFE0</div>
+            {!studio && <div className="animate-pulse text-4xl mb-2">\uD83C\uDFE0</div>}
             <p className="text-sm text-gray-500">Preparing 3D Model...</p>
           </div>
         </div>
@@ -388,7 +390,7 @@ export const ModelARView: React.FC<Props> = ({ layout, requirements, structuralR
       {showQuotePanel && (
         <div className="absolute right-3 top-14 z-30 bg-white rounded-xl shadow-2xl border border-gray-200 p-4 w-72" style={{ animation: 'slideIn 0.3s ease-out' }}>
           <div className="flex items-center justify-between mb-3">
-            <h3 className="font-bold text-[#4f6f52] text-sm flex items-center gap-1">
+            <h3 className="font-bold text-[var(--studio-action,#4f6f52)] text-sm flex items-center gap-1">
               <ShoppingCart size={14} />
               Material Estimate
             </h3>
@@ -415,7 +417,7 @@ export const ModelARView: React.FC<Props> = ({ layout, requirements, structuralR
           <div className="mt-3 pt-2 border-t border-gray-200">
             <div className="flex justify-between items-center">
               <span className="font-bold text-sm text-gray-800">Estimated Total</span>
-              <span className="font-bold text-[#4f6f52] text-sm">
+              <span className="font-bold text-[var(--studio-action,#4f6f52)] text-sm">
                 ₹{(
                   cementBags * 380 +
                   steelKg * 72 +
@@ -436,7 +438,7 @@ export const ModelARView: React.FC<Props> = ({ layout, requirements, structuralR
         <div className="flex items-center gap-3 text-xs text-gray-600">
           <span className="flex items-center gap-1">
             <Info size={11} />
-            Drag to rotate • Pinch to zoom • Tap hotspot for quote
+            {studio ? 'Drag to turn, pinch to zoom' : 'Drag to rotate • Pinch to zoom • Tap hotspot for quote'}
           </span>
         </div>
       </div>

@@ -4,6 +4,8 @@ import React, { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { type MaterialLine } from '@/utils/materialList';
 import { downloadBOQExcel } from '@/utils/boqExcel';
+import { useEdition } from '@/hooks/useEdition';
+import { Block, Facts, Fold } from './StudioTables';
 
 /**
  * Material list with quantities, units, editable rates and amounts, grouped by trade.
@@ -14,6 +16,7 @@ interface Props { lines: MaterialLine[]; title: string; compareTotal?: number; c
 const inr = (v: number) => `₹${Math.round(v).toLocaleString('en-IN')}`;
 
 export default function MaterialListTable({ lines, title, compareTotal, compareLabel = 'BOQ total', fileName }: Props) {
+  const studio = useEdition() === 'architect';
   const [rates, setRates] = useState<Record<string, number>>({});
   const key = (l: MaterialLine) => `${l.group}|${l.item}|${l.unit}`;
   const rows = useMemo(() => lines.map(l => ({ ...l, rate: rates[key(l)] ?? l.rate })), [lines, rates]);
@@ -27,6 +30,39 @@ export default function MaterialListTable({ lines, title, compareTotal, compareL
       'Materials',
     );
   };
+
+  if (studio) return (
+    <div>
+      <Block title={title} note="What to buy, with cutting and wastage added. Prices are for the material only. Change a price to see its effect here; the BOQ keeps its own rates.">
+        <button type="button" onClick={download} className="min-h-11 font-semibold underline underline-offset-4 hover:text-studio-brand">Download this list for Excel</button>
+      </Block>
+      {groups.map((g, i) => {
+        const items = rows.filter((r) => r.group === g);
+        return (
+          <Fold key={g} open={i === 0} title={g} note={`${items.length} ${items.length === 1 ? 'item' : 'items'}`} sum={inr(items.reduce((s, r) => s + r.qty * r.rate, 0))}>
+            <ul>
+              {items.map((r) => (
+                <li key={key(r)} className="grid grid-cols-[1fr_104px] items-center gap-x-4 border-t border-studio-line py-2.5 tabular-nums md:grid-cols-[1fr_150px_120px_130px] md:gap-x-6">
+                  <span className="min-w-0 break-words"><b className="font-semibold">{r.item}</b>
+                    <span className="block text-[15px] text-studio-body md:hidden">{r.qty.toLocaleString('en-IN')} {r.unit}, {inr(r.qty * r.rate)}</span>
+                    <span className="block text-[15px] text-studio-body">{r.basis}</span></span>
+                  <span className="hidden text-right md:block">{r.qty.toLocaleString('en-IN')} {r.unit}</span>
+                  <span className="flex items-center gap-1.5"><span aria-hidden>₹</span><input type="number" inputMode="decimal" min={0} value={r.rate} aria-label={`Price of ${r.item}, for each ${r.unit}`}
+                    onChange={(e) => setRates((prev) => ({ ...prev, [key(r)]: Math.max(0, Number(e.target.value) || 0) }))}
+                    className="h-11 w-full min-w-0 rounded-none border-0 border-b-[1.5px] border-studio-ink bg-transparent px-1 text-right font-semibold" /></span>
+                  <span className="hidden text-right font-semibold md:block">{inr(r.qty * r.rate)}</span>
+                </li>
+              ))}
+            </ul>
+          </Fold>
+        );
+      })}
+      <Block note="The amounts come from the same measurements as the BOQ. Confirm batch, shade and box counts with the supplier.">
+        <Facts rows={[{ label: 'All materials', value: inr(total), strong: true },
+          ...(typeof compareTotal === 'number' && compareTotal > total ? [{ label: `The rest of the ${compareLabel}`, value: inr(compareTotal - total), note: 'Labour, fixing and contractor margin' }] : [])]} />
+      </Block>
+    </div>
+  );
 
   return (
     <div className="space-y-3">
