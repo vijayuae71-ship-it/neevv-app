@@ -923,7 +923,7 @@ function roomLabelInner(k: Context, r: ModelRoom, opts: { area?: boolean; ffl?: 
     const bw0 = Math.max(...lines.map(l => textWidth(c, l, size, true))), bh0 = lines.length * (size * BIG + 2);
     const at0 = (cx: number, cy: number) => ({ x: cx, y: cy });
     const cands = [at0(q.x + 6 + bw0 / 2, q.y + 5 + bh0 / 2), at0(q.x + q.w - 6 - bw0 / 2, q.y + 5 + bh0 / 2), at0(q.x + 6 + bw0 / 2, q.y + q.h - 5 - bh0 / 2), at0(q.x + q.w - 6 - bw0 / 2, q.y + q.h - 5 - bh0 / 2), at0(q.x + q.w / 2, q.y + q.h / 2)];
-    const more = sheetStyle() ? nameForms(c, q, lines.join(' '), [size, 10, 9].filter((z, i, a) => z <= size && a.indexOf(z) === i), opts.color ?? COLORS.dim, cands[0]) : [];
+    const more = sheetStyle() ? nameForms(c, q, lines.join(' '), [size, 10, 9, 8].filter((z, i, a) => z <= size && a.indexOf(z) === i), opts.color ?? COLORS.dim, cands[0]) : [];
     soft(bw0, bh0, cands, (cx, cy) => lines.forEach((l, i) => label(c, l, cx - bw0 / 2, cy - bh0 / 2 + (size * BIG + 2) / 2 + i * (size * BIG + 2), size, 'left', opts.color ?? COLORS.dim, true)), true, more);
     return;
   }
