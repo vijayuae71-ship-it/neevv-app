@@ -9,7 +9,7 @@ import { replyDate } from './ClientReplyNote';
 
 const GREEN = '#3f6a4c';
 type Restyle = { id: string; roomName: string; style: string };
-type Link = { token: string; url: string; views: number; createdAt?: string; reply?: ClientReply | null };
+type Link = { token: string; url: string; views: number; createdAt?: string; reply?: ClientReply | null; replies?: ClientReply[] };
 
 export default function ShareDialog({ projectId, projectName, onClose }: { projectId: string; projectName: string; onClose: () => void }) {
   const edition = useEdition();
@@ -85,7 +85,8 @@ export default function ShareDialog({ projectId, projectName, onClose }: { proje
         {links.map(l => (
           <div key={l.token} style={{ border: '1px solid #e5e5e0', borderRadius: 10, padding: 12, marginBottom: 8 }}>
             <div style={{ fontSize: 13, color: '#555', wordBreak: 'break-all' }}>{full(l.url)}</div>
-            <div style={{ fontSize: 12, color: '#888', margin: '4px 0 8px' }}>{l.views} view{l.views === 1 ? '' : 's'}{l.reply && `, ${l.reply.kind === 'yes' ? 'client said yes' : 'client wants a change'} on ${replyDate(l.reply.at)}`}</div>
+            <div style={{ fontSize: 12, color: '#888', margin: '4px 0 8px' }}>{l.views} view{l.views === 1 ? '' : 's'}</div>
+            {[...(l.replies ?? [])].reverse().map(r => <div key={r.at} style={{ fontSize: 13, color: '#444', margin: '0 0 8px' }}>{r.kind === 'yes' ? 'Client said yes' : 'Client asked for a change'} on {replyDate(r.at)}</div>)}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button onClick={() => copy(l.url)} style={btn}>{copied === l.url ? 'Copied' : 'Copy'}</button>
               <a href={`https://wa.me/?text=${encodeURIComponent(`${studio ? `Here is the plan for ${projectName}` : wordingFor(edition).shareMessage}: ${full(l.url)}`)}`} target="_blank" rel="noreferrer" style={{ ...btn, textDecoration: 'none', color: '#222' }}>WhatsApp</a>

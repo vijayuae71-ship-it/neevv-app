@@ -70,7 +70,7 @@ export interface StructuralDesignResult_Input {
 
 export interface BBSEntry {
   barMarkNo: string;
-  memberType: 'slab' | 'beam' | 'column' | 'foundation' | 'staircase' | 'lintel';
+  memberType: 'slab' | 'beam' | 'column' | 'foundation' | 'staircase' | 'lintel' | 'plinth beam';
   memberId: string;
   memberDescription: string;
   barType: 'main' | 'distribution' | 'tension_top' | 'tension_bottom' | 'compression' | 'stirrup' | 'tie' | 'cranked';
@@ -158,7 +158,7 @@ function floorLabel(floor: number): string {
   return named[floor - 1] ? `${named[floor - 1]} Floor` : `Floor ${floor + 1}`;
 }
 function memberPrefix(type: BBSEntry['memberType']): string {
-  return ({ slab: 'S', beam: 'B', column: 'C', foundation: 'F', staircase: 'ST', lintel: 'L' })[type];
+  return ({ slab: 'S', beam: 'B', column: 'C', foundation: 'F', staircase: 'ST', lintel: 'L', 'plinth beam': 'PB' })[type];
 }
 function barToken(type: BBSEntry['barType']): string {
   return ({
@@ -238,8 +238,9 @@ class ScheduleCollector {
   }
 }
 
-function scheduleSlabs(result: StructuralDesignResult_Input, collector: ScheduleCollector): void {
+function scheduleSlabs(result: StructuralDesignResult_Input, collector: ScheduleCollector, open: string[] = []): void {
   result.slabs.forEach((slab, index) => {
+    if (open.includes(slab.id)) return;
     const memberIndex = index + 1;
     const memberId = `S${memberIndex}`;
     const description = `${floorLabel(slab.floor)} Slab Panel ${memberIndex} (${slab.id})`;
@@ -389,13 +390,13 @@ function scheduleFoundations(result: StructuralDesignResult_Input, collector: Sc
   });
 }
 
-function scheduleStaircases(result: StructuralDesignResult_Input, collector: ScheduleCollector, count: number): void {
+function scheduleStaircases(result: StructuralDesignResult_Input, collector: ScheduleCollector, flights: number[], flightNames = false): void {
   const stair = result.staircase;
   const inclinedLength = stair.effectiveSpanM * 1000;
-  for (let stairIndex = 1; stairIndex <= count; stairIndex++) {
-    const floor = Math.min(stairIndex - 1, Math.max(0, result.parameters.numFloors - 1));
+  for (let stairIndex = 1; stairIndex <= flights.length; stairIndex++) {
+    const floor = flights[stairIndex - 1];
     const memberId = `ST${stairIndex}`;
-    const description = `${floorLabel(floor)} Dog-legged Stair Flight ${stairIndex}`;
+    const description = `${floorLabel(floor)} Dog-legged Stair Flight ${flightNames ? (stairIndex - 1) % 2 + 1 : stairIndex}`;
     const mainLd = developmentLength(stair.mainBarDiaMm, result.parameters.steelGrade, result.parameters.concreteGrade);
     collector.add({ memberType: 'staircase', memberId, memberDescription: description, memberIndex: stairIndex, barType: 'main', barDiaMm: stair.mainBarDiaMm,
       barShape: 'Straight', barLengthMm: inclinedLength + 2 * mainLd,
@@ -406,6 +407,28 @@ function scheduleStaircases(result: StructuralDesignResult_Input, collector: Sch
       numberOfBars: Math.ceil(inclinedLength / finitePositive(stair.distBarSpacingMm, 200)) + 1, floor,
       remarks: 'Waist-slab distribution bars transverse to inclined flight', });
   }
+}
+
+/** neevv studio: what the plan itself says about the steel. neevv.in leaves this out and keeps its own count. */
+export interface PlanSteel {
+  /** slab panels with no slab of their own: the stair opening, and a corner that lies inside another room */
+  openSlabIds: string[];
+  /** the floors a stair climbs from; each has two flights */
+  stairFloors: number[];
+}
+/** Plinth beams under every ground-floor grid line, as on the foundation plan. */
+export const PLINTH_BEAM = { widthMm: 230, depthMm: 300, bars: 2, barDiaMm: 12, stirrupDiaMm: 8, stirrupSpacingMm: 175 };
+
+function schedulePlinthBeams(result: StructuralDesignResult_Input, collector: ScheduleCollector): void {
+  const p = PLINTH_BEAM, ld = developmentLength(p.barDiaMm, result.parameters.steelGrade, result.parameters.concreteGrade);
+  result.beams.filter((b) => b.floor === 0).forEach((beam, index) => {
+    const memberIndex = index + 1, span = beam.spanM * 1000;
+    const base = { memberType: 'plinth beam' as const, memberId: `PB${memberIndex}`, memberDescription: `Plinth Beam PB${memberIndex}`, memberIndex, floor: 0 };
+    collector.add({ ...base, barType: 'tension_bottom', barDiaMm: p.barDiaMm, barShape: 'Straight', barLengthMm: span + 2 * ld, numberOfBars: p.bars, remarks: 'Bottom bars; anchored at both ends' });
+    collector.add({ ...base, barType: 'tension_top', barDiaMm: p.barDiaMm, barShape: 'Straight', barLengthMm: span + 2 * ld, numberOfBars: p.bars, remarks: 'Top bars; anchored at both ends' });
+    collector.add({ ...base, barType: 'stirrup', barDiaMm: p.stirrupDiaMm, barShape: 'U-stirrup', barLengthMm: 2 * (p.widthMm - 2 * BEAM_COVER) + 2 * (p.depthMm - 2 * BEAM_COVER) + 20 * p.stirrupDiaMm,
+      numberOfBars: Math.ceil(span / p.stirrupSpacingMm) + 1, remarks: `Stirrups at ${p.stirrupSpacingMm} mm; 10d hooks included` });
+  });
 }
 
 function scheduleLintels(result: StructuralDesignResult_Input, collector: ScheduleCollector, floors: number): void {
@@ -490,17 +513,19 @@ function buildSummary(entries: BBSEntry[], floors: number): BBSSummary {
  * A 5% cutting-waste allowance is included in summary totals and group summaries;
  * individual BBSEntry weights remain net scheduled weights for fabrication traceability.
  */
-export function generateBBS(structuralResult: StructuralDesignResult_Input, numFloors: number): BBSResult {
+export function generateBBS(structuralResult: StructuralDesignResult_Input, numFloors: number, plan?: PlanSteel): BBSResult {
   if (!structuralResult || !structuralResult.parameters) throw new Error('A valid structural design result is required.');
   const floors = Math.max(1, Math.floor(finitePositive(numFloors, structuralResult.parameters.numFloors || 1)));
   const floorHeightMm = finitePositive(structuralResult.parameters.floorHeight, 3) * 1000;
   const collector = new ScheduleCollector();
-  scheduleSlabs(structuralResult, collector);
+  scheduleSlabs(structuralResult, collector, plan?.openSlabIds);
   scheduleBeams(structuralResult, collector);
   scheduleColumns(structuralResult, collector, floorHeightMm);
   scheduleFoundations(structuralResult, collector);
-  // The structural engine treats a dog-legged stair as two flights per storey connection.
-  scheduleStaircases(structuralResult, collector, Math.max(1, floors - 1));
+  if (plan) {
+    schedulePlinthBeams(structuralResult, collector);
+    scheduleStaircases(structuralResult, collector, plan.stairFloors.flatMap((f) => [f, f]), true);
+  } else scheduleStaircases(structuralResult, collector, Array.from({ length: Math.max(1, floors - 1) }, (_, i) => Math.min(i, Math.max(0, structuralResult.parameters.numFloors - 1))));
   scheduleLintels(structuralResult, collector, floors);
 
   const memberSummaries = buildMemberSummaries(collector.entries);

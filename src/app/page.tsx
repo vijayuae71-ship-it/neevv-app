@@ -382,7 +382,7 @@ function HomePageInner() {
 
   const runStructuralDesign = useCallback((layout: Layout, req: ProjectRequirements) => {
     try {
-      const { structuralResult: result, bbsResult: bbs } = designProject(layout, req);
+      const { structuralResult: result, bbsResult: bbs } = designProject(layout, req, inStudio());
 
       setStructuralResult(result);
       setBBSResult(bbs);

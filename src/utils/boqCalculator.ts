@@ -1,6 +1,6 @@
 import type { BOQ, BOQLineItem, DoorScheduleItem, WindowScheduleItem, Layout, MaterialRate, CustomRateSheet, BudgetRange, StudioPricing } from '../types';
 import { computeTakeoff, type Takeoff } from './quantityTakeoff';
-import { COMPOUND_WALL_HEIGHT_MM, gateWidthM, waterStorage } from './buildingModel';
+import { COMPOUND_WALL_HEIGHT_MM, gateWidthM, sumpDays, waterStorage } from './buildingModel';
 import { cityRateFactor, specFactor } from './marketRates';
 import { areaPct, growthFactor, typedRate } from './studioPricing';
 import { DESIGN_STYLES, roofGeom } from './designStyles';
@@ -434,7 +434,7 @@ export function calculateBOQ(
   add('Floor Drain / Trap', fx.floorTrap, 'nos', 600, 'mep', 'SS grating');
   add('Solar Water Heater (100 LPD)', 1, 'nos', 28000, 'mep', 'Roof-mounted');
   add(`Overhead Water Tank (${ohtL} L)`, 1, 'nos', Math.round(ohtL * 12), 'mep', `1 day for ~${persons} persons @ 135 lpcd`);
-  add(`Underground Sump (RCC, ${sumpL} L)`, 1, 'nos', Math.round(sumpL * 17), 'mep', '1.5 days storage');
+  add(`Underground Sump (RCC, ${sumpL} L)`, 1, 'nos', Math.round(sumpL * 17), 'mep', ctx?.pricing ? `About ${sumpDays({ persons, sumpL })} day${sumpDays({ persons, sumpL }) === 1 ? '' : 's'} for ~${persons} persons @ 135 lpcd` : '1.5 days storage');
   add('Rain Water Harvesting Pit', 1, 'nos', 25000, 'mep', 'Recharge pit with filter (check local mandate)');
   add('Septic Tank / Sewer Connection', 1, 'LS', 55000, 'mep', 'Septic tank where no public sewer');
 

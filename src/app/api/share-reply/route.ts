@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { cleanReply } from '@/utils/clientReply';
+import { addReply, cleanReply } from '@/utils/clientReply';
 import { rateLimit, getClientIP } from '@/utils/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -17,11 +17,14 @@ export async function POST(request: NextRequest) {
   if ('error' in answer) return NextResponse.json({ error: answer.error }, { status: 400 });
   try {
     const ref = getAdminDb().collection('shares').doc(token);
-    const d = (await ref.get()).data();
-    if (!d || d.revoked || !d.snapshot?.studio) return gone();
     const reply = { ...answer, at: new Date().toISOString() };
-    await ref.update({ reply });
-    return NextResponse.json({ success: true, reply });
+    const saved = await getAdminDb().runTransaction(async (t) => { // two answers close together must both be kept
+      const d = (await t.get(ref)).data();
+      if (!d || d.revoked || !d.snapshot?.studio) return false;
+      t.update(ref, { reply, replies: addReply({ reply: d.reply, replies: d.replies }, reply) });
+      return true;
+    });
+    return saved ? NextResponse.json({ success: true, reply }) : gone();
   } catch (e: any) {
     console.error('Share reply failed:', e?.message);
     return NextResponse.json({ error: 'Your answer could not be sent. Please try again.' }, { status: 500 });

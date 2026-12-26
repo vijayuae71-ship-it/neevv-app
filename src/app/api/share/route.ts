@@ -3,7 +3,7 @@ import { randomBytes } from 'crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuth, isAuthError } from '@/lib/auth-middleware';
 import { buildSnapshot } from '@/utils/shareSnapshot';
-import { latestReplies } from '@/utils/clientReply';
+import { allReplies, latestReplies } from '@/utils/clientReply';
 import { rateLimit, getRateLimitKey } from '@/utils/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -35,19 +35,19 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** GET ?projectId=: this project's live links and how many times each was opened. GET ?replies=1: the latest client answer on each of my projects. */
+/** GET ?projectId=: this project's live links and how many times each was opened. GET ?replies=1: the client's answers on each of my projects. */
 export async function GET(request: NextRequest) {
   const auth = await verifyAuth(request);
   if (isAuthError(auth)) return auth;
   if (!auth.signedIn) return NextResponse.json({ success: true, links: [] });
   try {
     if (request.nextUrl.searchParams.get('replies')) {
-      const all = await getAdminDb().collection('shares').where('ownerId', '==', auth.userId).select('projectId', 'createdAt', 'reply').get();
+      const all = await getAdminDb().collection('shares').where('ownerId', '==', auth.userId).select('projectId', 'createdAt', 'reply', 'replies').get();
       return NextResponse.json({ success: true, replies: latestReplies(all.docs.map(d => d.data())) });
     }
     const projectId = request.nextUrl.searchParams.get('projectId') ?? '';
     const snap = await getAdminDb().collection('shares').where('ownerId', '==', auth.userId).where('projectId', '==', projectId).where('revoked', '==', false).get();
-    const links = snap.docs.map(d => ({ token: d.id, views: d.data().views ?? 0, createdAt: d.data().createdAt, url: `/s/${d.id}`, reply: d.data().reply ?? null, pictures: d.data().snapshot?.pictures?.length ?? 0 }))
+    const links = snap.docs.map(d => ({ token: d.id, views: d.data().views ?? 0, createdAt: d.data().createdAt, url: `/s/${d.id}`, reply: d.data().reply ?? null, replies: allReplies(d.data()), pictures: d.data().snapshot?.pictures?.length ?? 0 }))
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     return NextResponse.json({ success: true, links });
   } catch (e: any) {

@@ -1,14 +1,28 @@
 import type { BOQ, Column, Layout, ProjectRequirements } from '../types';
 import { designStructure, type StructuralDesignResult } from './structuralEngine';
-import { generateBBS, type BBSResult } from './bbsGenerator';
+import { generateBBS, type BBSResult, type PlanSteel } from './bbsGenerator';
 import { getDefaultCityData } from './indianCityData';
 import { calculateBOQ } from './boqCalculator';
 import { projectPricing } from './studioPricing';
 import { requirementsForLayout } from './layoutGenerator';
 import { extractOpeningsSchedule } from './openingsExtractor';
 
-/** Structure and bar bending schedule for a plan. Writes the engineered column grid into the layout. */
-export function designProject(layout: Layout, req: ProjectRequirements): { structuralResult: StructuralDesignResult; bbsResult: BBSResult } {
+/** neevv studio: the stairs and slab openings that the plan shows, for the steel count. */
+export function planSteel(layout: Layout, numFloors: number): PlanSteel {
+  const openSlabIds: string[] = [], stairFloors: number[] = [];
+  for (const f of layout.floors) {
+    const inOther = (r: typeof f.rooms[number]) => f.rooms.some((o) => o !== r && o.width * o.depth > r.width * r.depth && r.x >= o.x - 0.02 && r.y >= o.y - 0.02 && r.x + r.width <= o.x + o.width + 0.02 && r.y + r.depth <= o.y + o.depth + 0.02);
+    for (const r of f.rooms) {
+      const stair = r.type === 'staircase';
+      if (stair && !stairFloors.includes(f.floor)) stairFloors.push(f.floor); // from the top floor it climbs to the terrace, as in the sections
+      if ((stair && f.floor < numFloors - 1) || inOther(r)) openSlabIds.push(`S-F${f.floor}-${r.id}`); // over the top flight there is the head room slab
+    }
+  }
+  return { openSlabIds, stairFloors };
+}
+
+/** Structure and bar bending schedule for a plan. Writes the engineered column grid into the layout. studio: the steel is counted from the plan. */
+export function designProject(layout: Layout, req: ProjectRequirements, studio = false): { structuralResult: StructuralDesignResult; bbsResult: BBSResult } {
   const defaultCity = getDefaultCityData(req.city, req.state);
   // A soil test from the intake replaces the city default; its soil type (if given) replaces the city's.
   const cityData = req.siteSoil?.soilType ? { ...defaultCity, soilType: req.siteSoil.soilType as typeof defaultCity.soilType } : defaultCity;
@@ -25,7 +39,7 @@ export function designProject(layout: Layout, req: ProjectRequirements): { struc
     soilSBC: req.siteSoil?.sbcKnm2,
   });
 
-  const bbs = generateBBS(result, numFloors);
+  const bbs = generateBBS(result, numFloors, studio ? planSteel(layout, numFloors) : undefined);
 
   // Reconcile the headline steel total: the bar bending schedule is the
   // authoritative procurement quantity (it includes development length, laps,
@@ -78,7 +92,7 @@ export function estimateLayoutBOQ(layout: Layout, req: ProjectRequirements): BOQ
   try {
     const copy: Layout = { ...layout, floors: layout.floors.map((f) => ({ ...f })), openingsSchedule: layout.openingsSchedule ?? extractOpeningsSchedule(layout) };
     const r = layout.plannerVersion ? requirementsForLayout(req, copy) : req;
-    const { structuralResult, bbsResult } = designProject(copy, r);
+    const { structuralResult, bbsResult } = designProject(copy, r, true);
     const boq = studioBOQ(copy, r, structuralResult, bbsResult);
     return Number.isFinite(boq.totalCost) && boq.totalCost > 0 ? boq : null;
   } catch {
