@@ -11,17 +11,18 @@ const SlotContext = createContext<Slots>({ top: null, foot: null });
 export type MenuLink = { label: string; onSelect: () => void; disabled?: boolean };
 
 /** What a screen puts in the frame: the cost and its main button. In the top bar on laptops, fixed at the bottom on phones. */
-export function FrameAction({ cost, note, label, onClick, disabled, goesNext = false }: { cost?: string; note?: string; label: string; onClick: () => void; disabled?: boolean; /** the button opens the same screen as Next, so Next is not shown */ goesNext?: boolean }) {
+export function FrameAction({ cost, tag, note, label, onClick, disabled, goesNext = false }: { cost?: string; /** a word that says what the cost is of */ tag?: string; note?: string; label: string; onClick: () => void; disabled?: boolean; /** the button opens the same screen as Next, so Next is not shown */ goesNext?: boolean }) {
   const { top, foot, hideNext } = useContext(SlotContext);
   useEffect(() => { if (!goesNext) return; hideNext?.(true); return () => hideNext?.(false); }, [goesNext, hideNext]);
   const button = (cls: string) => <button type="button" onClick={onClick} disabled={disabled} className={`min-h-12 shrink-0 bg-studio-brand px-5 font-semibold text-white hover:bg-studio-ink disabled:bg-[#667080] ${cls}`}>{label}</button>;
+  const says = [tag, note].filter(Boolean).join(', ');
   const money = cost && <span className="whitespace-nowrap text-[19px] font-extrabold tracking-[-0.02em] tabular-nums" aria-live="polite">{cost}</span>;
   return (<>
-    {top && createPortal(<>{money}{button('')}</>, top)}
+    {top && createPortal(<>{cost && tag ? <span className="flex items-baseline gap-2.5"><span className="text-[15px] text-studio-body">{tag}</span>{money}</span> : money}{button('')}</>, top)}
     {foot && createPortal(
       <div className="flex items-center justify-between gap-3 border-t border-studio-ink bg-sand px-4 py-2.5">
-        {(cost || note) && <div className="min-w-0 leading-tight">{money}{note && <span className="block text-[13px] text-studio-body">{note}</span>}</div>}
-        {button(cost || note ? '!shrink leading-tight' : 'flex-1')}
+        {(cost || says) && <div className="min-w-0 leading-tight">{money}{says && <span className="block text-[13px] text-studio-body">{says}</span>}</div>}
+        {button(cost || says ? '!shrink leading-tight' : 'flex-1')}
       </div>, foot)}
   </>);
 }

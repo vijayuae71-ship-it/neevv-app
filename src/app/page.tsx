@@ -85,6 +85,7 @@ function HomePageInner() {
   const studio = edition === 'architect';
   const interiorTabs = studio ? STUDIO_INTERIOR_TABS : INTERIOR_TABS;
   const stepAreaRef = useRef<HTMLDivElement>(null);
+  const [tried, setTried] = useState<ProjectRequirements | null>(null); // neevv studio: the answer tapped on the front page, which a new brief starts from
   const [chooseOnLanding, setChooseOnLanding] = useState(false); // "Start a project" in the project list opens the chooser
 
   const [mode, setModeRaw] = useState<AppMode>('landing');
@@ -447,6 +448,7 @@ function HomePageInner() {
   const handleNewProject = () => {
     if (studio) void saveNow(); // the work of the last seconds
     setMode('landing');
+    setTried(null);
     clearProject();
   };
   /** Opens a tool from the home page. neevv studio: another tool starts clean, and the project left behind stays in My projects. */
@@ -733,6 +735,8 @@ function HomePageInner() {
       onUploadClick={() => openTool('upload_drawing')}
       onRoomDesignClick={() => openTool('room_design')}
       onGetStarted={() => openTool('new_build')}
+      tried={tried}
+      onTry={setTried}
       onDashboardClick={() => { setChooseOnLanding(false); setDashSection('overview'); setMode('dashboard'); }}
     /></>;
   }
@@ -1182,7 +1186,7 @@ function HomePageInner() {
         {/* NEW BUILD MODE */}
         {mode === 'new_build' && (
           <>
-            {step === 'requirements' && <RequirementForm onSubmit={handleRequirements} initialValues={requirements} />}
+            {step === 'requirements' && <RequirementForm onSubmit={handleRequirements} initialValues={requirements} starter={studio ? tried : null} />}
             {step === 'layouts' && requirements && (
               <div>
                 {studio && layouts.every((l) => l.plannerVersion) ? (

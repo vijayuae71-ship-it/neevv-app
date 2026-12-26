@@ -5,6 +5,7 @@ import {
   ArrowRight, ShieldCheck, ChevronLeft, ChevronRight,
   CheckCircle2, HardHat, Upload, Clock, Play, Menu,
 } from 'lucide-react';
+import type { ProjectRequirements } from '@/types';
 import { ARCHITECT_COPY, ARCHITECT_CHOOSER_ORDER } from '@/utils/edition';
 import { BRAND_LOGO_URL } from '@/utils/brand';
 import PlanRises from './PlanRises';
@@ -106,12 +107,15 @@ interface LandingPageProps {
   onRoomDesignClick: () => void;
   onGetStarted: () => void;
   onDashboardClick: () => void;
+  /** neevv studio: the answer tapped in the sample meeting */
+  tried?: ProjectRequirements | null;
+  onTry?: (req: ProjectRequirements) => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   edition = 'personal', heroCards, featureItems, showcaseItems, howSteps, tabData,
   brandGreen, brandAccent, startWithChooser = false,
-  onUploadClick, onRoomDesignClick, onGetStarted, onDashboardClick,
+  onUploadClick, onRoomDesignClick, onGetStarted, onDashboardClick, tried, onTry = () => undefined,
 }) => {
   const studio = edition === 'architect';
   const BRAND = studio ? '#3f6184' : brandGreen;
@@ -248,7 +252,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       )}
 
-      {studio && <StudioPage onStart={openChooser} header={
+      {studio && <StudioPage onStart={openChooser} tried={tried} onTry={onTry} header={
         <header className="sticky top-0 z-50 flex items-center gap-x-6 border-b border-studio-ink bg-sand px-4 py-1.5 md:min-h-[72px] md:px-7">
           <span className="mr-auto">{logo}</span>
           <nav aria-label="On this page" className="hidden items-center gap-x-6 text-[15px] font-medium lg:flex">
