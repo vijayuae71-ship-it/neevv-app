@@ -45,6 +45,8 @@ export interface Brief {
   floorsPreference?: 'auto' | 1 | 2;
   /** Townhouse / row house: build wall to wall across the full buildable width (party walls). */
   fullWidth?: boolean;
+  /** neevv studio: kitchen door away from the entrance, and a shallow pooja niche in a small hall */
+  studio?: boolean;
 }
 
 export const DEFAULT_SETBACKS = { front: 1.5, rear: 1.5, left: 1.0, right: 1.0 };
@@ -153,7 +155,7 @@ function distribute(total: number, cells: { min: number; target: number; cap: nu
   return out;
 }
 
-interface Built { W: number; D: number; floors: FloorGeo[]; notes: string[]; failures: string[]; frontOpen: number }
+interface Built { W: number; D: number; floors: FloorGeo[]; notes: string[]; failures: string[]; frontOpen: number; studio?: boolean }
 
 /** Front open space: car bay when planned, else the front setback + a sit-out; any extra depth becomes a rear garden. */
 function placeFront(env: SiteEnvelope, D: number): number {
@@ -163,6 +165,10 @@ function placeFront(env: SiteEnvelope, D: number): number {
 }
 
 function build(b: Brief, env: SiteEnvelope, v: Variant): Built {
+  const bt = arrange(b, env, v);
+  return b.studio ? { ...bt, studio: true } : bt;
+}
+function arrange(b: Brief, env: SiteEnvelope, v: Variant): Built {
   if (v.long) return buildLong(b, env, v);
   if (v.courtyard) return buildCourt(b, env, v);
   const k = env.band, B = b.bedrooms, notes: string[] = [];
@@ -310,7 +316,7 @@ function build(b: Brief, env: SiteEnvelope, v: Variant): Built {
     gf.push(c); fx += fw![i];
   });
   if (gf[gf.length - 1].x1 !== W) gf[gf.length - 1].x1 = W;
-  if (b.pooja && !hasPoojaRoom && livingCell) { const lc = livingCell as Cell; gf.push({ name: 'Pooja niche', kind: 'pooja_niche', x0: r2(lc.x1 - 0.8), x1: lc.x1, y0: 0, y1: 0.8 }); }
+  if (b.pooja && !hasPoojaRoom && livingCell) { const lc = livingCell as Cell; const shallow = b.studio && compact && Df < 5; gf.push({ name: 'Pooja niche', kind: 'pooja_niche', x0: r2(lc.x1 - (shallow ? 0.9 : 0.8)), x1: lc.x1, y0: 0, y1: shallow ? 0.6 : 0.8 }); }
 
   // ── Middle band: stair spine | lobby | pooja room or bedroom ──
   const midRow = (fi: number): Cell[] => {
@@ -755,6 +761,8 @@ function sharedEdge(a: Cell, b: Cell): { side: Side; from: number; to: number } 
   return null;
 }
 interface RawOpening { cell: Cell; fi: number; type: PlanOpening['type']; side: Side; centre: number; widthMm: number; heightMm: number; sill: number; material: string; exterior: boolean; main?: boolean }
+/** neevv studio: a kitchen door on a hall at least this deep moves in from the front wall; in a shallower hall it would take the dining table's place. */
+const KITCHEN_DOOR_HALL_M = 3.6, KITCHEN_DOOR_BACK_M = 0.5;
 function makeOpenings(bt: Built): RawOpening[] {
   const out: RawOpening[] = [];
   const { W, D } = bt;
@@ -776,7 +784,9 @@ function makeOpenings(bt: Built): RawOpening[] {
           const most = Math.floor(((hi - lo) * 1000 + 1e-6) / 50) * 50;
           const want = c.kind === 'balcony' ? Math.min(1800, most - 100) : isBath ? 750 : c.kind === 'store' || c.kind === 'wash' || c.kind === 'dress' ? 750 : c.kind === 'pooja' ? 750 : 900;
           const w = Math.min(want, most);
-          if (w >= 600 && !(c.kind === 'balcony' && c.open?.length)) out.push({ cell: c, fi, type: 'door', side: best.side, centre: lo + Math.min((hi - lo) / 2, INT + w / 2000), widthMm: w, heightMm: 2100, sill: 0,
+          const setBack = bt.studio && c.kind === 'kitchen' && best.from < 1e-6 && (best.side === 'S' || best.side === 'N')
+            && f.cells.some((o) => ['hall', 'living', 'dining'].includes(o.kind) && o.y1 - o.y0 >= KITCHEN_DOOR_HALL_M && sharedEdge(c, o));
+          if (w >= 600 && !(c.kind === 'balcony' && c.open?.length)) out.push({ cell: c, fi, type: 'door', side: best.side, centre: setBack ? Math.max(lo + INT + w / 2000, hi - w / 2000 - KITCHEN_DOOR_BACK_M) : lo + Math.min((hi - lo) / 2, INT + w / 2000), widthMm: w, heightMm: 2100, sill: 0,
             material: isBath ? 'WPC frame, PVC shutter' : c.kind === 'balcony' ? 'UPVC sliding door, clear glass' : 'Sal wood frame, flush door shutter', exterior: false });
         }
       }

@@ -130,6 +130,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
       buildingType: buildingType === 'independent' ? undefined : buildingType,
       designStyle: designStyle || undefined,
       country: 'IN',
+      studioPlan: studio || undefined,
     };
   };
   const handleSubmit = () => { if (!briefInvalid) onSubmit(buildRequirements()); };

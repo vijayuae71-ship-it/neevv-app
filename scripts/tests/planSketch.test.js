@@ -84,6 +84,18 @@ for (const [w, d] of [[30, 40], [40, 60]]) for (const beds of [2, 3]) for (const
     }
   } }
 }
+// neevv studio: same rooms and sizes, a 4-seat table in every living and dining room, and a kitchen door that leaves the counter whole
+for (const [w, d] of [[30, 40], [30, 50], [40, 40], [40, 60], [60, 40]]) for (const beds of [2, 3]) for (const facing of ['North', 'South', 'East', 'West']) for (const fsi of [1, 1.75]) {
+  const brief = { city: 'Bengaluru', state: 'Karnataka', country: 'IN', plotWidthFt: w, plotDepthFt: d, facing, fsi, vastuCompliance: true, parkingType: 'Open', budget: 'standard', architecturalStyle: 'contemporary_indian', bedroomsTotal: beds, masterBath: 'attached', wantsPuja: true, floorsPreference: 'auto', floors: [{ floorLabel: 'Ground Floor', bedrooms: 2, halls: 1, kitchens: 1, hasDining: true, hasPuja: true }] };
+  const home = generateLayoutsDetailed(brief).layouts, studio = generateLayoutsDetailed({ ...brief, studioPlan: true }).layouts, size = (l) => l.floors.map((f) => f.rooms.filter((r) => !/niche/i.test(r.name)).map((r) => [r.name, r.x, r.y, r.width, r.depth].join()).join(';')).join('|');
+  ok(home.length === studio.length, `${w}x${d} ${beds} ${facing} ${fsi}: ${studio.length} studio layouts, ${home.length} before`);
+  studio.forEach((l, i) => {
+    const t = `${w}x${d} ${beds} ${facing} ${fsi} ${l.name}`, p = planFloor(l, 0, 0.05, true, true), wt = p.furniture.find((q) => q.kind === 'worktop');
+    ok(home[i] && size(l) === size(home[i]) && l.vastuScore === home[i].vastuScore, `${t}: studio changes a room or the Vastu score`);
+    if (p.rooms.some((r) => /dining/i.test(r.name))) ok(p.furniture.some((q) => q.kind === 'dining table'), `${t}: no dining table`);
+    ok(wt && Math.max(wt.box.w, wt.box.h) >= 2000, `${t}: kitchen counter under 2 m`);
+  });
+}
 console.log(`${layouts} layouts, ${tables} dining tables. ${checks - fails}/${checks} checks passed`);
 console.log('Rooms too small for a name:', noName);
 if (fails) process.exit(1);

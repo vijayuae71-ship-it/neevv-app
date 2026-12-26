@@ -48,8 +48,8 @@ const STYLE_PHOTOS: Partial<Record<InteriorStyle, string>> = {
   modern_minimalist: '/style-photos/modern_minimalist.jpg',
   contemporary_indian: '/style-photos/contemporary_indian.jpg',
   traditional: '/style-photos/traditional.jpg',
-  industrial: '/style-photos/industrial.jpg',
 };
+const STUDIO_PHOTOS: typeof STYLE_PHOTOS = { ...STYLE_PHOTOS, industrial: '/style-photos/industrial.jpg' };
 
 function initialExclusions(interiors: RoomInterior[]): Record<string, Set<string>> {
   const out: Record<string, Set<string>> = {};
@@ -251,7 +251,7 @@ export default function InteriorMoodBoard({ layout, onComplete, cost, note, kept
               return (
                 <li key={k} className="border-b border-studio-line md:border-r">
                   <button type="button" aria-pressed={on} onClick={() => setGlobalStyle(k)} className="group flex h-full w-full flex-col px-4 py-5 text-left md:px-7">
-                    {STYLE_PHOTOS[k] && <img src={STYLE_PHOTOS[k]} alt={`${t.styleName} living room`} className="mb-3 aspect-[16/9] w-full object-cover" loading="lazy" />}
+                    {STUDIO_PHOTOS[k] && <img src={STUDIO_PHOTOS[k]} alt={`${t.styleName} living room`} className="mb-3 aspect-[16/9] w-full object-cover" loading="lazy" />}
                     <span className={`text-[21px] font-bold ${on ? 'studio-picked text-studio-brand' : 'group-hover:text-studio-brand'}`}>{t.styleName}</span>
                     <span className="mb-3 mt-2 text-studio-body">{t.keyMaterials.slice(0, 3).join(', ')}</span>
                     {swatches(t.palette)}

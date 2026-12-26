@@ -64,6 +64,9 @@ export interface ProjectRequirements {
   country?: 'IN' | 'AE' | 'UK' | 'US';
   /** neevv studio: price year, yearly growth, area and the architect's own rates. Never used on neevv.in. */
   pricing?: StudioPricing;
+  /** neevv studio: kitchen door set back from the entrance, and a shallow pooja niche where a dining table needs the floor.
+   *  Kept with the project, so plans saved before this rule are drawn again as they were. */
+  studioPlan?: boolean;
 }
 
 export interface StudioPricing {

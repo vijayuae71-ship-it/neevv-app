@@ -30,6 +30,7 @@ export function briefFromRequirements(req0: ProjectRequirements): Brief {
     setbacks: req.setbacks,
     floorsPreference: req.floorsPreference ?? 'auto',
     fullWidth: req.buildingType === 'townhouse',
+    studio: req.studioPlan || undefined,
   };
 }
 
