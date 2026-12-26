@@ -40,20 +40,30 @@ function Meeting() {
   const change = at > 0 ? (cost - turns[at - 1].cost) / 100000 : 0;
   const fact = (label: string, value: string, cls: string) => <div className={`border-studio-ink px-5 py-3.5 md:px-7 ${cls}`}><span className="text-sm text-studio-body">{label}</span><br /><b>{value}</b></div>;
   return (
-    <div id="try">
+    <div id="try" className="scroll-mt-16">
+      <div className={`${PAD} flex flex-wrap items-end justify-between gap-x-12 gap-y-3 border-t border-studio-ink pb-7 pt-9 md:pt-12`}>
+        <h2 className={H2}>Try a first meeting</h2>
+        <p className="mb-1.5 max-w-[40ch] text-studio-body">Tap what your client says. The plan and the cost are drawn again.</p>
+      </div>
       <div className="border-t border-studio-ink lg:flex">
         <div className={`${PAD} border-b border-studio-ink py-6 lg:w-[312px] lg:shrink-0 lg:border-b-0 lg:border-r`}>
-          <p className="mb-2 text-[15px] text-studio-body">Your client says</p>
+          <h3 className={`mb-2 ${H3}`}>Your client says</h3>
           {turns.map((t, i) => (
             <button key={t.says} type="button" aria-pressed={i === at} onClick={() => setAt(i)}
               className={`block min-h-12 w-full py-[11px] text-left text-xl leading-[1.35] ${i === at ? 'font-bold text-studio-brand' : 'font-medium hover:text-studio-brand'}`}><span className={i === at ? 'studio-picked !underline-offset-[6px]' : ''}>“{t.says}”</span></button>
           ))}
           {/* on a phone the plans are long, so the cost is also shown right under the lines */}
-          <p aria-hidden="true" className="mt-3.5 whitespace-nowrap border-t border-studio-line pt-3.5 text-[29px] font-extrabold leading-tight tracking-[-0.03em] md:hidden">{formatCostRange(cost)}</p>
-          <p className="mt-3.5 text-[15px] text-studio-body">Tap a line. The plan and the cost are drawn again.</p>
+          <div aria-hidden="true" className="mt-4 border-t border-studio-line pt-4 md:hidden">
+            <p className="text-[21px] font-bold tracking-[-0.01em]">What it should cost</p>
+            <p className="mt-1 whitespace-nowrap text-[29px] font-extrabold leading-tight tracking-[-0.03em]">{formatCostRange(cost)}</p>
+            <p className="mt-1 text-[15px] text-studio-body">To build this house in Bengaluru, at {DEFAULT_PRICING.year} prices.</p>
+          </div>
         </div>
-        <div className={`${PAD} flex min-w-0 flex-1 flex-wrap justify-center gap-x-9 gap-y-6 py-6`}>
-          {layout.floors.map((f, i) => <div key={f.floor} className="min-w-0 max-w-[430px] flex-[1_1_270px]"><p className="mb-2 font-semibold">{FLOOR[i]}</p><PlanSketch layout={layout} facing={req.facing} floorIndex={f.floor} sheet bare /></div>)}
+        <div className={`${PAD} min-w-0 flex-1 py-6`}>
+          <h3 className={`mb-4 ${H3}`}>The plan you show them</h3>
+          <div className="flex flex-wrap justify-center gap-x-9 gap-y-6">
+            {layout.floors.map((f, i) => <div key={f.floor} className="min-w-0 max-w-[430px] flex-[1_1_270px]"><p className="mb-2 font-semibold">{FLOOR[i]}</p><PlanSketch layout={layout} facing={req.facing} floorIndex={f.floor} sheet bare /></div>)}
+          </div>
         </div>
       </div>
       <div aria-live="polite" className="grid grid-cols-2 border-t border-studio-ink md:grid-cols-3 lg:grid-cols-[1.2fr_1fr_.8fr_2.6fr]">
