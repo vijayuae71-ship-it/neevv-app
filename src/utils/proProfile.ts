@@ -6,6 +6,7 @@ export const PRO_COLOURS = ['#3f6a4c', '#1f4e79', '#8a3b2a', '#5b3a82', '#b36b00
 
 export type ProProfile = {
   businessName: string;
+  personName?: string; // the professional's own name, shown with a note to the client
   role: (typeof PRO_ROLES)[number];
   city: string;
   tagline: string;
@@ -31,7 +32,7 @@ export function cleanPro(input: any): { error: string } | { pro: ProProfile } {
   const logo = String(input?.logo ?? '');
   if (logo && (!LOGO_RE.test(logo) || logo.length > 160_000)) return { error: 'The logo is too large. Please use a small PNG or JPG.' };
   const colour = (PRO_COLOURS as readonly string[]).includes(String(input?.colour)) ? String(input.colour) : PRO_COLOURS[0];
-  return { pro: { businessName, role: role as ProProfile['role'], city: clean(input?.city, 40), tagline: clean(input?.tagline, 90), phone, email, logo, colour: colour as ProProfile['colour'] } };
+  return { pro: { businessName, personName: clean(input?.personName, 60), role: role as ProProfile['role'], city: clean(input?.city, 40), tagline: clean(input?.tagline, 90), phone, email, logo, colour: colour as ProProfile['colour'] } };
 }
 
 export async function getPro(userId: string): Promise<ProProfile | null> {

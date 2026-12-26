@@ -11,6 +11,7 @@ type Link = { token: string; url: string; views: number; createdAt?: string };
 
 export default function ShareDialog({ projectId, projectName, onClose }: { projectId: string; projectName: string; onClose: () => void }) {
   const edition = useEdition();
+  const studio = edition === 'architect', main = studio ? '#3e6084' : GREEN;
   const [restyles, setRestyles] = useState<Restyle[]>([]);
   const [pick, setPick] = useState<string[]>([]);
   const [links, setLinks] = useState<Link[]>([]);
@@ -50,15 +51,15 @@ export default function ShareDialog({ projectId, projectName, onClose }: { proje
   return (
     <div role="dialog" aria-modal="true" aria-label="Share with client" onClick={onClose}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 80, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 16, width: '100%', maxWidth: 520, maxHeight: '90vh', overflowY: 'auto', padding: 22 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: studio ? 0 : 16, width: '100%', maxWidth: 520, maxHeight: '90vh', overflowY: 'auto', padding: 22 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: 20 }}>Share with client</h2>
+            <h2 style={{ margin: 0, fontSize: 20 }}>{studio ? 'Send to client' : 'Share with client'}</h2>
             <p style={{ margin: '4px 0 0', color: '#666', fontSize: 14 }}>{projectName}</p>
           </div>
           <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', lineHeight: 1 }}>×</button>
         </div>
-        <p style={{ fontSize: 14, color: '#444' }}>Your client gets a clean page with your name, the plan, the cost estimate and pictures. They do not need an account. It shows the design as it is now; make a new link after you change it.</p>
+        <p style={{ fontSize: 14, color: '#444' }}>Your client gets a clean page with your name, {studio ? 'your note, ' : ''}the plan, the cost estimate and pictures. They do not need an account. It shows the design as it is now; make a new link after you change it.</p>
 
         {restyles.length > 0 && (
           <fieldset style={{ border: '1px solid #e5e5e0', borderRadius: 10, padding: '8px 12px', margin: '12px 0' }}>
@@ -73,7 +74,7 @@ export default function ShareDialog({ projectId, projectName, onClose }: { proje
           </fieldset>
         )}
 
-        <button onClick={create} disabled={busy} style={{ width: '100%', padding: 12, background: GREEN, color: '#fff', border: 'none', borderRadius: 10, fontWeight: 700, fontSize: 15, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+        <button onClick={create} disabled={busy} style={{ width: '100%', padding: 12, background: main, color: '#fff', border: 'none', borderRadius: studio ? 0 : 10, fontWeight: 700, fontSize: 15, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
           {busy ? 'Creating…' : 'Create share link'}
         </button>
         {err && <p role="alert" style={{ color: '#b3261e', fontSize: 14 }}>{err}</p>}

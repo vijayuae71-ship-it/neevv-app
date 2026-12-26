@@ -132,6 +132,8 @@ function HomePageInner() {
   const [roomWindowWall, setRoomWindowWall] = useState<Wall | 'none'>('rear');
   const [drawingsGenerated, setDrawingsGenerated] = useState<number>(0);
   const [generatedDrawingTypes, setGeneratedDrawingTypes] = useState<string[]>([]);
+  const [clientNote, setClientNote] = useState(''); // neevv studio: the note on Present
+  const [dashSection, setDashSection] = useState<'overview' | 'business'>('overview');
   const [structuralResult, setStructuralResult] = useState<StructuralDesignResult | null>(null);
   const [bbsResult, setBBSResult] = useState<BBSResult | null>(null);
   const [validationPassed, setValidationPassed] = useState(false);
@@ -149,6 +151,7 @@ function HomePageInner() {
     boq: boq ?? undefined,
     drawingsGenerated,
     generatedDrawingTypes,
+    clientNote: studio ? clientNote : undefined,
   });
 
   // every drawing, render and AR model is filed under this saved project (and drawings print its reference)
@@ -183,6 +186,7 @@ function HomePageInner() {
         customRates,
         drawingsGenerated,
         generatedDrawingTypes,
+        clientNote,
         savedAt: Date.now(),
       };
       try {
@@ -191,7 +195,7 @@ function HomePageInner() {
         console.warn('Auto-save failed:', e);
       }
     }
-  }, [mode, step, requirements, layouts, selectedLayout, boq, customRates, drawingsGenerated, generatedDrawingTypes, officeRequirements, officeStep, roomDesignType, roomDesignWidth, roomDesignDepth, roomDesignStyle, roomDoorWall, roomWindowWall]);
+  }, [mode, step, requirements, layouts, selectedLayout, boq, customRates, drawingsGenerated, generatedDrawingTypes, clientNote, officeRequirements, officeStep, roomDesignType, roomDesignWidth, roomDesignDepth, roomDesignStyle, roomDoorWall, roomWindowWall]);
 
   // "Continue your project" on the home page: the saved project is offered, and restored only when the user asks.
   const [resumeRequested, setResumeRequested] = useState(false);
@@ -232,6 +236,7 @@ function HomePageInner() {
           if (data.step) setStep(data.step);
           if (typeof data.drawingsGenerated === 'number') setDrawingsGenerated(data.drawingsGenerated);
           if (data.generatedDrawingTypes?.length) setGeneratedDrawingTypes(data.generatedDrawingTypes);
+          if (typeof data.clientNote === 'string') setClientNote(data.clientNote);
 
           // A saved project with a locked layout and city/state data was designed with
           // the structural engine's numbers (columns, slab thickness, BOQ steel/concrete).
@@ -416,6 +421,7 @@ function HomePageInner() {
     localStorage.removeItem('neevv_project_autosave');
     resetCloudProject();
     setGeneratedDrawingTypes([]);
+    setClientNote('');
     setDrawingsGenerated(0);
     setOfficeStep('requirements');
     setOfficeRequirements(null);
@@ -597,7 +603,7 @@ function HomePageInner() {
 
   /* neevv studio: everything besides the steps, listed under them */
   const studioLinks: MenuLink[] = [
-    { label: 'My projects', onSelect: () => setMode('dashboard') },
+    { label: 'My projects', onSelect: () => { setDashSection('overview'); setMode('dashboard'); } },
     ...(user ? [{ label: autoSaving ? 'Saving…' : 'Save', onSelect: () => { handleSave(); }, disabled: autoSaving }] : []),
     ...(!authLoading && (!user || user.isAnonymous) ? [{ label: 'Sign in with Google', onSelect: () => { signInWithGoogle().catch(() => {}); } }] : []),
     { label: 'New project', onSelect: () => { if (window.confirm('Start a new project? Current progress will be saved until you begin a new one.')) handleNewProject(); } },
@@ -666,7 +672,7 @@ function HomePageInner() {
       onUploadClick={() => { analytics.modeSelected('upload_drawing'); setMode('upload_drawing'); }}
       onRoomDesignClick={() => { analytics.modeSelected('room_design'); setMode('room_design'); }}
       onGetStarted={() => { analytics.modeSelected('new_build'); setMode('new_build'); }}
-      onDashboardClick={() => { setChooseOnLanding(false); setMode('dashboard'); }}
+      onDashboardClick={() => { setChooseOnLanding(false); setDashSection('overview'); setMode('dashboard'); }}
     /></>;
   }
 
@@ -676,13 +682,19 @@ function HomePageInner() {
       <div className="flex flex-col h-screen bg-sand">
         <Navbar showBack />
         <div className="flex-1 overflow-auto">
-          {hasSavedProject && !resumeRequested && (
+          {studio && requirements && (
+            <div className="border-b border-studio-ink px-4 py-1.5">
+              <button onClick={() => setMode(workModeRef.current as AppMode)} className="min-h-11 text-left font-semibold underline underline-offset-4 hover:text-studio-brand">Back to {requirements.projectName || 'your project'}</button>
+            </div>
+          )}
+          {!(studio && requirements) && hasSavedProject && !resumeRequested && (
             <div className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3">
               <span className="text-sm text-gray-800">You have a project from the last 24 hours.</span>
               <button onClick={() => setResumeRequested(true)} className="btn btn-sm btn-primary">Continue your project</button>
             </div>
           )}
           <Dashboard
+            initialSection={dashSection}
             onNewProject={() => {
               handleNewProject();
               setChooseOnLanding(studio);
@@ -726,6 +738,7 @@ function HomePageInner() {
               if (project.boq && !recalculatedBOQ) setBOQ(project.boq);
               setDrawingsGenerated(project.drawingsGenerated ?? 0);
               setGeneratedDrawingTypes(project.generatedDrawingTypes ?? []);
+              setClientNote(project.clientNote ?? '');
 
               const restoredMode = (project.mode || 'new_build') as AppMode;
               setMode(restoredMode === 'dashboard' ? 'new_build' : restoredMode);
@@ -1080,7 +1093,8 @@ function HomePageInner() {
             )}
 
             {step === 'present' && selectedLayout && requirements && boq && (
-              <StudioPresent layout={selectedLayout} requirements={requirements} boq={boq} projectId={autoSaveProjectId} saving={autoSaving} onSave={saveNow} onOpen={setStep} />
+              <StudioPresent layout={selectedLayout} requirements={requirements} boq={boq} projectId={autoSaveProjectId} saving={autoSaving} onSave={saveNow} onOpen={setStep}
+                note={clientNote} onNote={setClientNote} onBusiness={() => { setDashSection('business'); setMode('dashboard'); }} />
             )}
             {step === 'isometric' && selectedLayout && requirements && (
               <IsometricView layout={selectedLayout} requirements={requirements} structuralResult={structuralResult} />

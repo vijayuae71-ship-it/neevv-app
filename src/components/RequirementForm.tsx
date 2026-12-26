@@ -10,7 +10,7 @@ import { useEdition } from '@/hooks/useEdition';
 import { wordingFor } from '@/utils/wording';
 import { formatCostRange } from '@/utils/projectEstimate';
 import { FrameAction } from './StudioFrame';
-import { Choices, LineField, LineSelect, ScreenTitle } from './StudioFields';
+import { Choices, FINISH, LineField, LineSelect, ScreenTitle } from './StudioFields';
 
 interface Props {
   onSubmit: (req: ProjectRequirements) => void;
@@ -509,7 +509,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
                 options={(supported.length ? supported : [bedrooms]).map((n) => ({ value: n, label: `${n} bedroom${n === 1 ? '' : 's'}` }))} />
               {!plotTooSmall && !plotInvalid && supported.length > 0 && supported.length < MAX_BEDROOMS && <p className="mt-1 text-[15px] text-studio-body">This plot fits up to {Math.max(...supported)} bedrooms.</p>}
             </div>
-            <Choices legend="With a" value={budget} onPick={setBudget} options={[{ value: 'economy', label: 'Basic finish' }, { value: 'standard', label: 'Standard finish' }, { value: 'premium', label: 'Better finish' }, { value: 'luxury', label: 'Luxury finish' }]} />
+            <Choices legend="With a" value={budget} onPick={setBudget} options={BUDGET_OPTIONS.map((b) => ({ value: b.value, label: FINISH[b.value] }))} />
             <fieldset className="min-w-0">
               <legend className="mb-2 p-0 font-bold">On this plot</legend>
               <div className="grid grid-cols-2 gap-x-7 gap-y-4">

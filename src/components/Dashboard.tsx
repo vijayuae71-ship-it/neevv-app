@@ -33,6 +33,8 @@ const BRAND_GREEN = 'var(--color-primary)';
 const BRAND_ORANGE = 'var(--brand-accent, #e8734a)';
 
 export interface SavedProject {
+  /** neevv studio: the note shown to the client */
+  clientNote?: string;
   id: string;
   name: string;
   mode: string; // 'new_build' | 'interior_only' | 'office_design' | 'room_design'
@@ -47,6 +49,7 @@ export interface SavedProject {
 }
 
 interface DashboardProps {
+  initialSection?: 'overview' | 'business';
   onNewProject: () => void;
   onOpenProject: (project: SavedProject) => void;
 }
@@ -216,7 +219,7 @@ function formatStyleLabel(style: string): string {
 
 // ---------- component ----------
 
-export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
+export function Dashboard({ onNewProject, onOpenProject, initialSection = 'overview' }: DashboardProps) {
   const studio = useEdition() === 'architect';
   const [projects, setProjects] = useState<SavedProject[]>([]);
   const [loading, setLoading] = useState(true);
@@ -224,10 +227,10 @@ export function Dashboard({ onNewProject, onOpenProject }: DashboardProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [section, setSection] = useState<'overview' | 'projects' | 'restyles' | 'credits' | 'business'>('overview');
+  const [section, setSection] = useState<'overview' | 'projects' | 'restyles' | 'credits' | 'business'>(initialSection);
   const [shareFor, setShareFor] = useState<{ id: string; name: string } | null>(null);
   // neevv studio opens on the project list
-  useEffect(() => { if (studio) setSection('projects'); }, [studio]);
+  useEffect(() => { if (studio && initialSection === 'overview') setSection('projects'); }, [studio]); // eslint-disable-line react-hooks/exhaustive-deps
   const { user, signInWithGoogle, signOut } = useAuth();
   const firstName = (user && !user.isAnonymous && user.displayName ? user.displayName.trim().split(/\s+/)[0] : '') || '';
 

@@ -1,12 +1,18 @@
 import React from 'react';
-import type { Layout } from '../types';
+import type { BudgetRange, Layout } from '../types';
 import { PlanSketch } from './PlanSketch';
 
+/** What the four budgets are called with a client. */
+export const FINISH: Record<BudgetRange, string> = { economy: 'Basic finish', standard: 'Standard finish', premium: 'Better finish', luxury: 'Luxury finish' };
+
 /** The heading of a neevv studio project screen. */
-export const ScreenTitle = ({ title, children }: { title: string; children?: React.ReactNode }) => (
+export const ScreenTitle = ({ title, children, side }: { title: string; children?: React.ReactNode; side?: React.ReactNode }) => (
   <div className="border-b border-studio-ink px-4 py-6 md:px-7 md:pb-6 md:pt-7">
-    <h1 className="studio-title">{title}</h1>
-    {children && <div className="mt-2 max-w-[72ch] text-studio-body">{children}</div>}
+    <div className="flex flex-wrap items-center justify-between gap-x-7 gap-y-4">
+      <div className="min-w-0"><h1 className="studio-title break-words">{title}</h1>
+        {children && <div className="mt-2 max-w-[72ch] text-studio-body">{children}</div>}</div>
+      {side}
+    </div>
   </div>
 );
 
@@ -45,7 +51,7 @@ export function LineSelect({ label, wide, options, ...select }: { label: string;
 export const FloorPlans = ({ layout, facing, compact }: { layout: Layout; facing: string; compact?: boolean }) => (
   <div className="flex flex-wrap gap-x-5 gap-y-4">
     {layout.floors.map((f, i) => (
-      <div key={f.floor ?? i} className="min-w-0" style={{ flex: `1 1 ${compact ? 140 : 270}px` }}>
+      <div key={f.floor ?? i} className="min-w-0" style={{ flex: `1 1 ${compact ? 140 : 220}px` }}>
         <p className="mb-1.5 text-[15px] font-semibold">{f.floorLabel.charAt(0) + f.floorLabel.slice(1).toLowerCase()}</p>
         <PlanSketch layout={layout} facing={facing} floorIndex={i} compact={compact} bare />
       </div>

@@ -2,10 +2,11 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { authFetch } from '@/utils/authFetch';
+import { useEdition } from '@/hooks/useEdition';
 
 const GREEN = '#3f6a4c';
-type Pro = { businessName: string; role: string; city: string; tagline: string; phone: string; email: string; logo: string; colour: string };
-const EMPTY: Pro = { businessName: '', role: 'Interior designer', city: '', tagline: '', phone: '', email: '', logo: '', colour: GREEN };
+type Pro = { businessName: string; personName: string; role: string; city: string; tagline: string; phone: string; email: string; logo: string; colour: string };
+const EMPTY: Pro = { businessName: '', personName: '', role: 'Interior designer', city: '', tagline: '', phone: '', email: '', logo: '', colour: GREEN };
 
 const field: React.CSSProperties = { width: '100%', padding: '10px 12px', border: '1px solid #d4d4d0', borderRadius: 8, fontSize: 15, background: '#fff' };
 const label: React.CSSProperties = { display: 'block', fontSize: 13, fontWeight: 600, margin: '14px 0 5px', color: '#333' };
@@ -29,6 +30,8 @@ function shrink(file: File): Promise<string> {
 }
 
 export default function ProBusiness() {
+  const studio = useEdition() === 'architect';
+  const main = studio ? '#3e6084' : GREEN;
   const [p, setP] = useState<Pro>(EMPTY);
   const [roles, setRoles] = useState<string[]>([]);
   const [colours, setColours] = useState<string[]>([GREEN]);
@@ -63,6 +66,11 @@ export default function ProBusiness() {
 
       <label style={label}>Business name</label>
       <input style={field} value={p.businessName} maxLength={60} onChange={e => set('businessName', e.target.value)} placeholder="Example: Sharma Interiors" />
+
+      {studio && <>
+        <label style={label} htmlFor="person-name">Your name (shown with your note to a client)</label>
+        <input id="person-name" style={field} value={p.personName} maxLength={60} onChange={e => set('personName', e.target.value)} />
+      </>}
 
       <label style={label}>What do you do?</label>
       <select style={field} value={p.role} onChange={e => set('role', e.target.value)}>
@@ -101,10 +109,10 @@ export default function ProBusiness() {
         ))}
       </div>
 
-      <button onClick={save} disabled={busy} style={{ marginTop: 22, width: '100%', padding: '12px', background: GREEN, color: '#fff', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
+      <button onClick={save} disabled={busy} style={{ marginTop: 22, width: '100%', padding: '12px', background: main, color: '#fff', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
         {busy ? 'Saving…' : 'Save'}
       </button>
-      {msg && <p role="status" style={{ margin: '10px 0 0', fontSize: 14, color: msg.ok ? GREEN : '#b3261e' }}>{msg.text}</p>}
+      {msg && <p role="status" style={{ margin: '10px 0 0', fontSize: 14, color: msg.ok ? main : '#b3261e' }}>{msg.text}</p>}
     </div>
   );
 }

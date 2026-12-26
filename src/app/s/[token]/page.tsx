@@ -61,6 +61,12 @@ export default async function SharePage({ params }: { params: { token: string } 
               </div>
             ))}
           </dl>
+          {s.note && (
+            <figure className="mt-6 border-l-2 pl-4" style={{ borderColor: colour }}>
+              <blockquote className="whitespace-pre-line text-lg">{s.note}</blockquote>
+              {(s.pro?.personName || s.pro?.businessName) && <figcaption className="mt-1 text-sm text-gray-600">{[s.pro.personName, s.pro.businessName].filter(Boolean).join(', ')}</figcaption>}
+            </figure>
+          )}
         </section>
 
         {planUri && (

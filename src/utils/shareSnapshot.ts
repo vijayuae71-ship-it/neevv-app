@@ -1,6 +1,7 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { renderFloorPlanSVG } from '@/utils/renderFloorPlan';
 import { getPro, type ProProfile } from '@/utils/proProfile';
+import { cleanNote } from '@/utils/clientNote';
 import { validProjectId } from '@/utils/projectAssets';
 
 /**
@@ -8,8 +9,9 @@ import { validProjectId } from '@/utils/projectAssets';
  * It holds no account details, only the project's plan, a cost summary, chosen room pictures and the professional's business card.
  */
 export type ShareSnapshot = {
-  pro: Pick<ProProfile, 'businessName' | 'role' | 'city' | 'tagline' | 'phone' | 'email' | 'logo' | 'colour'> | null;
+  pro: Pick<ProProfile, 'businessName' | 'role' | 'city' | 'tagline' | 'phone' | 'email' | 'logo' | 'colour' | 'personName'> | null;
   title: string;
+  note?: string; // the professional's own words; left out when empty
   facts: { label: string; value: string }[];
   rooms: { name: string; area: string }[];
   planSvg: string; // ground floor plan, shown as an image (never inserted as markup)
@@ -63,8 +65,9 @@ export async function buildSnapshot(userId: string, projectId: string, restyleId
   }
 
   const snap: ShareSnapshot = {
-    pro: pro ? { businessName: pro.businessName, role: pro.role, city: pro.city, tagline: pro.tagline, phone: pro.phone, email: pro.email, logo: pro.logo, colour: pro.colour } : null,
+    pro: pro ? { businessName: pro.businessName, role: pro.role, city: pro.city, tagline: pro.tagline, phone: pro.phone, email: pro.email, logo: pro.logo, colour: pro.colour, personName: pro.personName ?? '' } : null,
     title: String(p.name || 'Home design').slice(0, 80), facts, rooms, planSvg, cost, pictures,
+    ...(cleanNote(p.clientNote) ? { note: cleanNote(p.clientNote) } : {}),
   };
   if (JSON.stringify(snap).length > 900_000) return { error: 'This project is too large to share as a link. Try a smaller one.', status: 413 };
   return { snap };

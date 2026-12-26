@@ -1,11 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { AppStep, BOQ, Layout, ProjectRequirements } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
+import { authFetch } from '@/utils/authFetch';
 import { formatCostRange } from '@/utils/projectEstimate';
 import { downloadBuildingBOQ } from '@/utils/boqExcel';
-import { PlanSketch } from './PlanSketch';
+import { inWords } from '@/utils/layoutFacts';
+import { NOTE_MAX } from '@/utils/clientNote';
+import { FrameAction } from './StudioFrame';
+import { FINISH, FloorPlans, ScreenTitle } from './StudioFields';
 import ShareDialog from './ShareDialog';
 
 const PARTS: [string, string][] = [
@@ -19,69 +23,82 @@ interface Props {
   boq: BOQ;
   projectId: string | null;
   saving: boolean;
-  onSave: () => Promise<void>;
+  /** true once the project, with the latest note, is saved */
+  onSave: () => Promise<boolean>;
   onOpen: (step: AppStep) => void;
+  note: string;
+  onNote: (note: string) => void;
+  /** opens the business details: name, logo and phone */
+  onBusiness: () => void;
 }
 
-/** One screen to talk a client through: the chosen plan, what it costs, and what to hand over. */
-export default function StudioPresent({ layout, requirements: r, boq, projectId, saving, onSave, onOpen }: Props) {
-  const { user, signInWithGoogle } = useAuth();
+/** One screen to talk a client through: the chosen plan, what it costs, and a note to go with it. */
+export default function StudioPresent({ layout, requirements: r, boq, projectId, saving, onSave, onOpen, note, onNote, onBusiness }: Props) {
+  const { user, loading, signInWithGoogle } = useAuth();
   const [sharing, setSharing] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [pro, setPro] = useState<{ businessName?: string; personName?: string; logo?: string } | null>(null);
   const signedIn = !!user && !user.isAnonymous;
-  const name = r.projectName || `${r.plotWidthFt} × ${r.plotDepthFt} ft home`;
-  const floors = layout.numFloors ?? layout.floors.length;
-  const sums = PARTS.map(([id, label]) => [label, boq.lineItems.filter((li) => li.category === id).reduce((s, li) => s + li.amount, 0)] as const).filter(([, n]) => n > 0);
-  const listed = sums.reduce((s, [, n]) => s + n, 0);
+  useEffect(() => {
+    if (!signedIn) { setPro(null); return; }
+    let here = true;
+    authFetch('/api/pro-profile').then((x) => x.json()).then((d) => { if (here) setPro(d.pro ?? null); }).catch(() => undefined);
+    return () => { here = false; };
+  }, [signedIn]);
 
-  async function share() {
-    if (!signedIn) { signInWithGoogle(); return; }
-    await onSave(); // the link shows the saved project, so save the latest first
-    setSharing(true);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { const el = box.current; if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 3}px`; } }, [note]);
+
+  const name = r.projectName || `${r.plotWidthFt} × ${r.plotDepthFt} ft home`;
+  const floors = layout.floors.length, beds = r.bedroomsTotal ?? 0;
+  const sums = PARTS.map(([id, label]) => [label, boq.lineItems.filter((li) => li.category === id).reduce((s, li) => s + li.amount, 0)] as const).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  const listed = sums.reduce((s, [, n]) => s + n, 0);
+  const from = pro?.personName || pro?.businessName;
+
+  async function send() {
+    if (!signedIn) { signInWithGoogle().catch(() => undefined); return; }
+    setSending(true); setFailed(false);
+    const saved = await onSave(); // the link is a copy of the saved project, so the latest is saved first
+    setSending(false);
+    if (saved) setSharing(true); else setFailed(true);
   }
+  const second = 'min-h-12 flex-1 basis-32 border-[1.5px] border-studio-brand px-3 text-base font-semibold hover:text-studio-brand';
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="text-2xl font-bold text-studio-ink">{name}</h1>
-      <p className="mt-1 text-sm text-gray-600">{r.city}. {r.plotWidthFt} × {r.plotDepthFt} ft, {r.facing} facing, {r.bedroomsTotal} bedrooms, {floors === 1 ? 'single storey' : `G+${floors - 1}`}.</p>
-
-      <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <section className="rounded-lg border border-gray-300 bg-white" aria-label="Plan">
-          <div className="p-3"><PlanSketch layout={layout} facing={r.facing} /></div>
-          <div className="grid grid-cols-2 gap-3 border-t border-gray-200 p-3 sm:grid-cols-4">
-            {([['isometric', '3D view'], ['interior', 'Interiors'], ['working', 'Drawings'], ['verification', 'Checks']] as [AppStep, string][]).map(([id, label]) => (
-              <button key={id} className="btn btn-outline" onClick={() => onOpen(id)}>{label}</button>
-            ))}
-          </div>
+    <div className="flex min-h-full flex-col text-[17px] leading-normal">
+      <FrameAction cost={formatCostRange(boq.totalCost)} label={!signedIn ? 'Sign in to send' : sending || saving ? 'Saving…' : 'Send to client'} onClick={send} disabled={loading || sending || saving} />
+      <ScreenTitle title={name} side={pro?.logo
+        ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={pro.logo} alt={pro.businessName ? `${pro.businessName} logo` : 'Your logo'} className="h-[60px] max-w-[132px] object-contain" />
+        : <button type="button" onClick={onBusiness} className="flex h-[60px] w-[132px] items-center justify-center border border-dashed border-studio-body text-sm text-studio-body hover:text-studio-brand">Add your logo</button>}>
+        <p>{r.city}. {r.plotWidthFt} × {r.plotDepthFt} ft, {String(r.facing).toLowerCase()} facing, {beds} bedroom{beds === 1 ? '' : 's'} on {floors === 1 ? 'one floor' : `${inWords(floors)} floors`}.</p>
+      </ScreenTitle>
+      {failed && <p role="alert" className="border-b border-studio-ink px-4 py-3 font-semibold text-[#9E2F22] md:px-7">The project could not be saved, so nothing was sent. Check your connection and try again.</p>}
+      <div className="flex flex-1 flex-col lg:flex-row">
+        <section aria-label="Chosen plan" className="min-w-0 border-b border-studio-ink px-4 py-6 md:px-7 lg:flex-[2.2_1_460px] lg:border-b-0 lg:border-r">
+          <FloorPlans layout={layout} facing={r.facing} />
+          <p className="mt-5 border-t border-studio-line pt-3.5">{layout.builtUpAreaSqFt.toLocaleString('en-IN')} sq ft built-up, {FINISH[r.budget].toLowerCase()}.{r.vastuCompliance && ` Vastu ${layout.vastuScore}%.`}</p>
+          <label className="mt-6 block font-bold">Your note to the client
+            <textarea ref={box} rows={4} maxLength={NOTE_MAX} value={note} onChange={(e) => onNote(e.target.value)} aria-describedby="note-help"
+              className="mt-2 block w-full resize-none rounded-none border-[1.5px] border-studio-ink bg-white px-3.5 py-3 text-lg font-normal leading-normal" />
+          </label>
+          <p id="note-help" className="mt-2 text-[15px] text-studio-body">{!note.trim() ? 'Optional. If you leave it empty, your client sees no note.'
+            : from ? `Your client sees this from ${from}.` : signedIn ? 'Your client sees this with your name and logo, once you add them.' : 'Your client sees this on the page you send.'}
+            {signedIn && note.trim() && !pro?.personName && <> <button type="button" onClick={onBusiness} className="min-h-6 underline underline-offset-4 hover:text-studio-brand">Add your name</button></>}</p>
         </section>
-
-        <section className="rounded-lg border border-gray-300 bg-white" aria-label="Cost">
-          <div className="border-b border-gray-200 px-4 py-4">
-            <div className="text-sm text-gray-600">Estimated cost</div>
-            <div className="text-[28px] font-bold leading-tight text-studio-ink">{formatCostRange(boq.totalCost)}</div>
-            <div className="mt-1 text-sm text-gray-600">{boq.totalBuiltUpAreaSqFt.toLocaleString('en-IN')} sq ft built-up, {r.budget} finish.</div>
-          </div>
-          <table className="w-full text-sm">
-            <caption className="sr-only">Share of the cost by part of the work</caption>
-            <tbody>
-              {sums.map(([label, n]) => (
-                <tr key={label} className="border-b border-gray-100">
-                  <th scope="row" className="px-4 py-2.5 text-left font-normal text-gray-700">{label}</th>
-                  <td className="px-4 py-2.5 text-right font-semibold tabular-nums">{Math.round((n / listed) * 100)}%</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="grid gap-3 p-4">
-            <button className="btn btn-primary" onClick={share} disabled={saving}>{!signedIn ? 'Sign in to share with client' : saving ? 'Saving…' : 'Share with client'}</button>
-            <div className="grid grid-cols-2 gap-3">
-              <button className="btn btn-outline" onClick={() => downloadBuildingBOQ(boq)}>BOQ in Excel</button>
-              <button className="btn btn-outline" onClick={() => onOpen('rates')}>Change rates</button>
-            </div>
-            {sharing && !projectId && <p role="alert" className="text-sm text-red-700">The project could not be saved, so there is nothing to share yet. Please try again.</p>}
+        <section aria-label="Cost" className="flex min-w-0 flex-col px-4 py-6 md:px-7 lg:flex-[1_1_290px]">
+          <h2 className="!text-[17px] font-bold !tracking-normal">What it should cost</h2>
+          <p className="mb-4 mt-1 whitespace-nowrap text-[32px] font-extrabold leading-[1.15] tracking-[-0.03em]">{formatCostRange(boq.totalCost)}</p>
+          <dl className="tabular-nums">
+            {sums.map(([label, n]) => <div key={label} className="flex justify-between gap-3 border-t border-studio-line py-2"><dt>{label}</dt><dd className="font-bold">{Math.round((n / listed) * 100)}%</dd></div>)}
+          </dl>
+          <p className="mb-6 mt-3.5 text-[15px] text-studio-body">A range of 10% either side, from current market prices.</p>
+          <div className="mt-auto flex flex-wrap gap-2.5">
+            <button type="button" className={second} onClick={() => downloadBuildingBOQ(boq)}>BOQ in Excel</button>
+            <button type="button" className={second} onClick={() => onOpen('rates')}>Change rates</button>
           </div>
         </section>
       </div>
-      <p className="mt-4 text-sm text-gray-600">The cost is a range of 10% either side, from current market prices. Every drawing is a draft for your review.</p>
       {sharing && projectId && <ShareDialog projectId={projectId} projectName={name} onClose={() => setSharing(false)} />}
     </div>
   );
