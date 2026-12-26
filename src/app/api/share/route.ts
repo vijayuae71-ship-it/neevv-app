@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
   try {
     const projectId = request.nextUrl.searchParams.get('projectId') ?? '';
     const snap = await getAdminDb().collection('shares').where('ownerId', '==', auth.userId).where('projectId', '==', projectId).where('revoked', '==', false).get();
-    const links = snap.docs.map(d => ({ token: d.id, views: d.data().views ?? 0, createdAt: d.data().createdAt, pictures: d.data().snapshot?.pictures?.length ?? 0 }))
+    const links = snap.docs.map(d => ({ token: d.id, views: d.data().views ?? 0, createdAt: d.data().createdAt, url: `/s/${d.id}`, pictures: d.data().snapshot?.pictures?.length ?? 0 }))
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     return NextResponse.json({ success: true, links });
   } catch (e: any) {
