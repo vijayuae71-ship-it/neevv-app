@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   ArrowRight, ShieldCheck, ChevronLeft, ChevronRight,
-  CheckCircle2, HardHat, Upload, Clock, Play,
+  CheckCircle2, HardHat, Upload, Clock, Play, Menu,
 } from 'lucide-react';
 import { ARCHITECT_COPY, ARCHITECT_CHOOSER_ORDER } from '@/utils/edition';
 import { BRAND_LOGO_URL } from '@/utils/brand';
@@ -142,9 +142,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     { label: 'Upload a drawing', desc: 'Start from your own plan' },
   ];
   const navLinks: [string, string][] = studio
-    ? [['#how-it-works', 'How it works'], ['#control', 'What you control'], ['#questions', 'Questions'], ['https://neevv.in/?role=Homeowner', 'For homeowners']]
+    ? [['#house', 'One house'], ['#notes', 'What you control'], ['#questions', 'Questions']]
     : [['#showcase', 'Showcase'], ['#how-it-works', 'How it works'], ['#deliverables', 'What you get'], ['/blog', 'Blog']];
-  const menuLinks: [string, string][] = studio ? navLinks : [...navLinks, ['https://architects.neevv.in/?role=Architect', 'For architects & interior designers']];
+  const menuLinks: [string, string][] = studio ? [...navLinks, ['https://neevv.in/?role=Homeowner', 'For homeowners']] : [...navLinks, ['https://architects.neevv.in/?role=Architect', 'For architects & interior designers']];
   const openChooser = () => setChooserOpen(true);
   const closeChooser = () => { setChooserOpen(false); setChooserPick(null); };
   const continueChooser = () => {
@@ -206,18 +206,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </div>
       )}
-      {/* HEADER */}
-      <header className="sticky top-0 z-50 backdrop-blur-md bg-sand/90 border-b border-gray-100">
-        <div className={`mx-auto px-5 flex items-center justify-between ${studio ? 'h-16 max-w-[1240px] md:px-6' : 'h-14 max-w-7xl md:px-10'}`}>
+      {/* HEADER: neevv studio has its own, inside the page frame */}
+      {!studio && <header className="sticky top-0 z-50 backdrop-blur-md bg-sand/90 border-b border-gray-100">
+        <div className={`mx-auto px-5 flex items-center justify-between h-14 max-w-7xl md:px-10`}>
           <div className="flex items-center gap-3">
             {logo}
-            {!studio && <div className="h-6 w-px bg-gray-200 hidden 2xl:block" />}
-            {!studio && <span className="text-xs tracking-wide uppercase hidden 2xl:inline whitespace-nowrap" style={{ color: BRAND }}>
+            <div className="h-6 w-px bg-gray-200 hidden 2xl:block" />
+            <span className="text-xs tracking-wide uppercase hidden 2xl:inline whitespace-nowrap" style={{ color: BRAND }}>
               Architecture • Structure • MEP • Interiors
-            </span>}
+            </span>
           </div>
           <div className="flex items-center gap-4">
-            <nav className={`hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium whitespace-nowrap ${studio ? 'text-studio-ink' : 'text-gray-500'}`}>
+            <nav className={`hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium whitespace-nowrap text-gray-500`}>
               {navLinks.map(([href, label]) => <a key={label} href={href} className="hover:text-gray-900 transition-colors">{label}</a>)}
             </nav>
             <button aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="md:hidden h-10 w-10 flex items-center justify-center rounded-lg border border-gray-200 text-gray-700">
@@ -226,15 +226,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button onClick={onDashboardClick} className="whitespace-nowrap text-sm font-semibold px-3 sm:px-4 py-2 rounded-lg border transition-all hover:-translate-y-0.5" style={{ borderColor: BRAND, color: BRAND, background: 'transparent' }}>
               My Projects
             </button>
-            {studio && (
-              <button onClick={openChooser} className="hidden lg:inline-flex whitespace-nowrap text-sm font-semibold px-4 py-2 rounded-lg border text-white" style={{ borderColor: BRAND, backgroundColor: BRAND }}>Start a project</button>
-            )}
           </div>
         </div>
-      </header>
+      </header>}
 
       {menuOpen && (
-        <div className="fixed inset-0 z-[60] bg-sand md:hidden flex flex-col" role="dialog" aria-label="Menu">
+        <div className={`fixed inset-0 z-[60] bg-sand flex flex-col ${studio ? 'lg:hidden' : 'md:hidden'}`} role="dialog" aria-label="Menu">
           <div className="h-14 px-5 flex items-center justify-between border-b border-gray-100">
             {logo}
             <button aria-label="Close menu" onClick={() => setMenuOpen(false)} className="h-10 w-10 flex items-center justify-center rounded-lg border border-gray-200 text-gray-700 text-xl leading-none">×</button>
@@ -251,8 +248,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </div>
       )}
 
-      <main className="flex-1">
-        {studio ? <StudioPage onStart={openChooser} /> : <>
+      {studio && <StudioPage onStart={openChooser} header={
+        <header className="sticky top-0 z-50 flex items-center gap-x-6 border-b border-studio-ink bg-sand px-4 py-1.5 md:min-h-[72px] md:px-7">
+          <span className="mr-auto">{logo}</span>
+          <nav aria-label="On this page" className="hidden items-center gap-x-6 text-[15px] font-medium lg:flex">
+            {navLinks.map(([href, label]) => <a key={label} href={href} className="py-2.5 hover:text-studio-brand">{label}</a>)}
+          </nav>
+          <button type="button" onClick={onDashboardClick} className="min-h-11 whitespace-nowrap text-[15px] font-semibold underline underline-offset-4 hover:text-studio-brand">My projects</button>
+          <button type="button" onClick={openChooser} className="hidden min-h-11 whitespace-nowrap bg-studio-brand px-4 text-[15px] font-semibold text-white hover:bg-studio-ink md:block">Start a project</button>
+          <button type="button" aria-label="Open menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="-mx-2 flex h-11 w-11 items-center justify-center lg:hidden"><Menu size={22} aria-hidden /></button>
+        </header>
+      } />}
+      {!studio && <main className="flex-1">
+
         {/* HERO */}
         <section ref={heroRef} className="relative overflow-hidden md:min-h-[680px] flex flex-col md:flex-row md:items-center bg-sand">
           {/* House image — right side only on desktop, behind text on mobile */}
@@ -524,11 +532,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </Reveal>
           </div>
         </section>
-        </>}
-      </main>
+      </main>}
 
       {/* FOOTER */}
-      <SiteFooter />
+      {!studio && <SiteFooter />}
 
       {/* STICKY MOBILE CTA */}
       <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden transition-transform duration-300" >

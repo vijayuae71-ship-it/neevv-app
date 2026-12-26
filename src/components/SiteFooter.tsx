@@ -21,8 +21,8 @@ export default function SiteFooter() {
         <div className="space-y-2">
           <p className="font-semibold text-gray-900">Explore</p>
           <ul>
-            <li><a href={edition === 'architect' ? '/#control' : '/#showcase'} className="hover:text-gray-900 inline-block py-1.5">{edition === 'architect' ? 'What you control' : 'Showcase'}</a></li>
-            <li><a href="/#how-it-works" className="hover:text-gray-900 inline-block py-1.5">How it works</a></li>
+            <li><a href={edition === 'architect' ? '/#notes' : '/#showcase'} className="hover:text-gray-900 inline-block py-1.5">{edition === 'architect' ? 'What you control' : 'Showcase'}</a></li>
+            <li><a href={edition === 'architect' ? '/#house' : '/#how-it-works'} className="hover:text-gray-900 inline-block py-1.5">{edition === 'architect' ? 'One house' : 'How it works'}</a></li>
             <li><a href="/blog" className="hover:text-gray-900 inline-block py-1.5">Blog</a></li>
             <li><a href="/privacy" className="hover:text-gray-900 inline-block py-1.5">Privacy</a></li>
             <li><a href="/terms" className="hover:text-gray-900 inline-block py-1.5">Terms</a></li>

@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { AppStep, BOQ, Layout, ProjectRequirements } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { authFetch } from '@/utils/authFetch';
-import { formatCostRange } from '@/utils/projectEstimate';
+import { costParts, formatCostRange } from '@/utils/projectEstimate';
 import { downloadBuildingBOQ } from '@/utils/boqExcel';
 import { inWords } from '@/utils/layoutFacts';
 import { NOTE_MAX } from '@/utils/clientNote';
@@ -13,11 +13,6 @@ import { FINISH, FloorPlans, ScreenTitle } from './StudioFields';
 import ShareDialog from './ShareDialog';
 import ClientReplyNote from './ClientReplyNote';
 import type { ProjectReply } from '@/utils/clientReply';
-
-const PARTS: [string, string][] = [
-  ['structural', 'Structure'], ['masonry', 'Masonry and plaster'], ['finishing', 'Finishes'],
-  ['mep', 'Plumbing and electrical'], ['doors_windows', 'Doors and windows'], ['misc', 'Other works'],
-];
 
 interface Props {
   layout: Layout;
@@ -63,8 +58,6 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
 
   const name = r.projectName || `${r.plotWidthFt} × ${r.plotDepthFt} ft home`;
   const floors = layout.floors.length, beds = r.bedroomsTotal ?? 0;
-  const sums = PARTS.map(([id, label]) => [label, boq.lineItems.filter((li) => li.category === id).reduce((s, li) => s + li.amount, 0)] as const).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
-  const listed = sums.reduce((s, [, n]) => s + n, 0);
   const from = pro?.personName || pro?.businessName;
 
   async function send() {
@@ -103,7 +96,7 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
           <h2 className="!text-[17px] font-bold !tracking-normal">What it should cost</h2>
           <p className="mb-4 mt-1 whitespace-nowrap text-[32px] font-extrabold leading-[1.15] tracking-[-0.03em]">{formatCostRange(boq.totalCost)}</p>
           <dl className="tabular-nums">
-            {sums.map(([label, n]) => <div key={label} className="flex justify-between gap-3 border-t border-studio-line py-2"><dt>{label}</dt><dd className="font-bold">{Math.round((n / listed) * 100)}%</dd></div>)}
+            {costParts(boq).map(({ label, percent }) => <div key={label} className="flex justify-between gap-3 border-t border-studio-line py-2"><dt>{label}</dt><dd className="font-bold">{percent}%</dd></div>)}
           </dl>
           <p className="mb-6 mt-3.5 text-[15px] text-studio-body">A range of 10% either side, from current market prices.</p>
           <div className="mt-auto flex flex-wrap gap-2.5">

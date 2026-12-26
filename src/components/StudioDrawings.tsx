@@ -168,7 +168,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
           <div className="px-4 py-6 md:px-7">
             {sheet.id === 'workingPlan' ? (
               <table className="w-full border-collapse text-base tabular-nums">
-                <caption className="pb-2 text-left font-bold">Room sizes</caption>
+                <caption className="pb-2 text-left font-bold">Room sizes in mm, walls included</caption>
                 <thead><tr className="text-studio-body"><th scope="col" className="py-1.5 text-left font-medium">Room</th><th scope="col" className="py-1.5 text-right font-medium">Size</th><th scope="col" className="py-1.5 pl-3 text-right font-medium">m²</th></tr></thead>
                 <tbody>{rooms.map((x) => <tr key={x.id} className="border-t border-studio-line"><td className="py-[7px] pr-2">{x.name}</td><td className="whitespace-nowrap py-[7px] text-right">{x.box.w} × {x.box.h}</td><td className="py-[7px] pl-3 text-right">{x.area.toFixed(1)}</td></tr>)}</tbody>
               </table>

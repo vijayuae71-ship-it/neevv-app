@@ -1,4 +1,4 @@
-import type { Column, CustomRateSheet, Layout, ProjectRequirements } from '../types';
+import type { BOQ, Column, CustomRateSheet, Layout, ProjectRequirements } from '../types';
 import { designStructure, type StructuralDesignResult } from './structuralEngine';
 import { generateBBS, type BBSResult } from './bbsGenerator';
 import { getDefaultCityData } from './indianCityData';
@@ -69,16 +69,29 @@ export function designProject(layout: Layout, req: ProjectRequirements): { struc
  * The cost a layout will show once it is locked, worked out before it is locked.
  * Uses the same engines on a copy, so the plan passed in is not changed. Null when it cannot be costed.
  */
-export function estimateLayoutCost(layout: Layout, req: ProjectRequirements, customRates?: CustomRateSheet | null): number | null {
+export function estimateLayoutBOQ(layout: Layout, req: ProjectRequirements, customRates?: CustomRateSheet | null): BOQ | null {
   try {
     const copy: Layout = { ...layout, floors: layout.floors.map((f) => ({ ...f })), openingsSchedule: layout.openingsSchedule ?? extractOpeningsSchedule(layout) };
     const r = layout.plannerVersion ? requirementsForLayout(req, copy) : req;
     const { structuralResult, bbsResult } = designProject(copy, r);
-    const total = calculateBOQ(copy, customRates?.materials ?? [], r.floors.length, structuralResult, bbsResult, { city: r.city, budget: r.budget, designStyle: r.designStyle }).totalCost;
-    return Number.isFinite(total) && total > 0 ? total : null;
+    const boq = calculateBOQ(copy, customRates?.materials ?? [], r.floors.length, structuralResult, bbsResult, { city: r.city, budget: r.budget, designStyle: r.designStyle });
+    return Number.isFinite(boq.totalCost) && boq.totalCost > 0 ? boq : null;
   } catch {
     return null;
   }
+}
+
+export const estimateLayoutCost = (layout: Layout, req: ProjectRequirements, customRates?: CustomRateSheet | null): number | null => estimateLayoutBOQ(layout, req, customRates)?.totalCost ?? null;
+
+const PARTS: [string, string][] = [
+  ['structural', 'Structure'], ['masonry', 'Masonry and plaster'], ['finishing', 'Finishes'],
+  ['mep', 'Plumbing and electrical'], ['doors_windows', 'Doors and windows'], ['misc', 'Other works'],
+];
+/** Where the money goes, as shares of the listed items, largest first. */
+export function costParts(boq: BOQ): { label: string; percent: number }[] {
+  const sums = PARTS.map(([id, label]) => ({ label, n: boq.lineItems.filter((li) => li.category === id).reduce((s, li) => s + li.amount, 0) })).filter((p) => p.n > 0).sort((a, b) => b.n - a.n);
+  const listed = sums.reduce((s, p) => s + p.n, 0);
+  return sums.map(({ label, n }) => ({ label, percent: Math.round((n / listed) * 100) }));
 }
 
 /** Cost is always shown as a range of 10% either side. */
