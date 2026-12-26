@@ -23,6 +23,9 @@ const { generateVectorDrawing, sheetIndex } = require(path.join(OUT, 'utils/draw
 const { setSheetStyle, sheetLogo, hidden, strokeLines, isWall } = require(path.join(OUT, 'utils/sheetStyle.js'));
 const { sheetToDXF, sheetScale } = require(path.join(OUT, 'utils/vectorExport.js'));
 
+// the sheet as drawn, before lines are cut behind words
+const style = require(path.join(OUT, 'utils/sheetStyle.js')), finish = style.finishSheet; let raw = null; style.finishSheet = (s) => { raw = s; return finish(s); };
+
 let checks = 0, fails = 0;
 const ok = (cond, msg) => { checks++; if (!cond) { fails++; if (fails < 20) console.log('FAIL', msg); } };
 const green = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return g > r + 6 && g > b + 6; };
@@ -33,12 +36,19 @@ const PLANS = ['site_plan', 'working_plan', 'terrace_plan', 'excavation', 'colum
   for (const [w, d, beds, facing] of [[30, 40, 2, 'North'], [30, 50, 3, 'South'], [40, 60, 3, 'East'], [30, 40, 3, 'West'], [60, 40, 4, 'West']]) {
     const base = { projectName: 'Test home', city: 'Bengaluru', state: 'Karnataka', country: 'IN', plotWidthFt: w, plotDepthFt: d, facing, fsi: 1.5, vastuCompliance: true, parkingType: 'Open', budget: 'standard', architecturalStyle: 'contemporary_indian', bedroomsTotal: beds, masterBath: 'attached', floorsPreference: 'auto', floors: [{ floorLabel: 'Ground Floor', bedrooms: beds, halls: 1, kitchens: 1 }] };
     const layout = generateLayoutsDetailed(base).layouts[0]; layout.openingsSchedule = layout.openingsSchedule ?? extractOpeningsSchedule(layout);
-    const req = requirementsForLayout(base, layout), { structuralResult, bbsResult } = designProject(layout, req);
+    const req = requirementsForLayout(base, layout), { structuralResult, bbsResult } = designProject(layout, req, true);
     const st = { ...structuralResult, bbsEntries: bbsResult.entries, bbsSummary: bbsResult.summary };
-    const set = () => sheetIndex(req.floors.length).map((s) => ({ ...s, v: generateVectorDrawing(s.type, layout, req, st, null, s.level ? 'FF' : 'GF') }));
+    const set = () => sheetIndex(req.floors.length).map((s) => ({ ...s, raw: (raw = null), v: generateVectorDrawing(s.type, layout, req, st, null, s.level ? 'FF' : 'GF'), ...(raw && { raw }) }));
     await setSheetStyle(null); const before = JSON.stringify(set());
     await setSheetStyle({ practice: 'Test Architects' }); const sheets = set();
     await setSheetStyle(null); ok(JSON.stringify(set()) === before, `${w}x${d}: neevv.in sheets changed`);
+    { // the steel is counted from the plan, for the studio only
+      const kinds = (r) => Object.fromEntries(r.summary.byMemberType.map((t) => [t.type, t.weightKg])), old = designProject(layout, req).bbsResult, a = kinds(bbsResult), b = kinds(old), stairs = layout.floors.filter((f) => f.rooms.some((x) => x.type === 'staircase')).length;
+      ok(!b['plinth beam'] && a['plinth beam'] > 100, `${w}x${d}: plinth beam steel`); ok(['beam', 'column', 'foundation', 'lintel'].every((m) => a[m] === b[m]) && a.slab <= b.slab, `${w}x${d}: other steel changed`);
+      ok(new Set(bbsResult.entries.filter((e) => e.memberType === 'staircase').map((e) => e.memberId)).size === 2 * stairs, `${w}x${d}: ${stairs} stairs need two flights each`);
+      ok(!bbsResult.entries.some((e) => e.memberType === 'slab' && /stair/i.test(e.memberDescription) && e.floor < req.floors.length - 1), `${w}x${d}: slab bars over the stair opening`);
+      const said = sheets.find((s) => s.type === 'water_tank').v.items.map((i) => i.text).find((t) => /^Sump \d+ L:/.test(t ?? '')), [, L, days] = /^Sump (\d+) L: about (\d+) days?\.$/.exec(said) ?? []; ok(+days >= 1 && +days * 135 <= +L, `${w}x${d}: "${said}"`);
+    }
     for (const s of sheets) {
       const id = `${w}x${d} ${facing} ${s.no}`, items = s.v.items, words = items.filter((i) => i.kind === 'text' && i.text.trim());
       const bad = items.find((i) => i.kind !== 'image' && green(i.color)); ok(!bad, `${id}: green ${bad?.color}`);
@@ -60,6 +70,14 @@ const PLANS = ['site_plan', 'working_plan', 'terrace_plan', 'excavation', 'colum
       if (s.type === 'stp_detail') ok(words.some((t) => /NOT TO SCALE/.test(t.text)), `${id}: the treatment diagram must say it is not to scale`);
       if (s.type === 'site_plan') ok(items.filter((i) => i.kind === 'stroke' && i.color === '#5f7488').length > 12, `${id}: the ground floor is not drawn on the plot`);
       if (!PLANS.includes(s.type)) continue;
+      if (['working_plan', 'electrical', 'plumbing', 'tiling_layout'].includes(s.type)) { // a room name or door tag does not sit on a door swing, pipe or fitting
+        const names = new Set(layout.floors.flatMap((f) => f.rooms.map((x) => x.name.replace(/\s*\(.*?\)\s*/g, '').toUpperCase()))), solid = s.raw.items.map((i, n) => [i, n]).filter(([i]) => i.kind === 'stroke' && i.width > 0.35 && i.color !== '#9aa7ad').flatMap(([i, n]) => strokeLines(i.segs).map((l) => [l, n]));
+        s.raw.items.forEach((t, n) => {
+          if (t.kind !== 'text' || t.x > 1400 || !(names.has(t.text) || /^D\d$/.test(t.text) || t.text === 'DOWN-TAKE FROM OHT')) return;
+          const o = box(t); let under = 0; for (const [l, m] of solid) if (Math.abs(m - n) > 2) for (let i = 1; i < l.length; i++) { const h = hidden(l[i - 1], l[i], o); if (h) under += (h[1] - h[0]) * Math.hypot(l[i].x - l[i - 1].x, l[i].y - l[i - 1].y); }
+          ok(under < 45, `${id}: "${t.text}" sits on ${Math.round(under)} of the drawing`);
+        });
+      }
       if (s.type === 'working_plan') {
         const real = Math.max(...words.filter((t) => /^\d{4,5}$/.test(t.text)).map((t) => +t.text)), { scale: at, mixed } = sheetScale(s.v), L = sheetToDXF(s.v, at).split('\r\n'), lengths = [];
         for (let i = 0; i < L.length - 1; i += 2) if (L[i] === '0' && L[i + 1] === 'LINE') { const v = {}; for (let j = i + 2; L[j] !== '0'; j += 2) v[L[j]] = +L[j + 1]; lengths.push(Math.hypot(v[11] - v[10], v[21] - v[20])); }

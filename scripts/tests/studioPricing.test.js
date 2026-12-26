@@ -26,7 +26,7 @@ for (const city of ['Bengaluru', 'Mumbai', 'Jaipur', 'Smalltown']) for (const bu
   const brief = { city, state: 'Karnataka', country: 'IN', plotWidthFt: w, plotDepthFt: d, facing: 'North', fsi: 1.5, vastuCompliance: true, parkingType: 'Open', budget, architecturalStyle: 'contemporary_indian', bedroomsTotal: beds, masterBath: 'attached', wantsPuja: true, wantsStudy: false, floorsPreference: 'auto', floors: [{ floorLabel: 'Ground Floor', bedrooms: beds, halls: 1, kitchens: 1 }] };
   const layout = generateLayoutsDetailed(brief).layouts[0], req = requirementsForLayout(brief, layout);
   layout.openingsSchedule = layout.openingsSchedule ?? extractOpeningsSchedule(layout); // as the app does when a layout is chosen
-  const { structuralResult: sr, bbsResult: br } = designProject(layout, req);
+  const { structuralResult: sr, bbsResult: br } = designProject(layout, req, true);
   const home = calculateBOQ(layout, [], 1, sr, br, { city, budget });
   ok(home.lineItems.every((l) => l.rate >= 0) && home.pricing.priceYear === undefined, `${t}: homeowner prices carry no year`);
   ok(home.pricing.cityFactor === cityRateFactor(city).factor && home.pricing.specFactor === specFactor(budget).factor, `${t}: homeowner factors as before`);

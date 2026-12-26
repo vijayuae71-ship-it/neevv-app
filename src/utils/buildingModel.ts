@@ -49,6 +49,8 @@ export function waterStorage(layout: Layout): { persons: number; sumpL: number; 
     ohtL: Math.max(1000, Math.ceil((persons * 135) / 500) * 500),
   };
 }
+/** How long the sump lasts, in whole days: the smallest sump holds more than a small family needs. */
+export const sumpDays = (ws: { persons: number; sumpL: number }) => Math.max(1, Math.floor(ws.sumpL / (ws.persons * 135)));
 /** Standard loft tank (vertical cylinder) for a capacity; ≥ 2 tanks above 2000 L. */
 export function ohtTanks(litres: number): { count: number; diaM: number; heightM: number; eachL: number } {
   const sizes = [

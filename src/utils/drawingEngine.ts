@@ -2,7 +2,8 @@
 
 import type { Layout, Room, ProjectRequirements, BOQ, Column, Setbacks, LayoutOpening, RoomInterior, FurnitureItem } from '../types';
 import { planCircuits, circuitDemand, ASSUMED_FOUNDING_DEPTH_M, PARAPET_HEIGHT_MM, ELEC_KINDS, electricalBreakdown, electricalPoints, fixturesFor, fixtureTotals, isNiche, WALL_EXTERNAL_MM, WALL_INTERNAL_MM } from './quantityRules';
-import { RAIL_MM, WALL_FINISHED_INT_MM, wallInsetMm, COMPOUND_WALL_HEIGHT_MM, COMPOUND_WALL_THICKNESS_MM, FLOOR_TO_FLOOR_MM, PLINTH_HEIGHT_MM, STAIR_HEAD_ROOM_MM, floorLevelMm, gateCentreM, gateWidthM, mainDoorCentreM, ohtPlacement, ohtTanks, rainwaterPipes, roofLevelMm, sumpPlacement, sumpSizeM, waterStorage, neighboursOn, openSpans, stairMouth } from './buildingModel';
+import { PLINTH_BEAM } from './bbsGenerator';
+import { RAIL_MM, WALL_FINISHED_INT_MM, wallInsetMm, COMPOUND_WALL_HEIGHT_MM, COMPOUND_WALL_THICKNESS_MM, FLOOR_TO_FLOOR_MM, PLINTH_HEIGHT_MM, STAIR_HEAD_ROOM_MM, floorLevelMm, gateCentreM, gateWidthM, mainDoorCentreM, ohtPlacement, ohtTanks, rainwaterPipes, roofLevelMm, sumpDays, sumpPlacement, sumpSizeM, waterStorage, neighboursOn, openSpans, stairMouth } from './buildingModel';
 import { VectorContext, type VectorSheet } from './vectorCanvas';
 import { officeServices, isOfficeLayout, type ServicePoint } from './officeServices';
 import { getDefaultFurniture, mapRoomTypeToFinish } from './interiorTemplates';
@@ -136,6 +137,7 @@ function compass(k: Context, side: 'front' | 'rear' | 'left' | 'right'): string 
   const all = ['North', 'East', 'South', 'West'];
   return all[(all.indexOf(k.req.facing) + { front: 0, right: 1, rear: 2, left: 3 }[side]) % 4];
 }
+const dayWords = (n: number): string => `${n} day${n === 1 ? '' : 's'}`;
 const finite = (n: unknown, fallback: number): number => typeof n === 'number' && Number.isFinite(n) ? n : fallback;
 const positive = (n: unknown, fallback: number): number => { const x = finite(n, fallback); return x > 0 ? x : fallback; };
 const text = (v: unknown, fallback = ''): string => typeof v === 'string' && v.trim() ? v : fallback;
@@ -213,27 +215,28 @@ function label(c: CanvasRenderingContext2D, value: string, x: number, y: number,
  * Room names, door/window tags and member marks are queued while a sheet is drawn and placed last,
  * each at the first candidate position whose box is clear of everything already lettered on the sheet
  * (dimension text, symbols, schedules, earlier soft labels). Fixed items never move. */
-interface SoftLabel { w: number; h: number; cands: Point[]; draw: (x: number, y: number) => void; optional?: boolean }
+interface LabelForm { w: number; h: number; cands: Point[]; draw: (x: number, y: number) => void }
+interface SoftLabel extends LabelForm { optional?: boolean | 'clear'; /** studio: shorter forms, for when the full label finds no clear spot */ shorter?: LabelForm[] }
 let SOFT: SoftLabel[] | null = null;
 const c0 = () => VECTOR_TARGET as unknown as CanvasRenderingContext2D;
 function textWidth(c: CanvasRenderingContext2D, t: string, size: number, bold = false): number {
   c.save(); c.font = `${bold ? '700 ' : ''}${size * BIG}px Arial, sans-serif`; const w = c.measureText(t).width; c.restore(); return w;
 }
-/** optional: the label is left off (it is named in the sheet's schedule) when no clear spot exists. */
-function soft(w: number, h: number, cands: Point[], draw: (x: number, y: number) => void, optional = false): void {
+/** optional: the label is left off (it is named in the sheet's schedule) when no clear spot exists; 'clear' leaves it off also when it would cover lines. */
+function soft(w: number, h: number, cands: Point[], draw: (x: number, y: number) => void, optional: boolean | 'clear' = false, shorter: LabelForm[] = []): void {
   h *= BIG;
   if (!SOFT) { upright(c0(), cands[0], draw); return; }
   if (VIEW) cands = cands.map(toPage);
   // Labels placed later keep the export tags (legend / room) that were in force when they were queued.
   const v = VECTOR_TARGET as unknown as { legendDepth?: number; roomDepth?: number } | null;
   const tags = { legend: v?.legendDepth ?? 0, rooms: v?.roomDepth ?? 0 };
-  const tagged = (x: number, y: number) => {
+  const tagged = (draw: LabelForm['draw']) => (x: number, y: number) => {
     if (!v) { draw(x, y); return; }
     const L = v.legendDepth, R = v.roomDepth;
     v.legendDepth = tags.legend; v.roomDepth = tags.rooms;
     try { draw(x, y); } finally { v.legendDepth = L; v.roomDepth = R; }
   };
-  SOFT.push({ w, h, cands, draw: tagged, optional });
+  SOFT.push({ w, h, cands, draw: tagged(draw), optional, shorter: shorter.map(o => ({ w: o.w, h: o.h * BIG, cands: VIEW ? o.cands.map(toPage) : o.cands, draw: tagged(o.draw) })) });
 }
 function resolveSoft(): void {
   if (!SOFT) return;
@@ -244,7 +247,7 @@ function resolveSoft(): void {
     return sum + (ox > 0.5 && oy > 0.5 ? ox * oy : 0);
   }, 0);
   // studio: a word also keeps clear of lines, of walls above all
-  const lines = sheetStyle() && VECTOR_TARGET ? VECTOR_TARGET.items.flatMap(i => i.kind === 'stroke' && !i.legend && i.width > 0.35 ? strokeLines(i.segs).map(pts => ({ pts, cost: isWall(i) ? 60 : 3 })) : []) : [];
+  const lines = sheetStyle() && VECTOR_TARGET ? VECTOR_TARGET.items.flatMap(i => i.kind === 'stroke' && !i.legend && i.width > 0.35 ? strokeLines(i.segs).map(pts => ({ pts, cost: isWall(i) ? 60 : i.color === TILE_LINE ? 0.1 : 3 })) : []) : [];
   const crossed = (p: Point, w: number, h: number) => lines.reduce((sum, l) => {
     const o = { cx: p.x, cy: p.y, cos: 1, sin: 0, hw: w / 2, hh: h / 2, r: 0 };
     for (let i = 1; i < l.pts.length; i++) {
@@ -255,17 +258,44 @@ function resolveSoft(): void {
     return sum;
   }, 0);
   for (const q of queue) {
-    let best = q.cands[0], bestScore = Infinity, bestClash = Infinity;
-    for (const p of q.cands) {
-      const clash = overlap({ x0: p.x - q.w / 2, y0: p.y - q.h / 2, x1: p.x + q.w / 2, y1: p.y + q.h / 2 });
-      const sc = clash * (lines.length ? 40 : 1) + (lines.length ? crossed(p, q.w, q.h) : 0);
-      if (sc < bestScore - 1e-6) { best = p; bestScore = sc; bestClash = clash; }
-      if (sc === 0) break;
+    let form: LabelForm = q, best = q.cands[0], bestScore = Infinity, bestClash = Infinity;
+    for (const [n, f] of [q, ...(q.shorter ?? [])].entries()) {
+      if (bestScore <= n * SHORTER_COST) break;
+      for (const p of f.cands) {
+        const clash = overlap({ x0: p.x - f.w / 2, y0: p.y - f.h / 2, x1: p.x + f.w / 2, y1: p.y + f.h / 2 });
+        const sc = clash * (lines.length ? 40 : 1) + (lines.length ? crossed(p, f.w, f.h) : 0) + n * SHORTER_COST;
+        if (sc < bestScore - 1e-6) { form = f; best = p; bestScore = sc; bestClash = clash; }
+        if (sc <= n * SHORTER_COST) break;
+      }
     }
-    if (bestClash > 0 && q.optional) continue;
-    q.draw(best.x, best.y);
-    boxes.push({ x0: best.x - q.w / 2, y0: best.y - q.h / 2, x1: best.x + q.w / 2, y1: best.y + q.h / 2 });
+    if (q.optional && (bestClash > 0 || (q.optional === 'clear' && bestScore > 30))) continue;
+    form.draw(best.x, best.y);
+    boxes.push({ x0: best.x - form.w / 2, y0: best.y - form.h / 2, x1: best.x + form.w / 2, y1: best.y + form.h / 2 });
   }
+}
+/** What a shorter form of a label costs, against 3 for each pixel of line that a label covers. */
+const SHORTER_COST = 3;
+const TILE_LINE = '#9aa7ad';
+/** Every spot inside a rectangle for a label of w × h, the nearest to a point first. */
+function spots(q: Bounds, w: number, h: number, from: Point, n = 20, gap = 2): Point[] {
+  const mx = (q.w - w) / 2 - gap, my = (q.h - h) / 2 - gap, out: Point[] = []; if (mx < 0 || my < 0) return out;
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) out.push({ x: q.x + q.w / 2 + mx * (2 * i / n - 1), y: q.y + q.h / 2 + my * (2 * j / n - 1) });
+  return out.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y));
+}
+/** A name on one line and on two, at the sizes given: the forms that fit in a rectangle. */
+function nameForms(c: CanvasRenderingContext2D, q: Bounds, name: string, sizes: number[], color: string, from: Point, sub: string[] = []): LabelForm[] {
+  const words = name.split(' '), out: LabelForm[] = [];
+  const cuts = [[name], ...(words.length > 1 ? [[words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')]] : [])];
+  for (const size of sizes) for (const ls of cuts) for (const below of sub.length ? [sub, []] : [[]]) {
+    const w = Math.max(...ls.map(l => textWidth(c, l, size, true)), ...below.map(l => textWidth(c, l, size * 0.8))), lh = size + 3, sh = size * 0.8 + 3, h = ls.length * lh + below.length * sh;
+    const cands = spots(q, w, h * BIG, from); if (!cands.length) continue;
+    out.push({ w, h, cands, draw: (x, y) => {
+      let t = y - h * BIG / 2 + lh * BIG / 2;
+      for (const l of ls) { label(c, l, x, t, size, 'center', color, true); t += lh * BIG; }
+      for (const l of below) { label(c, l, x, t - 1, size * 0.8, 'center', COLORS.dim); t += sh * BIG; }
+    } });
+  }
+  return out;
 }
 /** Candidate points around (x, y) in rings of the given steps (first: the point itself). */
 function ringCands(x: number, y: number, sx: number, sy: number, rings = 3): Point[] {
@@ -863,6 +893,7 @@ function openingTag(k: Context, o: OpeningPlacement): void {
   for (const t of [18, -18, 34, -34]) cands.push({ x: p.x + along1.x * t, y: p.y + along1.y * t });
   for (const t of [20, -20]) for (const u of [0, 18, -18]) cands.push({ x: p.x + acrossDir.x * t + along1.x * u, y: p.y + acrossDir.y * t + along1.y * u });
   if (sheetStyle()) for (const t of [30, -30, 44, -44, 60, -60]) for (const u of [0, 24, -24, 44, -44]) cands.push({ x: p.x + acrossDir.x * t + along1.x * u, y: p.y + acrossDir.y * t + along1.y * u });
+  if (sheetStyle() && o.source.type === 'door') cands.push(...ringCands(p.x, p.y, 8, 8, 8));
   soft(32 * BIG, 18, cands, draw);
 }
 /** Room label fitted inside the clear rectangle: NAME / clear size / area (/ FFL). Never crosses a wall. */
@@ -892,7 +923,8 @@ function roomLabelInner(k: Context, r: ModelRoom, opts: { area?: boolean; ffl?: 
     const bw0 = Math.max(...lines.map(l => textWidth(c, l, size, true))), bh0 = lines.length * (size * BIG + 2);
     const at0 = (cx: number, cy: number) => ({ x: cx, y: cy });
     const cands = [at0(q.x + 6 + bw0 / 2, q.y + 5 + bh0 / 2), at0(q.x + q.w - 6 - bw0 / 2, q.y + 5 + bh0 / 2), at0(q.x + 6 + bw0 / 2, q.y + q.h - 5 - bh0 / 2), at0(q.x + q.w - 6 - bw0 / 2, q.y + q.h - 5 - bh0 / 2), at0(q.x + q.w / 2, q.y + q.h / 2)];
-    soft(bw0, bh0, cands, (cx, cy) => lines.forEach((l, i) => label(c, l, cx - bw0 / 2, cy - bh0 / 2 + (size * BIG + 2) / 2 + i * (size * BIG + 2), size, 'left', opts.color ?? COLORS.dim, true)), true);
+    const more = sheetStyle() ? nameForms(c, q, lines.join(' '), [size, 10, 9].filter((z, i, a) => z <= size && a.indexOf(z) === i), opts.color ?? COLORS.dim, cands[0]) : [];
+    soft(bw0, bh0, cands, (cx, cy) => lines.forEach((l, i) => label(c, l, cx - bw0 / 2, cy - bh0 / 2 + (size * BIG + 2) / 2 + i * (size * BIG + 2), size, 'left', opts.color ?? COLORS.dim, true)), true, more);
     return;
   }
   const sub: string[] = [];
@@ -918,7 +950,7 @@ function roomLabelInner(k: Context, r: ModelRoom, opts: { area?: boolean; ffl?: 
     cands.push(...all.sort((a, b2) => Math.hypot(a.x - cx0, a.y - cy0) - Math.hypot(b2.x - cx0, b2.y - cy0)));
   }
   for (const f of [0.5, 1]) for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) cands.push({ x: cx0 + dx * mx * f, y: cy0 + dy * my * f });
-  soft(bw, total, cands, draw);
+  soft(bw, total, cands, draw, false, sheetStyle() ? nameForms(c, q, lines.join(' '), [size, size - 1.5].filter(z => z >= 8 || z === size), opts.color ?? COLORS.text, { x: cx0, y: cy0 }, sub.slice(0, 1)) : []);
 }
 /** Dimension string with labels taken from model millimetres, so the parts always add up to the total. */
 function dimMm(k: Context, pts: number[], axis: 'x' | 'y', fixedPx: number, offsetPx: number, tier: string): void {
@@ -1110,7 +1142,9 @@ function stairPlanSymbol(k: Context, r: ModelRoom): void {
   arrow(c, a2.x, a2.y, a3.x, a3.y, COLORS.wall, 9);
   circle(c, a0.x, a0.y, 3, COLORS.wall, COLORS.wall);
   const tag = P(lStart - run - 60 > 0 ? (lStart - run) / 2 : lStart - run + 200, Wd / 2);
-  label(c, k.level === 0 ? 'UP' : 'UP / DN', tag.x, tag.y, 11, 'center', COLORS.text, true);
+  const up = k.level === 0 ? 'UP' : 'UP / DN';
+  if (sheetStyle()) { const w = textWidth(c, up, 11, true); soft(w, 13, [...ringCands(tag.x, tag.y, 7, 7, 3), ...ringCands(a0.x, a0.y, 8, 8, 5)], (x, y) => label(c, up, x, y, 11, 'center', COLORS.text, true)); }
+  else label(c, up, tag.x, tag.y, 11, 'center', COLORS.text, true);
 }
 /** Plan sheet frame: largest preferred scale that leaves room for the dimension tiers (more on the front/left). */
 function planFrame(k: Context): void {
@@ -1421,6 +1455,7 @@ function columnLayout(k: Context): void {
     `PCC ${round(pads[0]?.pcc ?? 150)} mm under ${t === 'raft' ? 'the raft' : 'all pads'}; cover 50 mm.`,
     `Founding ${fmtLvl(-ASSUMED_FOUNDING_DEPTH_M * 1000)} (ASSUMED — soil test).`,
     `Plinth beams on all grid lines; ${concrete(k)} / ${steel(k)}.`,
+    ...(sheetStyle() ? [`Plinth beams ${PLINTH_BEAM.widthMm} × ${PLINTH_BEAM.depthMm}: ${PLINTH_BEAM.bars}-${PLINTH_BEAM.barDiaMm} top and bottom, Ø${PLINTH_BEAM.stirrupDiaMm} @ ${PLINTH_BEAM.stirrupSpacingMm}.`] : []),
     `Details: ${sheetNumber('footing_detail', 0)}; excavation: ${sheetNumber('excavation', 0)}.`,
   ]);
   viewTitle(k, 'FOUNDATION & COLUMN LAYOUT', 80, 130);
@@ -2222,6 +2257,8 @@ function floorLevelTag(k: Context, value: string): void {
   const c = k.c, r = selected(k).filter(v => !isNiche(v.source) && v.source.type !== 'staircase').sort((a, b) => b.w * b.d - a.w * a.d)[0]; if (!r) return;
   const q = box(k, clearRect(k, r)), w = 26 + textWidth(c, `FFL ${value}`, 12, true), cands: Point[] = [];
   for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) cands.push({ x: q.x + w / 2 + 6 + (q.w - w - 12) * i / 10, y: q.y + 16 + (q.h - 32) * j / 10 });
+  const fits = fittings(k, k.level).filter(f => f.room === r).map(f => box(k, f.b)), open = cands.filter(p => !fits.some(b => overlaps({ x: p.x - w / 2 - 3, y: p.y - 11, w: w + 6, h: 22 }, b)));
+  if (open.length) cands.splice(0, cands.length, ...open);
   cands.sort((a, b) => Math.hypot(a.x - q.x - q.w * 0.5, a.y - q.y - q.h * 0.3) - Math.hypot(b.x - q.x - q.w * 0.5, b.y - q.y - q.h * 0.3));
   soft(w + 6, 22, cands, (x, y) => {
     const cx = x - w / 2 + 9; circle(c, cx, y, 8, '#fff', COLORS.wall, PEN.thin);
@@ -2882,7 +2919,7 @@ function studioTanks(k: Context): void {
   // plan of the sump
   const py = Y(bot + 100) + 105, room = 1400 - py, d2 = fitDen(L + 2 * wall, W + 2 * wall, 760, room - 95, [20, 25, 50, 100]), q = PX_PER_PAPER_MM / d2, qx = 170, qy = py + 45; detailHead(k, 'SUMP, PLAN', 70, py, d2); openConcrete(c, { x: qx, y: qy, w: (L + 2 * wall) * q, h: (W + 2 * wall) * q }); drawRect(c, qx + wall * q, qy + wall * q, L * q, W * q, { fill: '#dbe8f3', stroke: COLORS.wall, weight: PEN.cut }); { const b = { x: qx + (wall + mx) * q, y: qy + wall * q + 60 * q, w: mh * q, h: mh * q }; drawRect(c, b.x, b.y, b.w, b.h, { stroke: COLORS.wall, weight: PEN.thin, dash: [6, 4] }); label(c, 'MANHOLE', b.x + b.w / 2, b.y + b.h / 2, 11, 'center', COLORS.dim); }
   drawDimensionChain(c, [0, wall, wall + L, 2 * wall + L].map(v => qx + v * q), qy + (W + 2 * wall) * q, 24, 'horizontal', q); drawDimensionChain(c, [0, wall, wall + W, 2 * wall + W].map(v => qy + v * q), qx, -24, 'vertical', q);
-  legend(c, 760, py + 40, 'DESIGN BASIS', [`About ${ws.persons} persons at 135 litres a day.`, `Sump ${ws.sumpL} L: one and a half days.`, `Overhead ${ws.ohtL} L: one day.`, `Water depth ${ss.waterDepth} m, 300 mm air above.`, 'Tank walls and steel shown are typical.', 'An engineer must design them.']);
+  legend(c, 760, py + 40, 'DESIGN BASIS', [`About ${ws.persons} persons at 135 litres a day.`, `Sump ${ws.sumpL} L: about ${dayWords(sumpDays(ws))}.`, `Overhead ${ws.ohtL} L: at least one day.`, `Water depth ${ss.waterDepth} m, 300 mm air above.`, 'Tank walls and steel shown are typical.', 'An engineer must design them.']);
   // ── the overhead tank: a ready-made tank on a stand, as in the BOQ and on the roof plan
   const D = tk.diaM * 1000, Ht = tk.heightM * 1000, S = 0.25, tx = 1690, slabY = 860, bY = slabY - 300 * S, tY = bY - Ht * S, r = D * S / 2; detailHead(k, 'OVERHEAD TANK ON ITS STAND', 1400, 140, 20);
   openConcrete(c, { x: 1440, y: slabY, w: 500, h: 150 * S }); breakMark(c, 1440, slabY - 12, 150 * S + 24, true); breakMark(c, 1940, slabY - 12, 150 * S + 24, true); drawRect(c, 1440, slabY - 50 * S, 500, 50 * S, { fill: '#fff', stroke: COLORS.wall, weight: PEN.thin });
@@ -2993,7 +3030,7 @@ function siteGround(k: Context, gateC: number, gateW: number): void {
 /** Site plan: the ground floor cut at window height, with the porch and its steps. */
 function siteHouse(k: Context): void {
   const c = k.c, keep = k.level; k.level = 0; drawPlanWalls(k, 'solid'); c.save(); c.globalAlpha = 0.8; for (const f of fittings(k, 0)) drawFitting(k, f, 0.4); c.restore(); for (const o of k.g.openings.filter(v => v.floor === 0)) planOpening(c, k, o);
-  for (const r of selected(k)) { if (isNiche(r.source)) continue; const q = box(k, clearRect(k, r)), t = r.source.name.replace(/\s*\(.*?\)\s*/g, '').toUpperCase(), size = [11, 10, 9].find(z => textWidth(c, t, z, true) < q.w - 6); if (r.source.type === 'staircase') { for (let i = 1; i < 9; i++) q.w > q.h ? drawLine(c, q.x + q.w * i / 9, q.y, q.x + q.w * i / 9, q.y + q.h, 0.5, ART.line) : drawLine(c, q.x, q.y + q.h * i / 9, q.x + q.w, q.y + q.h * i / 9, 0.5, ART.line); } if (!size) continue; const w = textWidth(c, t, size, true), cand = ringCands(q.x + q.w / 2, q.y + q.h / 2, 12, 11, 6).filter(p => p.x - w / 2 > q.x && p.x + w / 2 < q.x + q.w && p.y - 7 > q.y && p.y + 7 < q.y + q.h); soft(w, 12, cand.length ? cand : [{ x: q.x + q.w / 2, y: q.y + q.h / 2 }], (x, y) => label(c, t, x, y, size, 'center', COLORS.text, true)); }
+  for (const r of selected(k)) { if (isNiche(r.source)) continue; const q = box(k, clearRect(k, r)), t = r.source.name.replace(/\s*\(.*?\)\s*/g, '').toUpperCase(), size = [11, 10, 9].find(z => textWidth(c, t, z, true) < q.w - 6); if (r.source.type === 'staircase') { for (let i = 1; i < 9; i++) q.w > q.h ? drawLine(c, q.x + q.w * i / 9, q.y, q.x + q.w * i / 9, q.y + q.h, 0.5, ART.line) : drawLine(c, q.x, q.y + q.h * i / 9, q.x + q.w, q.y + q.h * i / 9, 0.5, ART.line); } if (!size) continue; const w = textWidth(c, t, size, true), cand = ringCands(q.x + q.w / 2, q.y + q.h / 2, 12, 11, 6).filter(p => p.x - w / 2 > q.x && p.x + w / 2 < q.x + q.w && p.y - 7 > q.y && p.y + 7 < q.y + q.h); soft(w, 12, cand.length ? cand : [{ x: q.x + q.w / 2, y: q.y + q.h / 2 }], (x, y) => label(c, t, x, y, size, 'center', COLORS.text, true), false, sheetStyle() ? nameForms(c, q, t, [size, 9].filter((z, i, l) => l.indexOf(z) === i), COLORS.text, { x: q.x + q.w / 2, y: q.y + q.h / 2 }) : []); }
   const p = porch(k); if (p) { const b = k.g.building; for (let i = p.steps; i >= 0; i--) { const e = i * 300, q = box(k, { x: p.x0 + (i ? 100 : 0), y: b.y - p.depth - e, w: p.x1 - p.x0 - (i ? 200 : 0), h: p.depth + e }); drawRect(c, q.x, q.y, q.w, q.h, { fill: '#fff', stroke: COLORS.wall, weight: PEN.thin }); } }
   k.level = keep;
 }
@@ -4259,7 +4296,8 @@ function plumbing(k: Context): void {
     soft(24, 12, ringCands(p.x + dx * 22, p.y - 12, 14, 14, 2), (lx, ly) => label(c, 'RWP', lx, ly, 10, 'center', SVC.water));
   }
   circle(c, down.x, down.y, 10, SVC.water, SVC.water);
-  label(c, 'DOWN-TAKE FROM OHT', down.x + 14, down.y - 12, 11, 'left', SVC.water, true);
+  if (sheetStyle()) { const w = textWidth(c, 'DOWN-TAKE FROM OHT', 11, true); soft(w, 13, [...ringCands(down.x + 14 + w / 2, down.y - 14, 12, 12, 4), ...ringCands(down.x - 14 - w / 2, down.y - 14, 12, 12, 4)], (x, y) => label(c, 'DOWN-TAKE FROM OHT', x, y, 11, 'center', SVC.water, true)); }
+  else label(c, 'DOWN-TAKE FROM OHT', down.x + 14, down.y - 12, 11, 'left', SVC.water, true);
   rowsOut.push(['TOTAL ' + (k.level === 0 ? 'GF' : 'FF'), `${tot.ewc}`, `${tot.basin}`, `${tot.shower}`, `${tot.sink + tot.purifier + tot.washer}`, `${tot.floorTrap}`, `${tot.points}`]);
   const whole = fixtureTotals(k.layout.floors.flatMap(f => f.rooms));
   rowsOut.push(['WHOLE HOUSE (= BOQ)', `${whole.ewc}`, `${whole.basin}`, `${whole.shower}`, `${whole.sink + whole.purifier + whole.washer}`, `${whole.floorTrap}`, `${whole.points}`]);
@@ -4299,7 +4337,7 @@ function tiling(k: Context): void {
     if (cat) t[cat] += area;
     drawRect(c, q.x, q.y, q.w, q.h, { fill, stroke: COLORS.wall, weight: PEN.medium });
     if (tile) {
-      c.save(); c.beginPath(); c.rect(q.x, q.y, q.w, q.h); c.clip(); c.strokeStyle = '#9aa7ad'; c.lineWidth = 0.6;
+      c.save(); c.beginPath(); c.rect(q.x, q.y, q.w, q.h); c.clip(); c.strokeStyle = TILE_LINE; c.lineWidth = 0.6;
       const s = tile * k.scale;
       const from = (len: number) => { if (!sheetStyle()) return s; const rem = len % s; return rem < 1 ? s : rem / 2 >= s / 4 ? rem / 2 : (rem + s) / 2; }; // equal cuts at both walls
       for (let x = q.x + from(q.w); x < q.x + q.w; x += s) { c.beginPath(); c.moveTo(x, q.y); c.lineTo(x, q.y + q.h); c.stroke(); }
@@ -4320,10 +4358,12 @@ function tiling(k: Context): void {
       const strip = (sd: Side) => { if (sd === 'front') c.fillRect(q.x, q.y, q.w, cd); else if (sd === 'rear') c.fillRect(q.x, q.y + q.h - cd, q.w, cd); else if (sd === 'left') c.fillRect(q.x, q.y, cd, q.h); else c.fillRect(q.x + q.w - cd, q.y, cd, q.h); };
       c.save(); c.fillStyle = '#c9c2b6'; c.globalAlpha = 0.85; strip(long); strip(short); c.restore();
       const two = BIG > 1 ? ['GRANITE COUNTER', '+ DADO 600'] : ['GRANITE COUNTER + DADO 600'];
-      two.forEach((l, i) => label(c, l, q.x + q.w / 2, q.y + q.h / 2 + (BIG > 1 ? 47 - 17 * i : 22), 10, 'center', COLORS.dim, true));
+      if (sheetStyle()) { const [first, ...rest] = nameForms(c, q, 'GRANITE COUNTER + DADO 600', [10, 9], COLORS.dim, { x: q.x + q.w / 2, y: q.y + q.h / 2 }); if (first) soft(first.w, first.h, first.cands, first.draw, true, rest); }
+      else two.forEach((l, i) => label(c, l, q.x + q.w / 2, q.y + q.h / 2 + (BIG > 1 ? 47 - 17 * i : 22), 10, 'center', COLORS.dim, true));
     }
     roomLabel(k, r, { corner: true, color: COLORS.text });
-    { c.save(); c.font = '10px Arial, sans-serif'; const fw2 = c.measureText(finish).width; c.restore(); if (fw2 * BIG < q.w - 10) label(c, finish, q.x + q.w / 2, q.y + q.h - 12, 10, 'center', COLORS.dim); }
+    if (sheetStyle()) { const w = textWidth(c, finish, 10); soft(w, 12, spots(q, w, 12 * BIG, { x: q.x + q.w / 2, y: q.y + q.h }), (x, y) => label(c, finish, x, y, 10, 'center', COLORS.dim), 'clear'); }
+    else { c.save(); c.font = '10px Arial, sans-serif'; const fw2 = c.measureText(finish).width; c.restore(); if (fw2 * BIG < q.w - 10) label(c, finish, q.x + q.w / 2, q.y + q.h - 12, 10, 'center', COLORS.dim); }
     rowsOut.push([r.source.name, finish, area.toFixed(2), wall ? wall.toFixed(2) : dado ? dado.toFixed(2) : '–']);
   }
   for (const o of k.g.openings.filter(v => v.floor === k.level)) planOpening(c, k, o);
