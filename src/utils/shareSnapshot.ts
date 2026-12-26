@@ -4,7 +4,7 @@ import { getPro, type ProProfile } from '@/utils/proProfile';
 import { cityToday, studioProjectName } from '@/utils/projectName';
 import { cleanNote } from '@/utils/clientNote';
 import { validProjectId } from '@/utils/projectAssets';
-import type { BudgetRange, Layout } from '@/types';
+import type { BOQ, BudgetRange, Layout, ProjectRequirements } from '@/types';
 
 /**
  * What a client sees on a share link: a frozen copy made when the link is created.
@@ -35,7 +35,7 @@ export const STYLE_NAME: Record<string, string> = {
 };
 const CAT: Record<string, string> = { structural: 'Structure', masonry: 'Walls and masonry', finishing: 'Finishes', mep: 'Plumbing and electrical', doors_windows: 'Doors and windows', misc: 'Other' };
 
-export async function buildSnapshot(userId: string, projectId: string, restyleIds: string[], studio = false): Promise<{ error: string; status: number } | { snap: ShareSnapshot }> {
+export async function buildSnapshot(userId: string, projectId: string, restyleIds: string[], studio = false): Promise<{ error: string; status: number } | { snap: ShareSnapshot; project: { layout: Layout; requirements: ProjectRequirements; boq: BOQ | null } }> {
   if (!validProjectId(projectId)) return { error: 'That project was not found.', status: 404 };
   const db = getAdminDb();
   const doc = await db.collection('projects').doc(projectId).get();
@@ -82,5 +82,5 @@ export async function buildSnapshot(userId: string, projectId: string, restyleId
     ...(cleanNote(p.clientNote) ? { note: cleanNote(p.clientNote) } : {}),
   };
   if (JSON.stringify(snap).length > 900_000) return { error: 'This project is too large to share as a link. Try a smaller one.', status: 413 };
-  return { snap };
+  return { snap, project: { layout, requirements: req, boq: p.boq ?? null } };
 }

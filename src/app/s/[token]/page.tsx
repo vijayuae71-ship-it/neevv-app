@@ -5,17 +5,25 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import type { ShareSnapshot } from '@/utils/shareSnapshot';
 import type { ClientReply } from '@/utils/clientReply';
 import ShareCompare from '@/components/ShareCompare';
-import StudioClientPage from '@/components/StudioClientPage';
+import StudioClientPage, { type ClientVersion } from '@/components/StudioClientPage';
+import type { SealedSignoff } from '@/utils/signoff';
+import { sealedSignoff, sharesOf, versionsFrom } from '@/utils/versionStore';
 
 export const dynamic = 'force-dynamic';
 
-type Loaded = { gone: boolean; snapshot: ShareSnapshot; reply: ClientReply | null };
+type Loaded = { gone: boolean; snapshot: ShareSnapshot; reply: ClientReply | null; version: ClientVersion | null; signoff: SealedSignoff | null };
 /** Read once for the page and its title. A link that was stopped keeps only its look. */
 const load = cache(async (token: string): Promise<Loaded | null> => {
   if (!/^[A-Za-z0-9_-]{16,32}$/.test(token)) return null;
   try {
     const d = (await getAdminDb().collection('shares').doc(token).get()).data();
-    return d ? { gone: !!d.revoked, snapshot: d.snapshot, reply: d.reply ?? null } : null;
+    if (!d) return null;
+    let version: ClientVersion | null = null;
+    if (d.snapshot?.studio && !d.revoked) {
+      const all = versionsFrom((await sharesOf(d.ownerId, d.projectId).get()).docs), own = all.find((v) => v.token === token)!;
+      version = { no: own.no, at: own.at, request: own.request, changes: own.changes, others: all.filter((v) => v.live && v.token !== token).map((v) => ({ no: v.no, at: v.at, token: v.token })) };
+    }
+    return { gone: !!d.revoked, snapshot: d.snapshot, reply: d.reply ?? null, version, signoff: version ? sealedSignoff(d) : null };
   } catch { return null; }
 });
 
@@ -34,7 +42,7 @@ export default async function SharePage({ params }: { params: { token: string } 
   const d = await load(params.token);
   const s = d && !d.gone ? d.snapshot : null;
   if (s) getAdminDb().collection('shares').doc(params.token).update({ views: FieldValue.increment(1), lastViewedAt: new Date().toISOString() }).catch(() => undefined);
-  if (s?.studio) return <StudioClientPage token={params.token} snapshot={{ ...s, studio: s.studio, planSvg: '', rooms: [] }} reply={d!.reply} />;
+  if (s?.studio && d?.version) return <StudioClientPage key={params.token} version={d.version} token={params.token} snapshot={{ ...s, studio: s.studio, planSvg: '', rooms: [] }} reply={d.reply} signoff={d.signoff} />;
   if (!s) {
     const studio = !!d?.snapshot?.studio;
     return (

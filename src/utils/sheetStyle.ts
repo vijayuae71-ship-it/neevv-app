@@ -3,9 +3,10 @@
  * as on the Layouts screen, and no line through a word. neevv.in never sets a style, so its sheets are untouched.
  */
 import type { DrawItem, ImageItem, Pt, Seg, TextItem, VectorSheet, VItem } from './vectorCanvas';
+import type { SheetVersion } from './versions';
 import { BRAND_LOGO_BASE64 } from './brand';
 
-export interface SheetStyle { practice?: string; /** the architect's logo, a small PNG or JPG data image */ logo?: string }
+export interface SheetStyle { practice?: string; /** the architect's logo, a small PNG or JPG data image */ logo?: string; /** the version these sheets belong to */ version?: SheetVersion | null }
 const LOGO_RATIO = 200 / 69;
 let style: SheetStyle | null = null, ratio = LOGO_RATIO, picture: HTMLImageElement | null = null;
 

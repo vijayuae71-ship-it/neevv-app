@@ -47,10 +47,12 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
   }, [signedIn]);
 
   const [reply, setReply] = useState<ProjectReply | null>(null);
+  const [count, setCount] = useState(0); // versions sent so far
   useEffect(() => {
-    if (!signedIn || !projectId) { setReply(null); return; }
+    if (!signedIn || !projectId) { setReply(null); setCount(0); return; }
     if (sharing) return; // read again when the links box closes
     let here = true;
+    authFetch(`/api/share?projectId=${encodeURIComponent(projectId)}&versions=1`).then((x) => x.json()).then((d) => { if (here) setCount(d.versions?.length ?? 0); }).catch(() => undefined);
     authFetch('/api/share?replies=1').then((x) => x.json()).then((d) => { if (here && d.replies) setReply(d.replies.find((q: ProjectReply) => q.projectId === projectId) ?? null); }).catch(() => undefined);
     return () => { here = false; };
   }, [signedIn, projectId, sharing]);
@@ -79,7 +81,12 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
         : <button type="button" onClick={onBusiness} className="flex h-[60px] w-[132px] items-center justify-center border border-dashed border-studio-body text-sm text-studio-body hover:text-studio-brand">Add your logo</button>}>
         <p>{cityToday(r.city)}. {r.plotWidthFt} × {r.plotDepthFt} ft, {String(r.facing).toLowerCase()} facing, {beds} bedroom{beds === 1 ? '' : 's'} on {floors === 1 ? 'one floor' : `${inWords(floors)} floors`}.</p>
       </ScreenTitle>
-      {reply && <ClientReplyNote reply={reply} className="border-b border-studio-ink px-4 py-4 md:px-7" />}
+      {(reply || count > 0) && (
+        <div className="border-b border-studio-ink px-4 py-4 md:px-7">
+          {reply && <ClientReplyNote reply={reply} />}
+          {count > 0 && <button type="button" onClick={send} disabled={sending || saving} className="min-h-11 font-semibold underline underline-offset-4 hover:text-studio-brand">{count === 1 ? 'See version 1' : `See all ${count} versions`}</button>}
+        </div>
+      )}
       {failed && <p role="alert" className="border-b border-studio-ink px-4 py-3 font-semibold text-[#9E2F22] md:px-7">The project could not be saved, so nothing was sent. Check your connection and try again.</p>}
       <div className="flex flex-1 flex-col lg:flex-row">
         <section aria-label="Chosen plan" className="min-w-0 border-b border-studio-ink px-4 py-6 md:px-7 lg:flex-[2.2_1_460px] lg:border-b-0 lg:border-r">
@@ -92,7 +99,7 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
           <p id="note-help" className="mt-2 text-[15px] text-studio-body">{!note.trim() ? 'Optional. If you leave it empty, your client sees no note.'
             : from ? `Your client sees this from ${from}.` : signedIn ? 'Your client sees this with your name and logo, once you add them.' : 'Your client sees this on the page you send.'}
             {signedIn && note.trim() && !pro?.personName && <> <button type="button" onClick={onBusiness} className="min-h-6 underline underline-offset-4 hover:text-studio-brand">Add your name</button></>}</p>
-          {note.trim() && <p className="mt-1 text-[15px] text-studio-body">Changed the note after sending? Send a new link.</p>}
+          {note.trim() && <p className="mt-1 text-[15px] text-studio-body">Changed the note after sending? It goes out with the next version.</p>}
         </section>
         <section aria-label="Cost" className="flex min-w-0 flex-col px-4 py-6 md:px-7 lg:flex-[1_1_290px]">
           <h2 className="!text-[17px] font-bold !tracking-normal">What it should cost</h2>

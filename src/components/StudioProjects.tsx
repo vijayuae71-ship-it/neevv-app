@@ -54,7 +54,7 @@ export default function StudioProjects({ projects, replies, deletingId, onOpen, 
                 <button className="min-h-11 bg-studio-brand px-5 text-white hover:bg-studio-ink" onClick={() => onOpen(p)}>Open</button>
                 {p.selectedLayout && <button className="min-h-11 underline underline-offset-4 hover:text-studio-brand" onClick={() => onShare({ id: p.id, name: nameOf(p) })}>Share</button>}
                 <button className="min-h-11 text-red-700 underline underline-offset-4 disabled:opacity-60" disabled={deletingId === p.id} aria-label={`Delete ${nameOf(p)}`}
-                  onClick={() => { if (window.confirm(`Delete "${nameOf(p)}"? This cannot be undone.`)) onDelete(p.id); }}>{deletingId === p.id ? 'Deleting…' : 'Delete'}</button>
+                  onClick={() => { if (window.confirm(`Delete "${nameOf(p)}"? This cannot be undone.${reply && [reply, ...reply.before].some((x) => x.kind === 'signed') ? ' Your client has signed a version of it. Download the sign-off sheet first.' : ''}`)) onDelete(p.id); }}>{deletingId === p.id ? 'Deleting…' : 'Delete'}</button>
               </div>
               {reply && <ClientReplyNote reply={reply} className="border-t border-studio-line pt-2.5 text-[15px] lg:col-span-4" />}
             </li>
