@@ -117,10 +117,31 @@ export function finishSheet(sheet: VectorSheet): VectorSheet {
 }
 
 /** The sheet as a picture for the screen: the same drawing that goes into the PDF. */
-export function paintSheet(sheet: VectorSheet, scale = 1): HTMLCanvasElement {
-  const canvas = document.createElement('canvas'); canvas.width = sheet.width * scale; canvas.height = sheet.height * scale;
+/** The part of a sheet that holds the drawing: without border, title strip and, on a plan, the notes at the right. */
+export function drawingArea(sheet: VectorSheet, notesAtRight: boolean): SheetArea {
+  const x1 = notesAtRight ? 1405 : 2075, box = (segs: Seg[]) => {
+    const pts = segs.flatMap((s) => s.t === 'M' || s.t === 'L' ? [s.p] : s.t === 'C' ? [s.c1, s.c2, s.p] : []);
+    return pts.length ? { l: Math.min(...pts.map((p) => p.x)), t: Math.min(...pts.map((p) => p.y)), r: Math.max(...pts.map((p) => p.x)), b: Math.max(...pts.map((p) => p.y)) } : null;
+  };
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (const it of sheet.items) {
+    if (it.kind === 'image') continue;
+    let q = it.kind === 'text' ? { l: it.x - it.size, t: it.y - it.size, r: it.x + it.size, b: it.y + it.size } : box(it.segs);
+    if (it.kind === 'text' && Math.abs(it.angle) < 0.01) { const w = it.text.length * it.size * 0.64, from = it.align === 'center' ? it.x - w / 2 : it.align === 'right' ? it.x - w : it.x; q = { ...q!, l: from, r: from + w }; }
+    for (const clip of it.clips) { const k = box(clip); if (q && k) q = { l: Math.max(q.l, k.l), t: Math.max(q.t, k.t), r: Math.min(q.r, k.r), b: Math.min(q.b, k.b) }; }
+    if (!q || q.l > q.r || q.t > q.b || q.l < 30 || q.t < 112 || (it.kind === 'text' ? q.l > x1 || q.r > 2075 : q.r > x1) || q.b > (notesAtRight ? 1372 : 1455)) continue;
+    if (q.l >= 1415 && q.t >= 1220) continue; // the title block
+    l = Math.min(l, q.l); t = Math.min(t, q.t); r = Math.max(r, q.r); b = Math.max(b, q.b);
+  }
+  if (r <= l || b <= t) return { x: 0, y: 0, w: sheet.width, h: sheet.height };
+  t = Math.max(108, t - 16);
+  return { x: l - 16, y: t, w: r - l + 32, h: b + 16 - t };
+}
+export interface SheetArea { x: number; y: number; w: number; h: number }
+export function paintSheet(sheet: VectorSheet, scale = 1, area: SheetArea = { x: 0, y: 0, w: sheet.width, h: sheet.height }): HTMLCanvasElement {
+  const canvas = document.createElement('canvas'); canvas.width = Math.round(area.w * scale); canvas.height = Math.round(area.h * scale);
   const c = canvas.getContext('2d'); if (!c) throw new Error('Unable to obtain Canvas 2D context.');
-  c.scale(scale, scale); c.lineJoin = 'round';
+  c.scale(scale, scale); c.translate(-area.x, -area.y); c.lineJoin = 'round';
   const trace = (segs: Seg[]) => { c.beginPath(); for (const s of segs) { if (s.t === 'M') c.moveTo(s.p.x, s.p.y); else if (s.t === 'L') c.lineTo(s.p.x, s.p.y); else if (s.t === 'C') c.bezierCurveTo(s.c1.x, s.c1.y, s.c2.x, s.c2.y, s.p.x, s.p.y); else c.closePath(); } };
   for (const it of sheet.items) {
     c.save();

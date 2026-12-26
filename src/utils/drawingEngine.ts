@@ -61,6 +61,9 @@ type DrawingType = 'excavation' | 'column_layout' | 'footing_detail' | 'beam_sla
  * Pen weights are paper millimetres × 5. */
 const PX_PER_PAPER_MM = 5;
 const STD_SCALES = [1, 2, 5, 10, 20, 50, 100, 200, 500];
+// 1:75 is on an architect's scale rule: in neevv studio a plan that misses 1:50 does not have to drop to 1:100
+const STUDIO_SCALES = [1, 2, 5, 10, 20, 50, 75, 100, 200, 500];
+const scales = () => sheetStyle() ? STUDIO_SCALES : STD_SCALES;
 const PEN = { cut: 3.0, medium: 1.75, thin: 0.9, hair: 0.6 };
 const POCHE = { solid: '#8d8d8d', light: '#d3d3d3' };
 /** Drafting audit collected while a sheet renders (label boxes, dimension sums, scales). */
@@ -183,8 +186,11 @@ export function drawDoubleLineWall(c: CanvasRenderingContext2D, x1: number, y1: 
   drawLine(c, x1 + nx, y1 + ny, x2 + nx, y2 + ny, weight);
   drawLine(c, x1 - nx, y1 - ny, x2 - nx, y2 - ny, weight);
 }
+/** Lettering size on a phone, where only the drawing shows and not the notes beside it. Always 1 on paper. */
+let BIG = 1;
 function label(c: CanvasRenderingContext2D, value: string, x: number, y: number, size = 17,
   align: CanvasTextAlign = 'left', color = COLORS.text, bold = false): void {
+  size *= BIG;
   c.save(); c.fillStyle = color; c.font = `${bold ? '700 ' : ''}${size}px Arial, sans-serif`;
   if (VIEW) {
     c.translate(x, y); x = 0; y = 0;
@@ -210,10 +216,11 @@ interface SoftLabel { w: number; h: number; cands: Point[]; draw: (x: number, y:
 let SOFT: SoftLabel[] | null = null;
 const c0 = () => VECTOR_TARGET as unknown as CanvasRenderingContext2D;
 function textWidth(c: CanvasRenderingContext2D, t: string, size: number, bold = false): number {
-  c.save(); c.font = `${bold ? '700 ' : ''}${size}px Arial, sans-serif`; const w = c.measureText(t).width; c.restore(); return w;
+  c.save(); c.font = `${bold ? '700 ' : ''}${size * BIG}px Arial, sans-serif`; const w = c.measureText(t).width; c.restore(); return w;
 }
 /** optional: the label is left off (it is named in the sheet's schedule) when no clear spot exists. */
 function soft(w: number, h: number, cands: Point[], draw: (x: number, y: number) => void, optional = false): void {
+  h *= BIG;
   if (!SOFT) { upright(c0(), cands[0], draw); return; }
   if (VIEW) cands = cands.map(toPage);
   // Labels placed later keep the export tags (legend / room) that were in force when they were queued.
@@ -343,7 +350,7 @@ export function drawDimensionChain(c: CanvasRenderingContext2D, points: number[]
     const center = (p[i] + p[i - 1]) / 2, seg = p[i] - p[i - 1];
     const size = seg < textWidth(c, dim, 14) + 4 ? 11 : 14, w = textWidth(c, dim, size);
     const flip: boolean = center - w / 2 < lastEnd + 3 && !lastFlipped;
-    const v = turned() ? -1 : 1, across = flip ? coord + 12 * v : coord - (horizontal ? 13 : 12) * v;
+    const v = turned() ? -1 : 1, across = flip ? coord + 12 * BIG * v : coord - (horizontal ? 13 : 12) * BIG * v;
     if (horizontal) label(c, dim, center, across, size, 'center', COLORS.dim);
     else { c.save(); c.translate(across, center); c.rotate(-Math.PI / 2); label(c, dim, 0, 0, size, 'center', COLORS.dim); c.restore(); }
     lastFlipped = flip; lastEnd = flip ? lastEnd : center + w / 2;
@@ -571,7 +578,7 @@ function fit(bounds: Bounds, target: Bounds, pad = 60): Frame {
   const raw = Math.min((target.w - 2 * pad) / Math.max(1, bounds.w),
     (target.h - 2 * pad) / Math.max(1, bounds.h));
   // largest IS 962 preferred scale that fits (never an odd 1:47 / 1:86)
-  const den = STD_SCALES.find(d => PX_PER_PAPER_MM / d <= raw + 1e-12) ?? Math.ceil(PX_PER_PAPER_MM / Math.max(raw, 1e-9));
+  const den = scales().find(d => PX_PER_PAPER_MM / d <= raw + 1e-12) ?? Math.ceil(PX_PER_PAPER_MM / Math.max(raw, 1e-9));
   const s = PX_PER_PAPER_MM / den;
   return { x: target.x + (target.w - bounds.w * s) / 2,
     y: target.y + (target.h - bounds.h * s) / 2, s, width: bounds.x, height: bounds.y };
@@ -658,7 +665,11 @@ function drawPlanRooms(k: Context, light = false, cornerLabels = false, labels =
   if (labels) for (const r of selected(k)) if (cornerLabels || r.source.type !== 'staircase') roomLabel(k, r, { corner: cornerLabels });
 }
 // at small scales the default 900 mm stand-off is only a few pixels: keep the marker clear of the dimension strings
-function drawSectionMark(k: Context): void { sectionMarker(k, sectionCutY(k), '1', sheetNumber('section_aa', 0), Math.max(900 * k.scale, 120)); }
+function drawSectionMark(k: Context, out = Math.max(900 * k.scale, 120)): void {
+  const B = box(k, k.g.building);
+  // on a wide plan the marks stand between the wall and the dimension line, so that they stay on the sheet
+  sectionMarker(k, sectionCutY(k), '1', sheetNumber('section_aa', 0), sheetStyle() && out > Math.min(B.x - 72, 1380 - B.x - B.w) ? 62 : out);
+}
 function openingLegend(k: Context, x: number, y: number): void {
   const counts = k.g.openings.filter(o => o.floor === k.level);
   legend(k.c, x, y, 'OPENINGS / PLAN REFERENCE', [
@@ -841,8 +852,8 @@ function openingTag(k: Context, o: OpeningPlacement): void {
   const p = h ? at(k, along, across) : at(k, across, along);
   const c = k.c;
   const draw = (x: number, y: number) => {
-    if (o.source.type === 'door') { drawRect(c, x - 15, y - 9, 30, 18, { fill: '#fff', stroke: COLORS.wall, weight: PEN.hair }); }
-    else { c.save(); c.beginPath(); c.ellipse(x, y, 16, 9, 0, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = PEN.hair; c.strokeStyle = COLORS.wall; c.stroke(); c.restore(); }
+    if (o.source.type === 'door') { drawRect(c, x - 15 * BIG, y - 9 * BIG, 30 * BIG, 18 * BIG, { fill: '#fff', stroke: COLORS.wall, weight: PEN.hair }); }
+    else { c.save(); c.beginPath(); c.ellipse(x, y, 16 * BIG, 9 * BIG, 0, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.lineWidth = PEN.hair; c.strokeStyle = COLORS.wall; c.stroke(); c.restore(); }
     label(c, mark, x, y + 0.5, 11, 'center', COLORS.text, true);
   };
   // slide along the opening first, then further away from the wall
@@ -851,7 +862,7 @@ function openingTag(k: Context, o: OpeningPlacement): void {
   for (const t of [18, -18, 34, -34]) cands.push({ x: p.x + along1.x * t, y: p.y + along1.y * t });
   for (const t of [20, -20]) for (const u of [0, 18, -18]) cands.push({ x: p.x + acrossDir.x * t + along1.x * u, y: p.y + acrossDir.y * t + along1.y * u });
   if (sheetStyle()) for (const t of [30, -30, 44, -44, 60, -60]) for (const u of [0, 24, -24, 44, -44]) cands.push({ x: p.x + acrossDir.x * t + along1.x * u, y: p.y + acrossDir.y * t + along1.y * u });
-  soft(32, 18, cands, draw);
+  soft(32 * BIG, 18, cands, draw);
 }
 /** Room label fitted inside the clear rectangle: NAME / clear size / area (/ FFL). Never crosses a wall. */
 function roomLabel(k: Context, r: ModelRoom, opts: { area?: boolean; ffl?: string; corner?: boolean; color?: string } = {}): void {
@@ -865,7 +876,7 @@ function roomLabelInner(k: Context, r: ModelRoom, opts: { area?: boolean; ffl?: 
   if (isNiche(r.source)) return;
   const c = k.c, cr = clearRect(k, r), q = box(k, cr), maxW = q.w - 10;
   if (maxW < 18 || q.h < 14) return;
-  const fits = (t: string, size: number, bold = true) => { c.save(); c.font = `${bold ? '700 ' : ''}${size}px Arial, sans-serif`; const w = c.measureText(t).width; c.restore(); return w <= maxW; };
+  const fits = (t: string, size: number, bold = true) => { c.save(); c.font = `${bold ? '700 ' : ''}${size * BIG}px Arial, sans-serif`; const w = c.measureText(t).width; c.restore(); return w <= maxW; };
   let name = r.source.name.toUpperCase();
   let size = opts.corner ? 11 : clamp(q.w / 9, 10, 15);
   while (size > 8 && !fits(name, size)) size -= 0.5;
@@ -877,10 +888,10 @@ function roomLabelInner(k: Context, r: ModelRoom, opts: { area?: boolean; ffl?: 
     if (!fits(lines[0], size)) { if (AUDIT) AUDIT.checks.push({ item: 'Room label fits room', status: 'WARNING', detail: `${r.source.name}: room too small at this scale; named in schedule` }); return; }
   }
   if (opts.corner) {
-    const bw0 = Math.max(...lines.map(l => textWidth(c, l, size, true))), bh0 = lines.length * (size + 2);
+    const bw0 = Math.max(...lines.map(l => textWidth(c, l, size, true))), bh0 = lines.length * (size * BIG + 2);
     const at0 = (cx: number, cy: number) => ({ x: cx, y: cy });
     const cands = [at0(q.x + 6 + bw0 / 2, q.y + 5 + bh0 / 2), at0(q.x + q.w - 6 - bw0 / 2, q.y + 5 + bh0 / 2), at0(q.x + 6 + bw0 / 2, q.y + q.h - 5 - bh0 / 2), at0(q.x + q.w - 6 - bw0 / 2, q.y + q.h - 5 - bh0 / 2), at0(q.x + q.w / 2, q.y + q.h / 2)];
-    soft(bw0, bh0, cands, (cx, cy) => lines.forEach((l, i) => label(c, l, cx - bw0 / 2, cy - bh0 / 2 + (size + 2) / 2 + i * (size + 2), size, 'left', opts.color ?? COLORS.dim, true)), true);
+    soft(bw0, bh0, cands, (cx, cy) => lines.forEach((l, i) => label(c, l, cx - bw0 / 2, cy - bh0 / 2 + (size * BIG + 2) / 2 + i * (size * BIG + 2), size, 'left', opts.color ?? COLORS.dim, true)), true);
     return;
   }
   const sub: string[] = [];
@@ -888,7 +899,7 @@ function roomLabelInner(k: Context, r: ModelRoom, opts: { area?: boolean; ffl?: 
   if (fits(dims, size * 0.8, false)) sub.push(dims);
   if (opts.area) { const a = `${(cr.w * cr.h / 1e6).toFixed(2)} m²`; if (fits(a, size * 0.8, false)) sub.push(a); }
   if (opts.ffl && fits(opts.ffl, size * 0.75, false)) sub.push(opts.ffl);
-  const lh = size + 3, sh = size * 0.8 + 3;
+  const lh = size * BIG + 3, sh = size * BIG * 0.8 + 3;
   const room = q.h - 8; while (sub.length && lines.length * lh + sub.length * sh > room) sub.pop();
   const total = Math.min(lines.length * lh + sub.length * sh, room);
   const bw = Math.max(...lines.map(l => textWidth(c, l, size, true)), ...sub.map(s2 => textWidth(c, s2, size * 0.8)));
@@ -1103,7 +1114,7 @@ function stairPlanSymbol(k: Context, r: ModelRoom): void {
 /** Plan sheet frame: largest preferred scale that leaves room for the dimension tiers (more on the front/left). */
 function planFrame(k: Context): void {
   const b = k.g.building, T = sheetStyle() ? 218 : 236, L = 236, R = 140, Bm = sheetStyle() ? 172 : 140, X0 = 60, Y0 = 106, { w: W, h: Hh } = planArea({ x: 0, y: 0, w: 1340, h: 1150 });
-  const den = STD_SCALES.find(d => b.w * PX_PER_PAPER_MM / d + L + R <= W && b.h * PX_PER_PAPER_MM / d + T + Bm <= Hh) ?? 500;
+  const den = scales().find(d => b.w * PX_PER_PAPER_MM / d + L + R <= W && b.h * PX_PER_PAPER_MM / d + T + Bm <= Hh) ?? 500;
   const s2 = PX_PER_PAPER_MM / den;
   const sx = (W - (b.w * s2 + L + R)) / 2, sy = (Hh - (b.h * s2 + T + Bm)) / 2;
   k.frame = { x: X0 + L + sx, y: Y0 + T + sy, s: s2, width: b.x, height: b.y };
@@ -1391,7 +1402,7 @@ function columnLayout(k: Context): void {
     if (col.mark) { const w = textWidth(c, col.mark, 10); soft(w, 12, ringCands(p.x + 10 + w / 2, p.y + 12, 14, 12, 2), (x, y) => label(c, col.mark!, x, y, 10, 'center', COLORS.dim)); }
   }
   // the plot boundary and its dimension strings sit outside the building here: the marker goes beyond them
-  gridDimensions(k, clear); sectionMarker(k, sectionCutY(k), '1', sheetNumber('section_aa', 0), sheetStyle() ? clear + 100 : (k.g.building.x - k.g.footprint.x) * k.scale + 130);
+  gridDimensions(k, clear); drawSectionMark(k, sheetStyle() ? clear + 100 : (k.g.building.x - k.g.footprint.x) * k.scale + 130);
   // schedule: one row per distinct pad (identical isolated pads grouped)
   const groups = new Map<string, PadMm[]>();
   for (const p of pads) { const key = p.type === 'isolated' ? `${round(p.w)}|${round(p.d)}|${round(p.depth)}|${p.bar}|${p.sp}` : p.mark; groups.set(key, [...(groups.get(key) ?? []), p]); }
@@ -1427,7 +1438,7 @@ function footingDetail(k: Context): void {
   const colsIn = (raft ? k.g.columns.filter(cl => Math.abs(cl.y - col0.y) < 2 && cl.x < pick.x + len) : pick.cols).map(cl => cl.x);
   const stub = 700, FD = 450;
   const geoW = len + 1000, geoH = stub + pick.depth + pick.pcc + FD;
-  const den = STD_SCALES.find(d => geoW * PX_PER_PAPER_MM / d <= 1000 && geoH * PX_PER_PAPER_MM / d <= 520) ?? 100, s = PX_PER_PAPER_MM / den;
+  const den = scales().find(d => geoW * PX_PER_PAPER_MM / d <= 1000 && geoH * PX_PER_PAPER_MM / d <= 520) ?? 100, s = PX_PER_PAPER_MM / den;
   k.views.push(den);
   const ox = 90 + (1000 - geoW * s) / 2 + 500 * s, top = 250;
   const X = (mm: number) => ox + (mm - x0) * s;
@@ -1457,7 +1468,7 @@ function footingDetail(k: Context): void {
   drawDimensionChain(c, [padTop, padBot, pccBot], X(x0), -40, 'vertical', s);
   levelMark(c, X(x0 + len) + 60, pccBot, `FOUNDING ${fmtLvl(-ASSUMED_FOUNDING_DEPTH_M * 1000)} (ASSUMED)`);
   // plan of the pad (raft: whole raft with columns and mesh notation)
-  const den2 = STD_SCALES.find(d => pick.w * PX_PER_PAPER_MM / d <= 640 && pick.d * PX_PER_PAPER_MM / d <= 420) ?? 200, s2 = PX_PER_PAPER_MM / den2;
+  const den2 = scales().find(d => pick.w * PX_PER_PAPER_MM / d <= 640 && pick.d * PX_PER_PAPER_MM / d <= 420) ?? 200, s2 = PX_PER_PAPER_MM / den2;
   k.views.push(den2);
   const px = 1260, py = 230, pw = pick.w * s2, ph = pick.d * s2;
   label(c, raft ? `RAFT PLAN ${pick.mark}` : `PLAN ${pick.mark}`, px, 150, 18, 'left', COLORS.green, true);
@@ -1578,7 +1589,7 @@ function beamSlab(k: Context): void {
     const cands = horiz ? [{ x: m.x, y: m.y - 12 }, { x: m.x, y: m.y + 12 }, { x: m.x - 40, y: m.y - 12 }, { x: m.x + 40, y: m.y - 12 }, { x: m.x - 40, y: m.y + 12 }, { x: m.x + 40, y: m.y + 12 }]
       : [{ x: m.x - tw / 2 - 6, y: m.y }, { x: m.x + tw / 2 + 6, y: m.y }, { x: m.x - tw / 2 - 6, y: m.y - 30 }, { x: m.x - tw / 2 - 6, y: m.y + 30 }, { x: m.x + tw / 2 + 6, y: m.y - 30 }, { x: m.x + tw / 2 + 6, y: m.y + 30 }];
     if (sheetStyle() && !horiz) { const mid = at(k, k.g.building.x + k.g.building.w / 2, 0).x, d = m.x > mid ? -1 : 1; const X = m.x + d * (tw / 2 + 230 * k.scale + 6); cands.unshift(...[0, -24, 24, -48, 48, -72, 72].map(dy => ({ x: X, y: m.y + dy }))); }
-    soft(tw, 15, cands, (x, y) => { drawRect(c, x - tw / 2, y - 7.5, tw, 15, { fill: '#fff', stroke: COLORS.wall, weight: 0.6 }); label(c, t, x, y + 0.5, 10.5, 'center', COLORS.text, true); });
+    soft(tw, 15, cands, (x, y) => { drawRect(c, x - tw / 2, y - 7.5 * BIG, tw, 15 * BIG, { fill: '#fff', stroke: COLORS.wall, weight: 0.6 }); label(c, t, x, y + 0.5, 10.5, 'center', COLORS.text, true); });
   }
   gridDimensions(k); drawSectionMark(k);
   const rows = beamScheduleRows(k);
@@ -1647,7 +1658,7 @@ function columnDetail(k: Context): void {
   const beams = structuralRows(k, 'beams');
   const bm = [...beams].sort((p, q) => nval(q, 'depthMm', 0) - nval(p, 'depthMm', 0))[0] ?? {};
   const span = nval(bm, 'spanM', 4) * 1000, D = nval(bm, 'depthMm', 300), Bw = nval(bm, 'widthMm', 230);
-  const den = STD_SCALES.find(dd => (span + 900) * PX_PER_PAPER_MM / dd <= 1180) ?? 100; const s = PX_PER_PAPER_MM / den;
+  const den = scales().find(dd => (span + 900) * PX_PER_PAPER_MM / dd <= 1180) ?? 100; const s = PX_PER_PAPER_MM / den;
   k.views.push(den);
   const ox = 80, oy = 700, colW = 300 * s;
   label(c, `TYPICAL BEAM DETAIL — ${sval(bm, 'mark', 'B')} (${round(Bw)}×${round(D)}, span ${round(span)})`, ox, oy - 90, 16, 'left', COLORS.green, true);
@@ -2261,7 +2272,13 @@ function studioElevation(k: Context, side: ElevSide, target: Bounds, title: stri
   const c = k.c, B = k.g.building, floors = Math.min(k.g.floors, 5), ax = elevAxis(k, side), roofZ = roofLevelMm(floors), pitched = isPitched(k), hz = ax.axis === 'horizontal';
   const stTop = pitched ? undefined : (k.g.rooms[floors - 1] ?? []).find(r => r.source.type === 'staircase'), tanks = pitched ? [] : ohtPlacement(k.layout);
   const maxZ = Math.max(roofZ + roofRiseMm(k), stTop ? roofZ + STAIR_HEAD_ROOM_MM + 150 : 0, ...tanks.map(t => (t.baseM + t.heightM) * 1000)) + 300, geo = { x: -300, y: -250, w: ax.len + 1700, h: maxZ + 600 };
-  if (den) { const s0 = PX_PER_PAPER_MM / den; k.frame = { x: target.x + 300 * s0, y: target.y + target.h - geo.h * s0, s: s0, width: geo.x, height: geo.y }; k.scale = s0; k.views.push(den); } else setFrame(k, geo, target, 50);
+  if (den) { const s0 = PX_PER_PAPER_MM / den; k.frame = { x: target.x + 300 * s0, y: target.y + target.h - geo.h * s0, s: s0, width: geo.x, height: geo.y }; k.scale = s0; k.views.push(den); } else {
+    setFrame(k, geo, target, 50);
+    // the level marks stand 280 px right of the wall and must stay clear of the notes column: next scale down, or a step to the left
+    const wall = () => k.frame.x + (ax.len - geo.x) * k.scale;
+    if (ax.len * k.scale + 370 > 1340) { const d = scales().find(v => v > Math.round(PX_PER_PAPER_MM / k.scale)) ?? 500, s0 = PX_PER_PAPER_MM / d; k.views.pop(); k.views.push(d); k.scale = s0; k.frame = { ...k.frame, x: target.x + (target.w - geo.w * s0) / 2, y: target.y + (target.h - geo.h * s0) / 2, s: s0 }; }
+    k.frame = { ...k.frame, x: k.frame.x - Math.max(0, wall() + 280 - 1400) };
+  }
   const P = (u: number, z: number): Point => at(k, u, maxZ - z - 250), s = k.scale, left = P(0, 0).x, right = P(ax.len, 0).x, ngl = P(0, 0).y, PL = PLINTH_HEIGHT_MM;
   const span = (r: ModelRoom) => { const e = hz ? [ax.u(r.x), ax.u(r.x + r.w)] : [ax.u(r.y), ax.u(r.y + r.d)]; return [Math.min(...e), Math.max(...e)]; };
   const shade = (pts: Point[], fill = ART.shade) => { c.save(); c.fillStyle = fill; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.closePath(); c.fill(); c.restore(); };
@@ -2948,8 +2965,8 @@ function barShape(c: CanvasRenderingContext2D, x: number, y: number, shape: stri
 }
 /** Side and rear elevations: one row, or two where that allows a larger scale. */
 function studioSides(k: Context, maxZ: number): void {
-  const c = k.c, b = k.g.building, h0 = maxZ + 600, sides: [ElevSide, number][] = [['left', b.h], ['right', b.h], ['rear', b.w]], gapFor = (d: number) => [170, 120, 80].find(v => sides.reduce((s, e) => s + e[1] * PX_PER_PAPER_MM / d, 110 + 2 * v + 265) <= 2050), one = (d: number) => gapFor(d) !== undefined && h0 * PX_PER_PAPER_MM / d <= 860, two = (d: number) => (2 * b.h) * PX_PER_PAPER_MM / d + 170 + 375 <= 2050 && h0 * PX_PER_PAPER_MM / d <= 480, den = [50, 100, 200].find(d => one(d) || two(d)) ?? 500, s = PX_PER_PAPER_MM / den, row = !one(den), G = row ? 170 : gapFor(den) ?? 170, H = h0 * s;
-  const y1 = row ? 200 : 230 + Math.max(0, (860 - H) / 3), y2 = 830, name = (v: ElevSide) => `${compass(k, v).toUpperCase()} ELEVATION${v === 'rear' ? ' (REAR)' : ''}`; let x = 110;
+  const c = k.c, b = k.g.building, h0 = maxZ + 600, sides: [ElevSide, number][] = [['left', b.h], ['right', b.h], ['rear', b.w]], gapFor = (d: number) => [170, 120, 80, 50].find(v => sides.reduce((s, e) => s + e[1] * PX_PER_PAPER_MM / d, (v < 80 ? 100 : 110) + 2 * v + 265) <= 2050), one = (d: number) => gapFor(d) !== undefined && h0 * PX_PER_PAPER_MM / d <= 860, two = (d: number) => (2 * b.h) * PX_PER_PAPER_MM / d + 170 + 375 <= 2050 && h0 * PX_PER_PAPER_MM / d <= 480, den = [50, 75, 100, 200].find(d => one(d) || two(d)) ?? 500, s = PX_PER_PAPER_MM / den, row = !one(den), G = row ? 170 : gapFor(den) ?? 170, H = h0 * s;
+  const y1 = row ? 200 : 230 + Math.max(0, (860 - H) / 3), y2 = 830, name = (v: ElevSide) => `${compass(k, v).toUpperCase()} ELEVATION${v === 'rear' ? ' (REAR)' : ''}`; let x = !row && G < 80 ? 100 : 110;
   sides.forEach(([v, len], i) => { const low = row && i === 2; if (low) x = 110; studioElevation(k, v, { x: x - 50, y: low ? y2 : y1, w: 100, h: H }, '', den, row ? i > 0 : i === 2, true, Math.min(90, G / 2 - 4)); detailHead(k, name(v), x - 40, (low ? y2 : y1) - (row ? 58 : 80), den); x += len * s + G; });
   legend(c, row ? Math.max(b.w * s + 480, 860) : 110, row ? 960 : Math.min(1200, y1 + H + 110), 'ELEVATION NOTES', ['Each view is drawn as seen from outside that side.', `Plinth ${fmtLvl(PLINTH_HEIGHT_MM)}; storeys ${FLOOR_TO_FLOOR_MM}; ${roofNote(k)}.`, isPitched(k) ? 'The stair head room and tank are inside the roof.' : `Stair head room ${STAIR_HEAD_ROOM_MM} high; tank on its roof (${sheetNumber('water_tank', 0)}).`, `Marks: ${sheetNumber('door_window_schedule', 0)}. Front elevation: ${sheetNumber('front_elevation', 0)}.`, `Rain-water pipes at the four corners (${sheetNumber('terrace_plan', 0)}).`]);
 }
@@ -3036,7 +3053,7 @@ function wetAreas(k: Context): void {
   views.slice(0, 3).forEach(({ r, f }, vi) => {
     const bx = boxes[vi], m = 450;
     const geo = { x: r.x - m, y: r.y - m, w: r.w + 2 * m, h: r.d + 2 * m };
-    const den = STD_SCALES.find(d => geo.w * PX_PER_PAPER_MM / d <= bx.w && geo.h * PX_PER_PAPER_MM / d <= bx.h - 60) ?? 100, s = PX_PER_PAPER_MM / den;
+    const den = scales().find(d => geo.w * PX_PER_PAPER_MM / d <= bx.w && geo.h * PX_PER_PAPER_MM / d <= bx.h - 60) ?? 100, s = PX_PER_PAPER_MM / den;
     k.views.push(den); k.level = (f > 0 ? 1 : 0) as Level;
     k.frame = { x: bx.x + (bx.w - geo.w * s) / 2, y: bx.y + 40, s, width: geo.x, height: geo.y }; k.scale = s;
     const clip = box(k, geo);
@@ -3113,7 +3130,7 @@ function wetAreas(k: Context): void {
   const t0 = pickT[0];
   if (t0) {
     const w = wetLayout(k, t0.r), L = sideLen(t0.r, w.service), Hc = FLOOR_TO_FLOOR_MM - 150;
-    const den = STD_SCALES.find(d => (L + 400) * PX_PER_PAPER_MM / d <= 900 && (Hc + 400) * PX_PER_PAPER_MM / d <= 420) ?? 50, s = PX_PER_PAPER_MM / den;
+    const den = scales().find(d => (L + 400) * PX_PER_PAPER_MM / d <= 900 && (Hc + 400) * PX_PER_PAPER_MM / d <= 420) ?? 50, s = PX_PER_PAPER_MM / den;
     k.views.push(den);
     const ox = 110, base = 1190, X = (mm: number) => ox + (w.tEnd === 0 ? mm : L - mm) * s, Y = (mm: number) => base - mm * s;
     label(c, `${t0.r.source.name.toUpperCase()} — SERVICE WALL ELEVATION`, ox - 40, 760, 15, 'left', COLORS.green, true);
@@ -3454,7 +3471,7 @@ function sideElevations(k: Context): void {
   const maxZ = Math.max(roofLevelMm(floors) + roofRiseMm(k), st ? roofLevelMm(floors) + STAIR_HEAD_ROOM_MM + 150 : 0, ...tanks.map(t => (t.baseM + t.heightM) * 1000)) + 300;
   // all three views in one row on a common ground line and scale; levels once, on the right
   const GAP = 2000, total = b.h + b.w + b.h + 2 * GAP + 600;
-  const den = STD_SCALES.find(d => total * PX_PER_PAPER_MM / d + 300 <= 1960 && (maxZ + 600) * PX_PER_PAPER_MM / d <= 700) ?? 500;
+  const den = scales().find(d => total * PX_PER_PAPER_MM / d + 300 <= 1960 && (maxZ + 600) * PX_PER_PAPER_MM / d <= 700) ?? 500;
   if (sheetStyle()) { studioSides(k, maxZ); return; }
   const s0 = PX_PER_PAPER_MM / den, top = 150, h = 780;
   let x = 70;
@@ -3478,7 +3495,7 @@ function sitePlan(k: Context): void {
   // Largest preferred scale at which road + plot fit the drawing area (road strip above, clear of the dimension strings).
   const area = planArea({ x: 70, y: 110, w: 1180, h: DRAW_BOTTOM - 120 }), GAP = 82, TOP = area.y, AVAIL_H = area.h, AVAIL_W = area.w;
   const roadPx = (sc: number) => Math.max(50, 1500 * sc);
-  const den = STD_SCALES.find(d => { const sc = PX_PER_PAPER_MM / d; return fp.h * sc + GAP + roadPx(sc) + 20 <= AVAIL_H && fp.w * sc + 260 <= AVAIL_W; }) ?? 500;
+  const den = scales().find(d => { const sc = PX_PER_PAPER_MM / d; return fp.h * sc + GAP + roadPx(sc) + 20 <= AVAIL_H && fp.w * sc + 260 <= AVAIL_W; }) ?? 500;
   const s = PX_PER_PAPER_MM / den, roadH = roadPx(s);
   const slack = AVAIL_H - (fp.h * s + GAP + roadH + 20);
   k.frame = { x: area.x + (AVAIL_W - fp.w * s) / 2 + (sheetStyle() ? 0 : 40), y: TOP + roadH + GAP + slack / 2, s, width: fp.x, height: fp.y };
@@ -3583,7 +3600,7 @@ function terracePlan(k: Context): void {
     const S = box(k, { x: st.x, y: st.y, w: st.w, h: st.d });
     if (sheetStyle()) { drawRect(c, S.x, S.y, S.w, S.h, { fill: ART.tint, stroke: COLORS.wall, weight: PEN.cut }); drawRect(c, S.x + 9, S.y + 9, S.w - 18, S.h - 18, { stroke: ART.line, weight: PEN.thin, dash: [7, 4] }); } else hatchBox(c, S, '#eceae4', 45, 10, PEN.cut);
     upright(c, { x: S.x + S.w / 2, y: S.y + 26 }, (x, y) => {
-      label(c, 'STAIR HEAD ROOM', x, y - 8, 12, 'center', COLORS.text, true);
+      label(c, 'STAIR HEAD ROOM', x, y - 8 * BIG, 12, 'center', COLORS.text, true);
       label(c, `ROOF +${((roofLevelMm(g.floors) + STAIR_HEAD_ROOM_MM + 150) / 1000).toFixed(3)}`, x, y + 8, 10, 'center', COLORS.dim);
     });
     const door = box(k, { x: st.x + st.w / 2 - 450, y: st.y - 60, w: 900, h: 120 });
@@ -3973,7 +3990,7 @@ function servicesBase(k: Context): void {
   drawPlanRooms(k, true, true);
 }
 function sym(c: CanvasRenderingContext2D, p: Point, code: string, color: string, shape: 'circle' | 'square' = 'circle', r0 = 12): void {
-  const r = Math.max(6, r0 * SYM_SCALE), fs = Math.max(7, (code.length > 1 ? 10 : 12) * SYM_SCALE);
+  const up = BIG > 1 ? 1.25 : 1, r = Math.max(6, r0 * SYM_SCALE) * up, fs = Math.max(7, (code.length > 1 ? 10 : 12) * SYM_SCALE) * up / BIG;
   if (shape === 'circle') circle(c, p.x, p.y, r, '#fff', color, 1.6);
   else drawRect(c, p.x - r, p.y - r, 2 * r, 2 * r, { fill: '#fff', stroke: color, weight: 1.6 });
   label(c, code, p.x, p.y + 0.5, fs, 'center', color, true);
@@ -4115,7 +4132,7 @@ function electrical(k: Context): void {
     if (!sheetStyle()) for (const q of wallPts) wire(sp, q, SVC.power); // sockets are fed by their circuit, not from the switch board
     drawRect(c, sp.x - 7, sp.y - 5, 14, 10, { fill: COLORS.wall, stroke: COLORS.wall, weight: 1 });
     const tag = circuits.filter(ci => ci.roomIds.includes(r.source.id)).map(ci => ci.no).join(',');
-    if (tag) { const w = textWidth(c, tag, 9, true) + 6; soft(w, 12, ringCands(sp.x + w / 2 + 9, sp.y - 10, 16, 12, sheetStyle() ? 4 : 2), (x, y) => { drawRect(c, x - w / 2, y - 6, w, 12, { fill: '#fff', stroke: SVC.power, weight: 0.6 }); label(c, tag, x, y + 0.5, 9, 'center', SVC.power, true); }, true); }
+    if (tag) { const w = textWidth(c, tag, 9, true) + 6; soft(w, 12, ringCands(sp.x + w / 2 + 9, sp.y - 10, 16, 12, sheetStyle() ? 4 : 2), (x, y) => { drawRect(c, x - w / 2, y - 6 * BIG, w, 12 * BIG, { fill: '#fff', stroke: SVC.power, weight: 0.6 }); label(c, tag, x, y + 0.5, 9, 'center', SVC.power, true); }, true); }
   }
   drawRect(c, db.x - 18, db.y - 12, 36, 24, { fill: '#fff', stroke: SVC.power, weight: 2.2 });
   label(c, k.level === 0 ? 'DB' : 'SDB', db.x, db.y + 1, 11, 'center', SVC.power, true);
@@ -4231,7 +4248,7 @@ function plumbing(k: Context): void {
     label(c, 'MH', fp.x, fp.y + 1, 10, 'center', SVC.drain, true);
     label(c, 'TO SEPTIC TANK / MUNICIPAL SEWER', fp.x - 20, fp.y - 26, 12, 'right', SVC.drain, true);
     const spm = sumpPlacement(k.layout), sump = at(k, spm.cx * 1000, spm.cy * 1000);
-    drawRect(c, sump.x - 40, sump.y - 14, 80, 28, { fill: '#e8f3f8', stroke: SVC.water, weight: 2 });
+    drawRect(c, sump.x - 40 * BIG, sump.y - 14, 80 * BIG, 28, { fill: '#e8f3f8', stroke: SVC.water, weight: 2 });
     label(c, 'UG SUMP', sump.x, sump.y + 1, 11, 'center', SVC.water, true);
     ortho(c, sump, down, SVC.water, 1.5, [3, 3]);
   }
@@ -4301,10 +4318,11 @@ function tiling(k: Context): void {
       const cd = 600 * k.scale;
       const strip = (sd: Side) => { if (sd === 'front') c.fillRect(q.x, q.y, q.w, cd); else if (sd === 'rear') c.fillRect(q.x, q.y + q.h - cd, q.w, cd); else if (sd === 'left') c.fillRect(q.x, q.y, cd, q.h); else c.fillRect(q.x + q.w - cd, q.y, cd, q.h); };
       c.save(); c.fillStyle = '#c9c2b6'; c.globalAlpha = 0.85; strip(long); strip(short); c.restore();
-      label(c, 'GRANITE COUNTER + DADO 600', q.x + q.w / 2, q.y + q.h / 2 + 22, 10, 'center', COLORS.dim, true);
+      const two = BIG > 1 ? ['GRANITE COUNTER', '+ DADO 600'] : ['GRANITE COUNTER + DADO 600'];
+      two.forEach((l, i) => label(c, l, q.x + q.w / 2, q.y + q.h / 2 + (BIG > 1 ? 47 - 17 * i : 22), 10, 'center', COLORS.dim, true));
     }
     roomLabel(k, r, { corner: true, color: COLORS.text });
-    { c.save(); c.font = '10px Arial, sans-serif'; const fw2 = c.measureText(finish).width; c.restore(); if (fw2 < q.w - 10) label(c, finish, q.x + q.w / 2, q.y + q.h - 12, 10, 'center', COLORS.dim); }
+    { c.save(); c.font = '10px Arial, sans-serif'; const fw2 = c.measureText(finish).width; c.restore(); if (fw2 * BIG < q.w - 10) label(c, finish, q.x + q.w / 2, q.y + q.h - 12, 10, 'center', COLORS.dim); }
     rowsOut.push([r.source.name, finish, area.toFixed(2), wall ? wall.toFixed(2) : dado ? dado.toFixed(2) : '–']);
   }
   for (const o of k.g.openings.filter(v => v.floor === k.level)) planOpening(c, k, o);
@@ -4972,7 +4990,7 @@ function intElevations(k: Context): void {
   const band = band0 ? { ...band0, toMm: Math.min(band0.full ? fc : band0.toMm, fc) } : null;
   const sides: [Side, string][] = [['rear', 'A'], ['right', 'B'], ['front', 'C'], ['left', 'D']];
   const lens = sides.map(([sd]) => (sd === 'front' || sd === 'rear' ? cl.w : cl.h));
-  const den = STD_SCALES.find(d => Math.max(...lens) * PX_PER_PAPER_MM / d <= 560 && (soffit + 200) * PX_PER_PAPER_MM / d <= 360) ?? 100, s = PX_PER_PAPER_MM / den; k.views.push(den);
+  const den = scales().find(d => Math.max(...lens) * PX_PER_PAPER_MM / d <= 560 && (soffit + 200) * PX_PER_PAPER_MM / d <= 360) ?? 100, s = PX_PER_PAPER_MM / den; k.views.push(den);
   const ops = roomWallOpenings(k, r), pts = intPoints(k);
   sides.forEach(([sd, letter], i) => {
     const ox = 90 + (i % 2) * 640, base = 470 + Math.floor(i / 2) * 470, L = lens[i];
@@ -5169,6 +5187,11 @@ export function generateVectorDrawing(...args: Parameters<typeof generateProgram
   const sheet = v.sheet({ title: titleFor[type as DrawingType], sheetNo: sheetNumber(type, ff) });
   return sheetStyle() ? finishSheet(sheet) : sheet;
 }
+/** The same drawing with larger lettering, for a phone that shows the drawing without the notes beside it. Never for a file. */
+export function generatePhoneDrawing(...args: Parameters<typeof generateProgrammaticDrawing>): VectorSheet {
+  BIG = ['electrical', 'plumbing', 'tiling_layout'].includes(args[0]) ? 1.5 : args[0] === 'front_elevation' ? 1.1 : 1.4;
+  try { return generateVectorDrawing(...args); } finally { BIG = 1; }
+}
 /** Drawing types that have programmatic (non-AI) renderers. */
 export const PROGRAMMATIC_TYPES = [
   'excavation', 'column_layout', 'footing_detail', 'beam_slab',
@@ -5259,7 +5282,7 @@ export function generateProgrammaticDrawing(
   titleBlock(k);
   // ── drafting audit: preferred scales, overlapping text ──
   const a = AUDIT;
-  const odd = k.views.filter(d => !STD_SCALES.includes(d) && !((k.int || sheetStyle()) && d === 25));
+  const odd = k.views.filter(d => !scales().includes(d) && !((k.int || sheetStyle()) && d === 25));
   a.checks.push({ item: 'Preferred scale (IS 962)', status: odd.length ? 'ERROR' : 'PASS', detail: k.views.length ? k.views.map(d => `1:${d}`).join(', ') : 'diagrammatic sheet (NTS)' });
   const L = a.labels.filter(l => l.x1 - l.x0 > 2);
   const clashes: string[] = [];

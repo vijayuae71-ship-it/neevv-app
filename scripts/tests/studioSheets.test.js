@@ -54,7 +54,7 @@ const PLANS = ['site_plan', 'working_plan', 'terrace_plan', 'excavation', 'colum
       const lost = items.find((i) => (i.segs || []).some((q) => [q.p, q.c1, q.c2].some((p) => p && !(Number.isFinite(p.x) && Number.isFinite(p.y))))); ok(!lost, `${id}: a line without a position`);
       if (s.type === 'working_plan') ok(items.filter((i) => i.kind === 'stroke' && i.color === '#5f7488').length > 12, `${id}: furniture and fittings missing`);
       if (/^section/.test(s.type)) ok(words.some((t) => t.text === 'RCC, cut') && words.some((t) => /^FFL GF/.test(t.text)) && items.some((i) => i.kind === 'fill' && i.color === '#8fa5ba'), `${id}: material key, levels or the figure missing`);
-      const scale = words.map((t) => /^(?:SCALE )?1:(\d+)$/.exec(t.text)?.[1]).filter(Boolean); ok(scale.every((n) => ['5', '10', '20', '25', '50', '100', '200'].includes(n)), `${id}: scale ${scale}`);
+      const scale = words.map((t) => /^(?:SCALE )?1:(\d+)$/.exec(t.text)?.[1]).filter(Boolean); ok(scale.every((n) => ['5', '10', '20', '25', '50', '75', '100', '200'].includes(n)), `${id}: scale ${scale}`);
       if (['door_window_schedule', 'staircase_detail', 'wet_areas', 'typical_details', 'footing_detail', 'column_detail', 'water_tank', 'waterproofing', 'side_elevation'].includes(s.type)) ok(scale.length > 0, `${id}: a detail without a scale`);
       if (s.type === 'water_tank') ok(words.some((t) => /^Stand 300/.test(t.text)) && words.some((t) => t.text === 'Rising main, float valve'), `${id}: the overhead tank is not the ready-made tank of the BOQ`);
       if (s.type === 'stp_detail') ok(words.some((t) => /NOT TO SCALE/.test(t.text)), `${id}: the treatment diagram must say it is not to scale`);
