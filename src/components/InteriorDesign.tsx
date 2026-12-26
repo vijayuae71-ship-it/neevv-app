@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { Layout, ProjectRequirements, RoomInterior, InteriorDesignData } from '../types';
+import { Layout, ProjectRequirements, RoomInterior, InteriorDesignData, InteriorStyle } from '../types';
 import { generateInteriorDesign } from '../utils/interiorCalculator';
 import { roomClearM } from '../utils/drawingEngine';
+import { finalRooms, fitInterior, startInterior, withRooms, type InteriorChoices } from '../utils/interiorChoices';
 import { STYLE_TEMPLATES } from '../utils/interiorTemplates';
 import InteriorMoodBoard from './InteriorMoodBoard';
 import InteriorDrawings from './InteriorDrawings';
@@ -28,6 +29,12 @@ interface Props {
   onTabChange?: (t: InteriorTab) => void;
   /** neevv studio: the cost of the whole project, shown on every screen */
   cost?: string;
+  /** neevv studio: the interior choices, kept in the project by the page */
+  choices?: InteriorChoices | null;
+  onChoices?: React.Dispatch<React.SetStateAction<InteriorChoices | null>>;
+  /** neevv studio: the tool this is part of, and the look already picked in its brief */
+  flow?: string;
+  look?: InteriorStyle;
 }
 
 export type InteriorTab = 'moodboard' | 'drawings' | 'ai_renders' | 'restyle' | 'timeline' | 'cost';
@@ -55,9 +62,18 @@ const STUDIO_ABOUT: Partial<Record<InteriorTab, string>> = {
   cost: 'Finishes, furniture and labour inside the rooms. This is on top of the building cost.',
 };
 
-export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabel, tab, onTabChange, cost }) => {
+export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabel, tab, onTabChange, cost, choices, onChoices, flow = 'new_build', look }) => {
   const studio = useEdition() === 'architect';
-  const [rooms, setRooms] = useState<RoomInterior[] | null>(null);
+  const [ownRooms, setOwnRooms] = useState<RoomInterior[] | null>(null);
+  // neevv studio: one record in the project feeds the rooms, the drawings and the cost
+  const kept = useMemo(() => (studio ? fitInterior(choices, layout, flow, look) ?? (look ? startInterior(layout, flow, look, look) : null) : null), [studio, choices, layout, flow, look]);
+  useEffect(() => { if (studio && kept && kept !== choices) onChoices?.(kept); }, [studio, kept, choices, onChoices]);
+  const keptRooms = useMemo(() => (kept?.done ? finalRooms(kept) : null), [kept]);
+  const rooms = studio ? keptRooms : ownRooms;
+  const setRooms = (next: RoomInterior[] | null | ((prev: RoomInterior[] | null) => RoomInterior[] | null)) => {
+    if (!studio) { setOwnRooms(next); return; }
+    onChoices?.((c) => { const now = c && (typeof next === 'function' ? next(finalRooms(c)) : next); return c && now ? withRooms(c, now) : c; });
+  };
   const [localTab, setLocalTab] = useState<InteriorTab>('moodboard');
   // The budget is chosen once, on the first page, and carried here.
   const budget = requirements?.budget ?? 'standard';
@@ -104,7 +120,8 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabe
   }, [projectId, rooms, samplesReady]);
 
   const handleMoodBoardComplete = (configuredRooms: RoomInterior[]) => {
-    setRooms(configuredRooms);
+    if (studio) onChoices?.((c) => (c ? { ...c, done: true, check: [] } : c));
+    else setRooms(configuredRooms);
     setActiveTab('drawings');
   };
 
@@ -113,8 +130,17 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabe
     document.querySelector<HTMLElement>(`[data-tab="${activeTab}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [activeTab]);
 
+  const parts = <div className="border-b border-studio-ink px-4 py-2 md:px-7"><Tabs label="Parts of the interior" options={STUDIO_INTERIOR_TABS.map((t) => ({ value: t.id, label: t.label }))} value={activeTab} onPick={setActiveTab} /></div>;
+  const total = interiorData && <p className="text-[15px] text-studio-body">Interiors, {interiorData.rooms?.length ?? rooms!.length} rooms<b className="block text-[19px] tabular-nums text-studio-ink">{rupeeRange(interiorData.totalCost)}</b></p>;
+  const changed = kept?.check.length ? `The plan changed, so these rooms start from the style again: ${kept.check.join(', ')}.` : '';
   if (studio && (activeTab === 'moodboard' || (!rooms && activeTab !== 'restyle')))
-    return <InteriorMoodBoard layout={layout} onComplete={handleMoodBoardComplete} cost={cost} note={activeTab === 'moodboard' ? undefined : `Choose a style first. ${STUDIO_INTERIOR_TABS.find((t) => t.id === activeTab)?.label} opens after that.`} />;
+    return <InteriorMoodBoard key="studio" layout={layout} onComplete={handleMoodBoardComplete} cost={cost} kept={kept} look={look} tabs={rooms ? parts : undefined} side={rooms ? total : undefined}
+      onKeep={(now) => onChoices?.((c) => {
+        const base = fitInterior(c, layout, flow, look) ?? startInterior(layout, flow, now.style, look);
+        // sample prices are set on the pictures, not here
+        return { ...base, style: now.style, step: now.step, rooms: base.rooms.map((k) => { const n = now.rooms.find((x) => x.room.roomId === k.room.roomId); return n ? { ...k, off: n.off, room: { ...n.room, samples: k.room.samples } } : k; }) };
+      })}
+      note={changed || (activeTab === 'moodboard' ? undefined : kept ? `Review the rooms first. ${STUDIO_INTERIOR_TABS.find((t) => t.id === activeTab)?.label} opens after that.` : `Choose a style first. ${STUDIO_INTERIOR_TABS.find((t) => t.id === activeTab)?.label} opens after that.`)} />;
   if (studio) {
     const selections: Record<string, RoomInterior> = {};
     rooms?.forEach((r) => { selections[r.roomId] = r; });
@@ -123,8 +149,9 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabe
       <div className="pb-10 text-[17px] leading-normal">
         {activeTab !== 'drawings' && activeTab !== 'cost' && <FrameAction cost={cost} label={rooms ? 'Interior cost' : 'Choose a style'} onClick={() => setActiveTab(rooms ? 'cost' : 'moodboard')} />}
         <ScreenTitle title={STUDIO_INTERIOR_TABS.find((t) => t.id === activeTab)!.label}
-          side={interiorData && activeTab !== 'restyle' ? <p className="text-[15px] text-studio-body">Interiors, {interiorData.rooms?.length ?? rooms!.length} rooms<b className="block text-[19px] tabular-nums text-studio-ink">{rupeeRange(interiorData.totalCost)}</b></p> : undefined}>{STUDIO_ABOUT[activeTab]}</ScreenTitle>
-        <div className="border-b border-studio-ink px-4 py-2 md:px-7"><Tabs label="Parts of the interior" options={STUDIO_INTERIOR_TABS.map((t) => ({ value: t.id, label: t.label }))} value={activeTab} onPick={setActiveTab} /></div>
+          side={activeTab !== 'restyle' ? total : undefined}>{STUDIO_ABOUT[activeTab]}</ScreenTitle>
+        {parts}
+        {changed && activeTab !== 'restyle' && <p role="status" className="border-b border-studio-ink px-4 py-3 font-semibold md:px-7">{changed} <button type="button" onClick={() => setActiveTab('moodboard')} className="min-h-11 underline underline-offset-4 hover:text-studio-brand">Check them</button></p>}
         {activeTab === 'drawings' && rooms && <InteriorDrawings layout={layout} rooms={rooms} requirements={requirements} onRoomChange={change} cost={cost} />}
         {activeTab === 'ai_renders' && rooms && <div className="studio-plain"><InteriorAIDrawings layout={layout} interiorSelections={selections} moodBoard={STYLE_TEMPLATES[rooms[0]?.style || 'modern_minimalist']} clearDims={clearDims} onRoomChange={change} /></div>}
         {activeTab === 'restyle' && <div className="studio-plain px-4 py-6 md:px-7"><div className="max-w-[760px]"><RoomRestyle /></div></div>}

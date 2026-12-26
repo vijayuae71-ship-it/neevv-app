@@ -1,5 +1,7 @@
 'use client';
 
+import type { InteriorChoices } from '@/utils/interiorChoices';
+import type { ToolBrief } from '@/hooks/useProjectAutoSave';
 import React, { useState, useEffect, useCallback } from 'react';
 import { authFetch } from '@/utils/authFetch';
 import CustomerAccount from './CustomerAccount';
@@ -38,6 +40,9 @@ const BRAND_ORANGE = 'var(--brand-accent, #e8734a)';
 export interface SavedProject {
   /** neevv studio: the note shown to the client */
   clientNote?: string;
+  /** neevv studio: the interior choices, and the brief of the office and single room tools */
+  interior?: InteriorChoices | null;
+  toolBrief?: ToolBrief;
   id: string;
   name: string;
   mode: string; // 'new_build' | 'interior_only' | 'office_design' | 'room_design'
