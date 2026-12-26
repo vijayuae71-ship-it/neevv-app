@@ -18,6 +18,13 @@ import { FrameAction } from './StudioFrame';
 import { LineSelect, ScreenTitle } from './StudioFields';
 import { aiDrawingMap, sheetNotes, type DrawingType } from './WorkingDrawings';
 
+/** Sheets that neevv studio draws in its own way, so the shared description does not fit. */
+const OWN_NOTES: Partial<Record<DrawingType, string>> = {
+  waterTank: 'Underground sump in section and plan, and the ready-made overhead tank on its stand, with pipes and valves. Sizes come from the number of people.',
+  waterproofing: 'Roof edge and outlet, and the sunken bath floor, layer by layer: membrane, screed and tiles. The order of work includes the 48-hour water test.',
+  stp: 'Order of the tanks in a sewage treatment plant. A diagram, not to scale; needed only where the authority asks for treatment on the plot.',
+};
+
 const NAMES: Partial<Record<DrawingType, string>> = {
   coverSheet: 'Cover and register', sitePlan: 'Site plan', workingPlan: 'Working plan', terracePlan: 'Terrace plan', doorWindow: 'Doors and windows',
   excavation: 'Excavation', foundation: 'Foundation layout', footingDetail: 'Foundation details', rccDetail: 'Beams and slabs', reinforcement: 'Column schedule',
@@ -165,7 +172,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
                 <thead><tr className="text-studio-body"><th scope="col" className="py-1.5 text-left font-medium">Room</th><th scope="col" className="py-1.5 text-right font-medium">Size</th><th scope="col" className="py-1.5 pl-3 text-right font-medium">m²</th></tr></thead>
                 <tbody>{rooms.map((x) => <tr key={x.id} className="border-t border-studio-line"><td className="py-[7px] pr-2">{x.name}</td><td className="whitespace-nowrap py-[7px] text-right">{x.clear.w} × {x.clear.h}</td><td className="py-[7px] pl-3 text-right">{x.area.toFixed(1)}</td></tr>)}</tbody>
               </table>
-            ) : (<><h2 className="!text-[17px] font-bold !tracking-normal">About this sheet</h2><p className="mt-2 text-base text-studio-body">{sheetNotes(r)[sheet.id]}</p></>)}
+            ) : (<><h2 className="!text-[17px] font-bold !tracking-normal">About this sheet</h2><p className="mt-2 text-base text-studio-body">{OWN_NOTES[sheet.id] ?? sheetNotes(r)[sheet.id]}</p></>)}
             {LOOKS.includes(sheet.id) && <div className="mt-5"><ElevationLookPicker seed={layout.designSeed} onChange={onLookChange} /></div>}
             <p className="mt-6 text-studio-body">{CAD_RULE} DXF opens in AutoCAD, BricsCAD and LibreCAD.</p>
             <button type="button" className={`mt-3 ${second}`} onClick={() => download('dxf')} disabled={!ready || !!busy}>{busy === 'dxf' ? 'Preparing…' : 'Download DXF files'}</button>

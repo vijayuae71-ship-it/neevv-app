@@ -30,7 +30,7 @@ const box = (t) => { const cos = Math.cos(t.angle), sin = Math.sin(t.angle), d =
 const PLANS = ['site_plan', 'working_plan', 'terrace_plan', 'excavation', 'column_layout', 'beam_slab', 'brickwork_detail', 'electrical', 'plumbing', 'tiling_layout'];
 
 (async () => {
-  for (const [w, d, beds, facing] of [[30, 40, 2, 'North'], [30, 50, 3, 'South'], [40, 60, 3, 'East'], [30, 40, 3, 'West']]) {
+  for (const [w, d, beds, facing] of [[30, 40, 2, 'North'], [30, 50, 3, 'South'], [40, 60, 3, 'East'], [30, 40, 3, 'West'], [60, 40, 4, 'West']]) {
     const base = { projectName: 'Test home', city: 'Bengaluru', state: 'Karnataka', country: 'IN', plotWidthFt: w, plotDepthFt: d, facing, fsi: 1.5, vastuCompliance: true, parkingType: 'Open', budget: 'standard', architecturalStyle: 'contemporary_indian', bedroomsTotal: beds, masterBath: 'attached', floorsPreference: 'auto', floors: [{ floorLabel: 'Ground Floor', bedrooms: beds, halls: 1, kitchens: 1 }] };
     const layout = generateLayoutsDetailed(base).layouts[0]; layout.openingsSchedule = layout.openingsSchedule ?? extractOpeningsSchedule(layout);
     const req = requirementsForLayout(base, layout), { structuralResult, bbsResult } = designProject(layout, req);
@@ -55,6 +55,10 @@ const PLANS = ['site_plan', 'working_plan', 'terrace_plan', 'excavation', 'colum
       if (s.type === 'working_plan') ok(items.filter((i) => i.kind === 'stroke' && i.color === '#5f7488').length > 12, `${id}: furniture and fittings missing`);
       if (/^section/.test(s.type)) ok(words.some((t) => t.text === 'RCC, cut') && words.some((t) => /^FFL GF/.test(t.text)) && items.some((i) => i.kind === 'fill' && i.color === '#8fa5ba'), `${id}: material key, levels or the figure missing`);
       const scale = words.map((t) => /^(?:SCALE )?1:(\d+)$/.exec(t.text)?.[1]).filter(Boolean); ok(scale.every((n) => ['5', '10', '20', '25', '50', '100', '200'].includes(n)), `${id}: scale ${scale}`);
+      if (['door_window_schedule', 'staircase_detail', 'wet_areas', 'typical_details', 'footing_detail', 'column_detail', 'water_tank', 'waterproofing', 'side_elevation'].includes(s.type)) ok(scale.length > 0, `${id}: a detail without a scale`);
+      if (s.type === 'water_tank') ok(words.some((t) => /^Stand 300/.test(t.text)) && words.some((t) => t.text === 'Rising main, float valve'), `${id}: the overhead tank is not the ready-made tank of the BOQ`);
+      if (s.type === 'stp_detail') ok(words.some((t) => /NOT TO SCALE/.test(t.text)), `${id}: the treatment diagram must say it is not to scale`);
+      if (s.type === 'site_plan') ok(items.filter((i) => i.kind === 'stroke' && i.color === '#5f7488').length > 12, `${id}: the ground floor is not drawn on the plot`);
       if (!PLANS.includes(s.type)) continue;
       ok(scale.length > 0, `${id}: no scale`);
       const n = words.find((t) => t.text === 'N' && t.y > 1300), want = { North: [0, 1], South: [0, -1], East: [1, 0], West: [-1, 0] }[facing]; // the road is at the bottom
