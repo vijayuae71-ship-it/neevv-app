@@ -59,6 +59,7 @@ const STYLE_PHOTOS: Partial<Record<InteriorStyle, string>> = {
   modern_minimalist: '/style-photos/modern_minimalist.jpg',
   contemporary_indian: '/style-photos/contemporary_indian.jpg',
   traditional: '/style-photos/traditional.jpg',
+  industrial: '/style-photos/industrial.jpg',
 };
 
 function extractDesignableRooms(layout: Layout): Room[] {
