@@ -32,7 +32,7 @@ interface Props {
   onLookChange?: (seed: DesignSeed) => void;
 }
 
-type DrawingType =
+export type DrawingType =
   | 'workingPlan'
   | 'doorWindow'
   | 'excavation'
@@ -63,7 +63,7 @@ type DrawingType =
   | 'fireSafety';
 
 /* Map internal drawing types to API drawing types */
-const aiDrawingMap: Record<DrawingType, string> = {
+export const aiDrawingMap: Record<DrawingType, string> = {
   workingPlan: 'working_plan',
   doorWindow: 'door_window_schedule',
   excavation: 'excavation',
@@ -98,6 +98,38 @@ const aiDrawingMap: Record<DrawingType, string> = {
 const FLOOR_SPECIFIC: DrawingType[] = ['workingPlan', 'electrical', 'plumbing', 'tiling', 'brickwork', 'officeFurniture', 'hvac', 'fireSafety'];
 /** Shown only for office buildings. */
 const OFFICE_ONLY: DrawingType[] = ['officeFurniture', 'hvac', 'fireSafety'];
+
+/** What each sheet shows. */
+export const sheetNotes = (requirements: ProjectRequirements): Record<DrawingType, string> => ({
+    excavation: 'Trench excavation layout with depths, bench mark, center line pegs, and earth removal volume. Trench width: 1800mm (1200mm footing + 300mm working space each side).',
+    foundation: 'Foundation layout: the adopted system (isolated pads, combined footings or raft — chosen from footing overlap, SBC and soil type), column marks, plinth beams and a foundation schedule.',
+    footingDetail: 'Foundation details for the adopted system: section and plan with bottom/top mesh, PCC bed, column starters, founding level and the soil caution where it applies.',
+    rccDetail: 'RCC beam & slab layout: every beam marked (FB/RB) on its real line with a beam schedule — size, bottom, continuous top and extra top bars over supports, stirrups — and slab marks with thickness and span type.',
+    workingPlan: 'Dimensioned working plan from the locked plan: wall-face, opening and overall dimension strings, column grid, door/window marks, room sizes and areas, floor levels and section marker.',
+    doorWindow: 'Door, window and ventilator schedule: marks, sizes, sills, lintel levels, materials and counts per floor (matching the BOQ), with type elevations at 1:50.',
+    reinforcement: 'Column schedule by type for each storey with sections at 1:10, and the typical continuous beam detail with bar zones and sections at support and mid-span.',
+    barBending: 'Bar Bending Schedule per IS 2502. All members quantified with bar mark, diameter, shape code, cutting length, and total weight.',
+    section: `Cross-section through the stair: foundation at the assumed founding depth, RCC frame, slabs, stair flights, parapet and stair head room. Plinth 450 mm; floor-to-floor 3000 mm.`,
+    elevation: `Front elevation as seen from the road (${requirements.facing} facing): openings, sills and chajjas from the locked plan, plinth, slab bands, parapet, stair head room and overhead tank.`,
+    coverSheet: 'Cover sheet: project data, drawing register (every sheet with number and revision), general notes, codes and abbreviations.',
+    sectionBB: 'Section 2–2 from the road to the rear through the largest room: foundations cut, plinth, walls and openings cut, slabs and beams, levels and room depths.',
+    wetAreas: 'Toilet and kitchen enlargements at 1:25 / 1:50: fixture set-out from the plumbing layout, counter, sink and hob, and the toilet service-wall elevation with tile height.',
+    officeFurniture: 'Whole-floor furniture: every room furnished with the same placement as its interior sheets — workstation clusters, cabins, meeting rooms, reception, toilet cubicles — with a furniture count.',
+    hvac: 'HVAC: cooling load room by room (TR), ceiling cassettes and wall units, exhaust fans, refrigerant routes to the riser and VRV outdoor units on the terrace. Counts equal the fit-out BOQ.',
+    fireSafety: 'Fire safety and escape: sprinklers, smoke detectors, extinguishers, call points, hooters, exit signs, emergency lights, hose reel, escape routes and the NBC travel-distance check. Counts equal the fit-out BOQ.',
+    typicalDetails: 'Typical details: lintel & chajja (1:10), plinth / DPC / plinth protection, stair railing and parapet coping with roof upstand (1:20).',
+    sideElevation: 'Left, right and rear elevations at one common scale, each as seen from outside that side: openings from the locked plan, levels, stair head room and overhead tank.',
+    sitePlan: 'Site plan: plot, setbacks (required vs provided), building footprint, main gate, parking, sump, manhole, rain-water pipes and an area statement (coverage, built-up, FSI) matching the planner and BOQ.',
+    terracePlan: 'Terrace / roof plan: parapet, stair head room with door, overhead tank(s) sized as in the BOQ, falls to the four rain-water pipes and a terrace schedule.',
+    brickwork: 'Masonry layout from the locked plan: 230 mm external and 115 mm internal walls, balcony railings, openings with lintels, wall lengths and masonry quantities matching the BOQ.',
+    electrical: 'Electrical layout from the locked plan: room-wise light, fan, exhaust, socket, 16A and AC points, switch boards, DB and circuit runs, with a point schedule matching the BOQ.',
+    plumbing: 'Plumbing layout from the locked plan: WC, basin, shower, sink and floor traps in each wet room, supply from the OHT, SWR drainage, stacks, inspection chambers, sump and RWPs, with a fixture schedule matching the BOQ.',
+    tiling: 'Tiling layout from the locked plan: room-wise floor tiles, bath wall tiles, kitchen counter and dado, stair granite, with areas matching the BOQ.',
+    staircase: 'Dog-leg staircase detail: section and plan views with tread/riser dimensions, waist slab, handrail, landing, reinforcement per IS 456 / NBC 2016.',
+    waterTank: 'Underground sump and overhead tank details: section views with reinforcement, inlet/outlet pipes, waterproof coating, capacity calculations per IS 3370.',
+    waterproofing: 'Waterproofing details for roof terrace (APP membrane + brick bat coba) and bathroom (sunken floor + membrane) per IS 3067 / NBC Part 7.',
+    stp: 'Sewage Treatment Plant layout: bar screen, settling tank, anaerobic baffled reactor, filter media, chlorination chamber with flow direction per CPCB / NBC Part 9.',
+});
 
 export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, onDrawingGenerated, structuralResult, bbsResult, statusBadge, onLookChange }) => {
   const structuralOverlay = useMemo(() => {
@@ -451,36 +483,7 @@ export const WorkingDrawings: React.FC<Props> = ({ layout, requirements, boq, on
     Office: 'text-gray-700',
   };
 
-  const descriptions: Record<DrawingType, string> = {
-    excavation: 'Trench excavation layout with depths, bench mark, center line pegs, and earth removal volume. Trench width: 1800mm (1200mm footing + 300mm working space each side).',
-    foundation: 'Foundation layout: the adopted system (isolated pads, combined footings or raft — chosen from footing overlap, SBC and soil type), column marks, plinth beams and a foundation schedule.',
-    footingDetail: 'Foundation details for the adopted system: section and plan with bottom/top mesh, PCC bed, column starters, founding level and the soil caution where it applies.',
-    rccDetail: 'RCC beam & slab layout: every beam marked (FB/RB) on its real line with a beam schedule — size, bottom, continuous top and extra top bars over supports, stirrups — and slab marks with thickness and span type.',
-    workingPlan: 'Dimensioned working plan from the locked plan: wall-face, opening and overall dimension strings, column grid, door/window marks, room sizes and areas, floor levels and section marker.',
-    doorWindow: 'Door, window and ventilator schedule: marks, sizes, sills, lintel levels, materials and counts per floor (matching the BOQ), with type elevations at 1:50.',
-    reinforcement: 'Column schedule by type for each storey with sections at 1:10, and the typical continuous beam detail with bar zones and sections at support and mid-span.',
-    barBending: 'Bar Bending Schedule per IS 2502. All members quantified with bar mark, diameter, shape code, cutting length, and total weight.',
-    section: `Cross-section through the stair: foundation at the assumed founding depth, RCC frame, slabs, stair flights, parapet and stair head room. Plinth 450 mm; floor-to-floor 3000 mm.`,
-    elevation: `Front elevation as seen from the road (${requirements.facing} facing): openings, sills and chajjas from the locked plan, plinth, slab bands, parapet, stair head room and overhead tank.`,
-    coverSheet: 'Cover sheet: project data, drawing register (every sheet with number and revision), general notes, codes and abbreviations.',
-    sectionBB: 'Section 2–2 from the road to the rear through the largest room: foundations cut, plinth, walls and openings cut, slabs and beams, levels and room depths.',
-    wetAreas: 'Toilet and kitchen enlargements at 1:25 / 1:50: fixture set-out from the plumbing layout, counter, sink and hob, and the toilet service-wall elevation with tile height.',
-    officeFurniture: 'Whole-floor furniture: every room furnished with the same placement as its interior sheets — workstation clusters, cabins, meeting rooms, reception, toilet cubicles — with a furniture count.',
-    hvac: 'HVAC: cooling load room by room (TR), ceiling cassettes and wall units, exhaust fans, refrigerant routes to the riser and VRV outdoor units on the terrace. Counts equal the fit-out BOQ.',
-    fireSafety: 'Fire safety and escape: sprinklers, smoke detectors, extinguishers, call points, hooters, exit signs, emergency lights, hose reel, escape routes and the NBC travel-distance check. Counts equal the fit-out BOQ.',
-    typicalDetails: 'Typical details: lintel & chajja (1:10), plinth / DPC / plinth protection, stair railing and parapet coping with roof upstand (1:20).',
-    sideElevation: 'Left, right and rear elevations at one common scale, each as seen from outside that side: openings from the locked plan, levels, stair head room and overhead tank.',
-    sitePlan: 'Site plan: plot, setbacks (required vs provided), building footprint, main gate, parking, sump, manhole, rain-water pipes and an area statement (coverage, built-up, FSI) matching the planner and BOQ.',
-    terracePlan: 'Terrace / roof plan: parapet, stair head room with door, overhead tank(s) sized as in the BOQ, falls to the four rain-water pipes and a terrace schedule.',
-    brickwork: 'Masonry layout from the locked plan: 230 mm external and 115 mm internal walls, balcony railings, openings with lintels, wall lengths and masonry quantities matching the BOQ.',
-    electrical: 'Electrical layout from the locked plan: room-wise light, fan, exhaust, socket, 16A and AC points, switch boards, DB and circuit runs, with a point schedule matching the BOQ.',
-    plumbing: 'Plumbing layout from the locked plan: WC, basin, shower, sink and floor traps in each wet room, supply from the OHT, SWR drainage, stacks, inspection chambers, sump and RWPs, with a fixture schedule matching the BOQ.',
-    tiling: 'Tiling layout from the locked plan: room-wise floor tiles, bath wall tiles, kitchen counter and dado, stair granite, with areas matching the BOQ.',
-    staircase: 'Dog-leg staircase detail: section and plan views with tread/riser dimensions, waist slab, handrail, landing, reinforcement per IS 456 / NBC 2016.',
-    waterTank: 'Underground sump and overhead tank details: section views with reinforcement, inlet/outlet pipes, waterproof coating, capacity calculations per IS 3370.',
-    waterproofing: 'Waterproofing details for roof terrace (APP membrane + brick bat coba) and bathroom (sunken floor + membrane) per IS 3067 / NBC Part 7.',
-    stp: 'Sewage Treatment Plant layout: bar screen, settling tank, anaerobic baffled reactor, filter media, chlorination chamber with flow direction per CPCB / NBC Part 9.',
-  };
+  const descriptions = sheetNotes(requirements);
 
   const cacheKey = getCacheKey(activeDrawing, selectedFloor);
   const activeImage = aiImages[cacheKey];

@@ -7,6 +7,7 @@ import { RoleGate, useRoleGate } from '@/components/RoleQuestion';
 import { useEdition } from '@/hooks/useEdition';
 import AppNav, { type NavItem, type NavMove } from '@/components/AppNav';
 import StudioFrame, { type MenuLink } from '@/components/StudioFrame';
+import StudioDrawings from '@/components/StudioDrawings';
 import StudioCompare from '@/components/StudioCompare';
 import { sameLayout } from '@/utils/layoutFacts';
 import { RequirementForm } from '@/components/RequirementForm';
@@ -1064,6 +1065,8 @@ function HomePageInner() {
     if (!to || !canNavigate(to.id) || step === 'requirements' || (step === 'rates' && dir > 0)) return undefined;
     return { label: to.label, go: () => { if (to.id === 'interior') setInteriorTab(INTERIOR_TABS[0].id); setStep(to.id); } };
   };
+  const chosenAt = selectedLayout ? layouts.findIndex((l) => sameLayout(l, selectedLayout)) : -1;
+  const layoutLetter = chosenAt >= 0 ? String.fromCharCode(65 + chosenAt) : undefined;
   const flat = mode === 'interior_only' && selectedLayout !== null;
   const flatDesign = flat && step === 'interior'; // otherwise the flat's form, reopened
 
@@ -1099,7 +1102,11 @@ function HomePageInner() {
             {step === 'isometric' && selectedLayout && requirements && (
               <IsometricView layout={selectedLayout} requirements={requirements} structuralResult={structuralResult} />
             )}
-            {step === 'working' && selectedLayout && requirements && (
+            {studio && step === 'working' && selectedLayout && requirements && (
+              <StudioDrawings layout={selectedLayout} letter={layoutLetter} requirements={requirements} boq={boq} structuralResult={structuralResult} bbsResult={bbsResult} drawn={generatedDrawingTypes} onDrawn={handleDrawingGenerated}
+                projectId={autoSaveProjectId} onLookChange={(seed) => setSelectedLayout((l) => (l ? { ...l, designSeed: seed } : l))} onBusiness={() => { setDashSection('business'); setMode('dashboard'); }} />
+            )}
+            {!studio && step === 'working' && selectedLayout && requirements && (
               <WorkingDrawings layout={selectedLayout} requirements={requirements} boq={boq} onDrawingGenerated={handleDrawingGenerated} structuralResult={structuralResult} bbsResult={bbsResult} statusBadge={statusBadge} onLookChange={(seed) => setSelectedLayout((l) => (l ? { ...l, designSeed: seed } : l))} />
             )}
             {step === 'rates' && selectedLayout && requirements && (

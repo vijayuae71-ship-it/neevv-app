@@ -85,6 +85,7 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
           <p id="note-help" className="mt-2 text-[15px] text-studio-body">{!note.trim() ? 'Optional. If you leave it empty, your client sees no note.'
             : from ? `Your client sees this from ${from}.` : signedIn ? 'Your client sees this with your name and logo, once you add them.' : 'Your client sees this on the page you send.'}
             {signedIn && note.trim() && !pro?.personName && <> <button type="button" onClick={onBusiness} className="min-h-6 underline underline-offset-4 hover:text-studio-brand">Add your name</button></>}</p>
+          {note.trim() && <p className="mt-1 text-[15px] text-studio-body">Changed the note after sending? Send a new link.</p>}
         </section>
         <section aria-label="Cost" className="flex min-w-0 flex-col px-4 py-6 md:px-7 lg:flex-[1_1_290px]">
           <h2 className="!text-[17px] font-bold !tracking-normal">What it should cost</h2>
