@@ -235,18 +235,26 @@ function dxfText(t: string): string {
 /** DXF as UTF-8 bytes (the file header says AC1024, which CAD reads as UTF-8). */
 export function dxfBytes(dxf: string): Uint8Array { return new TextEncoder().encode(dxf); }
 
-/** One sheet as DXF R12: paper millimetres (A3 = 420 × 297), layers by line role, true text. */
-export function sheetToDXF(sh: VectorSheet): string {
-  const X = (x: number) => n2(x / PX_PER_MM), Y = (y: number) => n2((sh.height - y) / PX_PER_MM);
+/** The scale a sheet's main drawing is printed at (50 for 1:50), and whether all its drawings share it. No scale on the sheet: 1. */
+export function sheetScale(sh: VectorSheet): { scale: number; mixed: boolean } {
+  const found = sh.items.flatMap((it) => { const m = it.kind === 'text' ? /^SCALE 1:(\d+)$/.exec(it.text) : null; return m && it.kind === 'text' ? [{ n: Number(m[1]), y: it.y }] : []; });
+  if (!found.length) return { scale: 1, mixed: false };
+  const count = (n: number) => found.filter((f) => f.n === n).length, strip = found.find((f) => f.y > 1370); // the title under a plan
+  const main = strip?.n ?? found.reduce((a, f) => (count(f.n) > count(a.n) ? f : a)).n;
+  return { scale: main, mixed: found.some((f) => f.n !== main) };
+}
+/** One sheet as DXF R12, layers by line role, true text. times 1: paper millimetres (A3 = 420 × 297); times 50: a 1:50 drawing at true size. */
+export function sheetToDXF(sh: VectorSheet, times = 1): string {
+  const X = (x: number) => n2((x / PX_PER_MM) * times), Y = (y: number) => n2(((sh.height - y) / PX_PER_MM) * times);
   const e: string[] = [];
   const g = (code: number, v: string | number) => e.push(String(code), String(v));
   for (const it of sh.items) {
-    if (it.kind === 'image') { g(0, 'TEXT'); g(8, 'NV-TEXT'); g(62, 7); g(10, X(it.x)); g(20, Y(it.y + it.h * 0.75)); g(30, 0); g(40, 4); g(1, dxfText(it.alt)); g(7, 'NV-BOLD'); continue; }
+    if (it.kind === 'image') { g(0, 'TEXT'); g(8, 'NV-TEXT'); g(62, 7); g(10, X(it.x)); g(20, Y(it.y + it.h * 0.75)); g(30, 0); g(40, 4 * times); g(1, dxfText(it.alt)); g(7, 'NV-BOLD'); continue; }
     const col = rgb(it.color); if (!col) continue;
     const clipPolys = it.clips.map((c) => flatten(c).flatMap((f) => f.pts)).filter((p) => p.length > 2);
     if (it.kind === 'text') {
       if (clipPolys.some((p) => !inside({ x: it.x, y: it.y }, p))) continue;
-      const h = (it.size * 0.72) / PX_PER_MM, rot = (-it.angle * 180) / Math.PI;
+      const h = ((it.size * 0.72) / PX_PER_MM) * times, rot = (-it.angle * 180) / Math.PI;
       const hj = it.align === 'center' ? 1 : it.align === 'right' || it.align === 'end' ? 2 : 0, vj = it.baseline === 'middle' ? 2 : it.baseline === 'top' ? 3 : it.baseline === 'bottom' ? 1 : 0;
       g(0, 'TEXT'); g(8, it.legend ? 'NV-LEGEND' : it.rooms ? 'NV-ROOMS' : 'NV-TEXT'); g(62, aci(col)); g(10, X(it.x)); g(20, Y(it.y)); g(30, 0); g(40, n2(h)); g(1, dxfText(it.text));
       if (Math.abs(rot) > 0.01) g(50, n2(rot));
@@ -268,7 +276,7 @@ export function sheetToDXF(sh: VectorSheet): string {
       }
       continue;
     }
-    const layer = layerFor(d, col), ci = aci(col), wmm = d.width / PX_PER_MM >= 0.35 ? n2(d.width / PX_PER_MM) : '';
+    const layer = layerFor(d, col), ci = aci(col), wmm = d.width / PX_PER_MM >= 0.35 ? n2((d.width / PX_PER_MM) * times) : '';
     for (const f of polys) {
       const pts = f.closed ? [...f.pts, f.pts[0]] : f.pts;
       for (const run of clipPolys.length ? clipPolyline(pts, clipPolys) : [pts]) {
@@ -284,11 +292,11 @@ export function sheetToDXF(sh: VectorSheet): string {
       }
     }
   }
-  const W = n2(sh.width / PX_PER_MM), Hh = n2(sh.height / PX_PER_MM);
+  const W = n2((sh.width / PX_PER_MM) * times), Hh = n2((sh.height / PX_PER_MM) * times);
   const head = [
     '0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1024', '9', '$DWGCODEPAGE', '3', 'ANSI_1252', '9', '$INSBASE', '10', '0', '20', '0', '30', '0',
     '9', '$EXTMIN', '10', '0', '20', '0', '30', '0', '9', '$EXTMAX', '10', W, '20', Hh, '30', '0',
-    '9', '$LIMMIN', '10', '0', '20', '0', '9', '$LIMMAX', '10', W, '20', Hh, '9', '$LTSCALE', '40', '1',
+    '9', '$LIMMIN', '10', '0', '20', '0', '9', '$LIMMAX', '10', W, '20', Hh, '9', '$LTSCALE', '40', String(times),
     '9', '$INSUNITS', '70', '4', '9', '$MEASUREMENT', '70', '1', '0', 'ENDSEC',
     '0', 'SECTION', '2', 'TABLES',
     '0', 'TABLE', '2', 'LTYPE', '70', '2',

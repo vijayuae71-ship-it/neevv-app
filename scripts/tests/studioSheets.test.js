@@ -21,7 +21,7 @@ const { designProject } = require(path.join(OUT, 'utils/projectEstimate.js'));
 const { extractOpeningsSchedule } = require(path.join(OUT, 'utils/openingsExtractor.js'));
 const { generateVectorDrawing, sheetIndex } = require(path.join(OUT, 'utils/drawingEngine.js'));
 const { setSheetStyle, sheetLogo, hidden, strokeLines, isWall } = require(path.join(OUT, 'utils/sheetStyle.js'));
-const { sheetToDXF } = require(path.join(OUT, 'utils/vectorExport.js'));
+const { sheetToDXF, sheetScale } = require(path.join(OUT, 'utils/vectorExport.js'));
 
 let checks = 0, fails = 0;
 const ok = (cond, msg) => { checks++; if (!cond) { fails++; if (fails < 20) console.log('FAIL', msg); } };
@@ -60,6 +60,11 @@ const PLANS = ['site_plan', 'working_plan', 'terrace_plan', 'excavation', 'colum
       if (s.type === 'stp_detail') ok(words.some((t) => /NOT TO SCALE/.test(t.text)), `${id}: the treatment diagram must say it is not to scale`);
       if (s.type === 'site_plan') ok(items.filter((i) => i.kind === 'stroke' && i.color === '#5f7488').length > 12, `${id}: the ground floor is not drawn on the plot`);
       if (!PLANS.includes(s.type)) continue;
+      if (s.type === 'working_plan') {
+        const real = Math.max(...words.filter((t) => /^\d{4,5}$/.test(t.text)).map((t) => +t.text)), { scale: at, mixed } = sheetScale(s.v), L = sheetToDXF(s.v, at).split('\r\n'), lengths = [];
+        for (let i = 0; i < L.length - 1; i += 2) if (L[i] === '0' && L[i + 1] === 'LINE') { const v = {}; for (let j = i + 2; L[j] !== '0'; j += 2) v[L[j]] = +L[j + 1]; lengths.push(Math.hypot(v[11] - v[10], v[21] - v[20])); }
+        ok(at >= 50 && !mixed && lengths.some((n) => Math.abs(n - real) < 1), `${id}: the DXF is not at true size, no line of ${real}`);
+      }
       ok(scale.length > 0, `${id}: no scale`);
       const n = words.find((t) => t.text === 'N' && t.y > 1300), want = { North: [0, 1], South: [0, -1], East: [1, 0], West: [-1, 0] }[facing]; // the road is at the bottom
       const at = n && [Math.sign(Math.round((n.x - 92) / 9)), Math.sign(Math.round((n.y - 1404) / 9))]; ok(n && at[0] === want[0] && at[1] === want[1], `${id}: north arrow points to ${at}`);

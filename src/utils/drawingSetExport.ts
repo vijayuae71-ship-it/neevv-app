@@ -1,7 +1,8 @@
 import type { Layout, ProjectRequirements, BOQ, RoomInterior } from '../types';
 import { generateVectorDrawing, sheetIndex, INTERIOR_SHEET_TYPES, sheetNumber } from './drawingEngine';
 import { isOfficeLayout } from './officeServices';
-import { sheetsToPDF, sheetToDXF, dxfBytes, zipFiles } from './vectorExport';
+import { sheetsToPDF, sheetToDXF, sheetScale, dxfBytes, zipFiles } from './vectorExport';
+import { sheetStyle } from './sheetStyle';
 import type { VectorSheet } from './vectorCanvas';
 
 const README = `neevv CAD set
@@ -23,6 +24,22 @@ NV-ROOMS (room names and areas), NV-LEGEND (legend and notes blocks; hide or sel
 PRELIMINARY DESIGN - VERIFY WITH A LICENSED PROFESSIONAL BEFORE EXECUTION.
 `;
 
+/** neevv studio: every sheet opens at true size, so the architect can set the scale in CAD. */
+function trueSizeReadme(sheets: VectorSheet[]): string {
+  const list = sheets.map((s) => {
+    const { scale, mixed } = sheetScale(s), note = scale === 1 ? 'no scale: table or diagram, in paper mm' : mixed ? `true size for the 1:${scale} views only; the other views on it are not` : 'true size';
+    return `${(s.sheetNo ?? '').padEnd(8)}${(s.title ?? '').padEnd(40)}${note}`;
+  });
+  const units = README.slice(README.indexOf('Units:'), README.indexOf('Layers:'));
+  return README.replace(units, `Units: millimetres at TRUE SIZE. A 7100 mm wall measures 7100 in CAD.
+Set your own print scale in the layout. The sheet border is enlarged with the drawing:
+print it at the scale in the title block to get A3, or delete it and use your own.
+
+${list.join('\n')}
+
+`);
+}
+
 function save(data: Uint8Array, name: string, type: string): void {
   const url = URL.createObjectURL(new Blob([data as BlobPart], { type }));
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
@@ -43,7 +60,8 @@ export async function downloadVectorPDF(sheets: VectorSheet[], name: string, tit
   save(await sheetsToPDF(sheets, title), `${slug(name)}.pdf`, 'application/pdf');
 }
 export function downloadCADSet(sheets: VectorSheet[], name: string): void {
-  const files = sheets.map((s, i) => ({ name: `${s.sheetNo ?? String(i + 1).padStart(2, '0')}_${slug(s.title ?? 'sheet')}.dxf`, data: dxfBytes(sheetToDXF(s)) }));
-  save(zipFiles([{ name: 'README.txt', data: README }, ...files]), `${slug(name)}-cad-dxf.zip`, 'application/zip');
+  const studio = !!sheetStyle();
+  const files = sheets.map((s, i) => ({ name: `${s.sheetNo ?? String(i + 1).padStart(2, '0')}_${slug(s.title ?? 'sheet')}.dxf`, data: dxfBytes(sheetToDXF(s, studio ? sheetScale(s).scale : 1)) }));
+  save(zipFiles([{ name: 'README.txt', data: studio ? trueSizeReadme(sheets) : README }, ...files]), `${slug(name)}-cad-dxf.zip`, 'application/zip');
 }
 export { sheetNumber };

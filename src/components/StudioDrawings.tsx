@@ -182,7 +182,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
               </table>
             ) : (<><h2 className="!text-[17px] font-bold !tracking-normal">About this sheet</h2><p className="mt-2 text-base text-studio-body">{OWN_NOTES[sheet.id] ?? sheetNotes(r)[sheet.id]}</p></>)}
             {LOOKS.includes(sheet.id) && <div className="mt-5"><ElevationLookPicker seed={layout.designSeed} onChange={onLookChange} /></div>}
-            <p className="mt-6 text-studio-body">{CAD_RULE} DXF opens in AutoCAD, BricsCAD and LibreCAD.</p>
+            <p className="mt-6 text-studio-body">{CAD_RULE} DXF opens at true size in AutoCAD, BricsCAD and LibreCAD, so you can set the final scale there.</p>
             <button type="button" className={`mt-3 ${second}`} onClick={() => download('dxf')} disabled={!ready || !!busy}>{busy === 'dxf' ? 'Preparing…' : 'Download DXF files'}</button>
           </div>
           <div className={`mt-auto border-t border-studio-ink ${readable ? '' : 'lg:mt-0 lg:flex-[1_1_310px] lg:border-l lg:border-t-0'}`}>
