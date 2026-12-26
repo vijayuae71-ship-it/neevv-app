@@ -19,7 +19,7 @@ export function FrameAction({ cost, note, label, onClick, disabled }: { cost?: s
     {top && createPortal(<>{money}{button('')}</>, top)}
     {foot && createPortal(
       <div className="flex items-center justify-between gap-3 border-t border-studio-ink bg-sand px-4 py-2.5">
-        <div className="min-w-0 leading-tight">{money}{note && <span className="block text-[13px] text-studio-body">{note}</span>}</div>
+        {(cost || note) && <div className="min-w-0 leading-tight">{money}{note && <span className="block text-[13px] text-studio-body">{note}</span>}</div>}
         {button(cost || note ? '!shrink leading-tight' : 'flex-1')}
       </div>, foot)}
   </>);

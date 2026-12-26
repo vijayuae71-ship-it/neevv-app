@@ -133,7 +133,7 @@ export function uploadedPlanToLayout(p: ExtractedPlan, city = 'Not specified', s
     id: 'uploaded-plan', name: 'Your uploaded plan', strategy: 'User Uploaded Drawing',
     description: `Plan read from your drawing — ${p.plotWidthFt}′×${p.plotDepthFt}′ plot`,
     floors, vastuScore: 0, vastuDetails: [], nbcCompliant: true, nbcIssues: [],
-    builtUpAreaSqM: builtUp, builtUpAreaSqFt: builtUp * 10.7639, totalBuiltUpSqFt: builtUp * 10.7639,
+    builtUpAreaSqM: builtUp, builtUpAreaSqFt: Math.round(builtUp * 10.7639), totalBuiltUpSqFt: Math.round(builtUp * 10.7639),
     setbacks, plotWidthM: snap(plotW), plotDepthM: snap(plotD), buildableWidthM: snap(plotW - setbacks.left - setbacks.right), buildableDepthM: snap(plotD - setbacks.front - setbacks.rear),
     buildingWidthMm: Math.round(W * 1000), buildingDepthMm: Math.round(D * 1000), structuralGridM: grid,
     openingsSchedule: { openings, totalDoors: doors, totalWindows: openings.filter((o) => o.type === 'window').length, totalVentilators: openings.filter((o) => o.type === 'ventilator').length, scheduleText: '' },

@@ -13,7 +13,7 @@ interface Props {
   onChange: (next: Partial<RoomBrief>) => void;
   onDone: () => void;
 }
-const WALLS = [{ value: 'front', label: 'Front wall (top of plan)' }, { value: 'rear', label: 'Back wall' }, { value: 'left', label: 'Left wall' }, { value: 'right', label: 'Right wall' }];
+const WALLS = [{ value: 'front', label: 'Front wall' }, { value: 'rear', label: 'Back wall' }, { value: 'left', label: 'Left wall' }, { value: 'right', label: 'Right wall' }];
 const fits = (n: number) => n >= 4 && n <= 30;
 
 /** neevv studio: the brief for a single room. */
@@ -40,7 +40,7 @@ export default function StudioRoom({ rooms, looks, value: v, onChange, onDone }:
                 <LineSelect label="Door on" options={WALLS} value={v.door} onChange={(e) => onChange({ door: e.target.value as Wall })} />
                 <LineSelect label="Window on" options={[...WALLS, { value: 'none', label: 'No window' }]} value={v.window} onChange={(e) => onChange({ window: e.target.value as Wall | 'none' })} />
               </div>
-              <p className="mt-4 text-[15px] text-studio-body">{ready && <><b className="text-studio-ink">{Math.round(v.width * v.depth)} sq ft</b> of floor. </>}Width runs along the front and back walls. Furniture is placed around the door and window.</p>
+              <p className="mt-4 text-[15px] text-studio-body">{ready && <><b className="text-studio-ink">{Math.round(v.width * v.depth)} sq ft</b> of floor. </>}The front wall is at the top of the plan, and width runs along it. Furniture is placed around the door and window.</p>
             </div>
             <Choices small legend="Look" options={looks.map((l) => ({ value: l.id, label: l.name }))} value={v.style} onPick={(style) => onChange({ style })} />
           </>) : <p className="text-studio-body">Pick a room to set its size, door, window and look.</p>}
