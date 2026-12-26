@@ -6,7 +6,7 @@ import type { BOQ, Layout, ProjectRequirements } from '../types';
 import { useSheetStyle } from '@/hooks/useSheetStyle';
 import { authFetch } from '@/utils/authFetch';
 import { useAuth } from '@/hooks/useAuth';
-import { designKey, sheetVersion, type SheetVersion, type Version } from '@/utils/versions';
+import { designKey, sheetVersion, versionDay, type SheetVersion, type Version } from '@/utils/versions';
 import { tagToProject } from '@/utils/projectAssetsClient';
 import { formatCostRange } from '@/utils/projectEstimate';
 import { generatePhoneDrawing, generateVectorDrawing, sheetIndex } from '../utils/drawingEngine';
@@ -99,7 +99,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
     return () => { here = false; };
   }, [loading, signedIn, projectId]);
   const design = useMemo(() => designKey(layout, r), [layout, r]);
-  const version = useMemo<SheetVersion | null | undefined>(() => last && { no: last.no, at: last.at, request: last.request, sent: last.key === design }, [last, design]);
+  const version = useMemo<SheetVersion | null | undefined>(() => last && { no: last.no, at: last.at, request: last.request, sent: last.key === design, signedAt: last.signed?.at }, [last, design]);
   const { key: look, practice } = useSheetStyle(version);
   // draw the whole set in the background, one sheet at a time, so the screen stays quick
   const latest = useRef({ drawn, onDrawn }); latest.current = { drawn, onDrawn };
@@ -152,7 +152,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
   return (
     <div className="flex min-h-full flex-col text-[17px] leading-normal">
       <FrameAction cost={boq ? formatCostRange(boq.totalCost) : undefined} label={busy === 'pdf' ? 'Preparing…' : 'Download draft set'} onClick={() => download('pdf')} disabled={!ready || !!busy} />
-      <ScreenTitle title={`${sheets.length} sheets, ready for your red pen`}><p>They all follow {letter ? `layout ${letter}` : 'the layout you chose'}. Review and complete each one before you issue it.</p>{version && <p className="mt-1 font-semibold">{version.sent ? `These are the drawings of ${sheetVersion(version).line.replace('Version', 'version')}.` : `${sheetVersion(version).line}.`}</p>}</ScreenTitle>
+      <ScreenTitle title={`${sheets.length} sheets, ready for your red pen`}><p>They all follow {letter ? `layout ${letter}` : 'the layout you chose'}. Review and complete each one before you issue it.</p>{version && <p className="mt-1 font-semibold">{version.sent ? `These are the drawings of ${sheetVersion(version).line.replace('Version', 'version')}${version.signedAt ? `, signed by your client on ${versionDay(version.signedAt)}` : ''}.` : `${sheetVersion(version).line}.`}</p>}</ScreenTitle>
       {failed && <p role="alert" className="border-b border-studio-ink px-4 py-3 font-semibold text-[#9E2F22] md:px-7">The files could not be made. Please try again.</p>}
       {undrawn.length > 0 && <p role="alert" className="border-b border-studio-ink px-4 py-3 font-semibold text-[#9E2F22] md:px-7">These sheets could not be drawn and are left out of the set: {undrawn.join(', ')}.</p>}
       <div className={`flex flex-1 flex-col ${readable ? 'lg:flex-row' : ''}`}>

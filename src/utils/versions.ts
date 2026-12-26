@@ -10,11 +10,11 @@ import type { ClientReply } from './clientReply';
  */
 export interface VersionStamp { no: number; /** when it was sent */ at: string; /** what the client asked for */ request: string }
 /** A version as its architect sees it. */
-export interface Version extends VersionStamp { token: string; live: boolean; views: number; changes: string[]; replies: ClientReply[]; /** the design, for its drawings */ key: string; drawings: boolean }
+export interface Version extends VersionStamp { token: string; live: boolean; views: number; changes: string[]; replies: ClientReply[]; /** the design, for its drawings */ key: string; drawings: boolean; /** who signed it, and when */ signed: { name: string; at: string } | null }
 /** What the next version would be, worked out from the saved project. */
 export interface NextVersion { no: number; same: boolean; changes: string[]; request: string }
 /** The locked design of a version: enough to draw its sheets again. */
-export interface VersionDesign { layout: Layout; requirements: ProjectRequirements; boq: BOQ | null; pro: { practice: string; logo?: string }; stamp: VersionStamp; projectId: string }
+export interface VersionDesign { layout: Layout; requirements: ProjectRequirements; boq: BOQ | null; pro: { practice: string; logo?: string }; stamp: VersionStamp & { signedAt?: string | null }; projectId: string }
 
 export const MAX_VERSIONS = 50;
 export const cleanRequest = cleanNote;
@@ -39,7 +39,7 @@ export function openRequest(versions: Pick<Version, 'at' | 'replies'>[]): string
   return last?.kind === 'change' && last.at > sent ? last.text : '';
 }
 
-const sorted = (v: unknown): unknown => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sorted(x)])) : v;
+export const sorted = (v: unknown): unknown => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sorted(x)])) : v;
 /** One key for one design. It changes when the drawings would change, and is the same after the project is saved and opened again. */
 export function designKey(l: Layout, r: ProjectRequirements): string {
   const text = JSON.stringify(sorted({
@@ -104,10 +104,10 @@ export function whatChanged(a: Compared, b: Compared): string[] {
 }
 
 /** How a sheet names its version. sent: false when the design has changed since it was sent. */
-export interface SheetVersion extends VersionStamp { sent: boolean }
+export interface SheetVersion extends VersionStamp { sent: boolean; /** when the client signed it */ signedAt?: string | null }
 export const sheetVersion = (v: SheetVersion) => ({
   rev: v.sent ? `R${v.no}` : `R${v.no + 1} draft`,
   line: v.sent ? `Version ${v.no}, ${versionTime(v.at)}` : `Changed after version ${v.no}, not sent yet`,
   // the sheet lettering has Latin letters only: a request in another script stays on the screen and is left off the sheet
-  reason: v.sent && v.request && !/[^\u0000-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2026]/.test(v.request) ? `MADE FOR: ${v.request.replace(/\s+/g, ' ')}` : '',
+  reason: !v.sent ? '' : [v.signedAt ? `APPROVED BY CLIENT: signed ${versionDay(v.signedAt)}` : '', v.request && !/[^\u0000-\u00ff\u2013\u2014\u2018\u2019\u201c\u201d\u2026]/.test(v.request) ? `MADE FOR: ${v.request.replace(/\s+/g, ' ')}` : ''].filter(Boolean).join('   •   '),
 });

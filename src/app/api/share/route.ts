@@ -5,7 +5,7 @@ import { verifyAuth, isAuthError } from '@/lib/auth-middleware';
 import { buildSnapshot } from '@/utils/shareSnapshot';
 import { allReplies, latestReplies } from '@/utils/clientReply';
 import { cleanRequest, designKey, MAX_VERSIONS, openRequest, whatChanged, type NextVersion } from '@/utils/versions';
-import { comparedOf, designRef, forScreen, packDesign, readDesign, sharesOf, versionsFrom } from '@/utils/versionStore';
+import { comparedOf, designRef, forScreen, packDesign, readDesign, sealedSignoff, sharesOf, versionsFrom } from '@/utils/versionStore';
 import { rateLimit, getRateLimitKey } from '@/utils/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -56,7 +56,7 @@ async function sendVersion(ownerId: string, projectId: string, restyleIds: strin
   return NextResponse.json({ success: true, token: out.token, no: out.no, url: `/s/${out.token}` });
 }
 
-/** GET ?projectId=&versions=1: every version sent from neevv studio, and what the next one would be. GET ?design=: the locked design of one version, for its drawings.
+/** GET ?projectId=&versions=1: every version sent from neevv studio, and what the next one would be. GET ?signoff=: what a client signed, for the sign-off sheet. GET ?design=: the locked design of one version, for its drawings.
  * GET ?projectId=: this project's live links and how many times each was opened. GET ?replies=1: the client's answers on each of my projects. */
 export async function GET(request: NextRequest) {
   const auth = await verifyAuth(request);
@@ -66,7 +66,13 @@ export async function GET(request: NextRequest) {
     const design = request.nextUrl.searchParams.get('design');
     if (design) {
       const d = /^[A-Za-z0-9_-]{16,32}$/.test(design) ? await readDesign(auth.userId, design) : null;
+      if (d) { const at = (await getAdminDb().collection('shares').doc(design).get()).data()?.signoff?.at; if (at) d.stamp.signedAt = at; }
       return d ? NextResponse.json({ success: true, design: d }) : NextResponse.json({ error: 'The drawings of this version were not found.' }, { status: 404 });
+    }
+    const signed = request.nextUrl.searchParams.get('signoff');
+    if (signed) {
+      const d = /^[A-Za-z0-9_-]{16,32}$/.test(signed) ? (await getAdminDb().collection('shares').doc(signed).get()).data() : null, signoff = d && d.ownerId === auth.userId ? sealedSignoff(d) : null;
+      return signoff ? NextResponse.json({ success: true, sheet: { snapshot: { ...d!.snapshot, planSvg: '', rooms: [] }, no: signoff.no, at: d!.createdAt, request: d!.version?.request ?? '', changes: d!.version?.changes ?? [], signoff } }) : NextResponse.json({ error: 'The sign-off was not found.' }, { status: 404 });
     }
     if (request.nextUrl.searchParams.get('versions')) {
       const id = request.nextUrl.searchParams.get('projectId') ?? '';
@@ -82,7 +88,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: true, versions: sent.map(forScreen), next });
     }
     if (request.nextUrl.searchParams.get('replies')) {
-      const all = await getAdminDb().collection('shares').where('ownerId', '==', auth.userId).select('projectId', 'createdAt', 'reply', 'replies', 'version.no', 'snapshot.studio.sqft').get();
+      const all = await getAdminDb().collection('shares').where('ownerId', '==', auth.userId).select('projectId', 'createdAt', 'reply', 'replies', 'version.no', 'signoff.name', 'signoff.at', 'snapshot.studio.sqft').get();
       return NextResponse.json({ success: true, replies: latestReplies(all.docs.map(d => ({ ...d.data(), token: d.id, studio: !!d.data().snapshot?.studio }))) });
     }
     const projectId = request.nextUrl.searchParams.get('projectId') ?? '';

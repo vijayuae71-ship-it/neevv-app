@@ -17,7 +17,7 @@ export function useSheetStyle(version: SheetVersion | null | undefined = null): 
   const { user, loading } = useAuth();
   const signedIn = !!user && !user.isAnonymous;
   const [state, setState] = useState({ key: '', practice: '' });
-  const stamp = version === undefined ? '' : version ? `${version.no} ${version.sent} ${version.at}` : 'none';
+  const stamp = version === undefined ? '' : version ? `${version.no} ${version.sent} ${version.at} ${version.signedAt ?? ''}` : 'none';
   useEffect(() => {
     if (studio && !stamp) return;
     let here = true;
