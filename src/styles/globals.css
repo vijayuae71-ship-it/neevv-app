@@ -84,8 +84,26 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
 .press { transition: transform 0.15s ease, box-shadow 0.2s ease; }
 .press:active { transform: scale(0.97); }
 
+/* studio front page: Bricolage Grotesque for the big headings, Inter for everything else */
+.studio-display :is(h1, h2) { font-family: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif; }
+
 /* neevv studio, the professional site: navy, gold and one plain typeface on every screen */
 html.studio {
+  /* paper, ink and thin lines, with square corners: every screen reads like a drawing sheet */
+  --color-sand: #fcfcfa;
+  --color-gray-50: #fcfcfa;
+  --color-base-200: #fcfcfa;
+  --color-base-300: #c6ccd3;
+  --color-gray-100: #f3f5f6;
+  --color-gray-200: #c6ccd3;
+  --color-gray-300: #c6ccd3;
+  --color-gray-400: #5b6878;
+  --color-gray-500: #465567;
+  --color-gray-600: #465567;
+  --color-studio-body: #465567;
+  --color-studio-mute: #465567;
+  --color-studio-line: #c6ccd3;
+  --radius-xs: 0; --radius-sm: 0; --radius-md: 0; --radius-lg: 0; --radius-xl: 0; --radius-2xl: 0; --radius-3xl: 0;
   --font-sans: 'Inter Variable', system-ui, sans-serif;
   --font-display: 'Inter Variable', system-ui, sans-serif;
   --color-primary: #3f6184;
@@ -102,4 +120,18 @@ html.studio {
   --color-blue-700: #355373;
   --color-blue-800: #24384d;
   --color-blue-900: #1b2a3a;
+}
+
+html.studio { --radius-field: 0; --radius-box: 0; --radius-selector: 0; }
+html.studio :focus-visible { outline: 3px solid #b8741a; outline-offset: 2px; }
+/* the chosen one, wherever there is a choice */
+.studio-picked { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 7px; }
+.studio-title { font-family: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif; font-size: clamp(30px, 3.1vw, 42px); line-height: 1.05; letter-spacing: -0.03em; font-weight: 800; text-wrap: balance; }
+/* inside a project, feedback is in the menu; the floating button would cover the plan */
+body:has(.studio-frame, .studio-client, .studio-landing) .feedback-float { display: none; }
+@media print {
+  .studio-frame { height: auto; padding: 0; }
+  .studio-frame, .studio-frame :is(div, main, section) { overflow: visible !important; }
+  .studio-frame > div { border: 0; }
+  .studio-frame > div > header, .studio-frame aside { display: none; }
 }

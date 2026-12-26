@@ -6,6 +6,7 @@ import { ProjectRequirements, Layout } from '@/types';
 import { uploadedPlanToLayout, planIssues, ROOM_TYPES, type ExtractedPlan, type ExtractedRoom as ExtractedPlanRoom } from '@/utils/uploadedPlan';
 import { authFetch } from '@/utils/authFetch';
 import { shrinkImage } from '@/utils/imageShrink';
+import StudioUpload, { type UploadFrame } from './StudioUpload';
 
 type ExtractedRoom = ExtractedPlanRoom;
 
@@ -17,11 +18,13 @@ type ExtractedData = ExtractedPlan;
 interface DrawingUploadProps {
   onConversionComplete: (layout: Layout, requirements: ProjectRequirements) => void;
   onBack: () => void;
+  /** neevv studio: shows the screen in the studio frame */
+  frame?: UploadFrame;
 }
 
 type UploadStep = 'upload' | 'analyzing' | 'review' | 'error';
 
-export default function DrawingUpload({ onConversionComplete, onBack }: DrawingUploadProps) {
+export default function DrawingUpload({ onConversionComplete, onBack, frame }: DrawingUploadProps) {
   const [uploadStep, setUploadStep] = useState<UploadStep>('upload');
   const [dragActive, setDragActive] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -162,6 +165,40 @@ export default function DrawingUpload({ onConversionComplete, onBack }: DrawingU
   const issues = extracted ? planIssues(extracted) : [];
 
   const roomTypes = [...ROOM_TYPES];
+
+  /** One floor as it was read, to scale, with the road at the top. */
+  const picture = (fi: number) => {
+    const floor = extracted!.floors[fi];
+    const W = Math.max(1, ...floor.rooms.map(r => r.xFt + r.widthFt)), D = Math.max(1, ...floor.rooms.map(r => r.yFt + r.depthFt));
+    const k = Math.min(600 / W, 420 / D);
+    return (
+      <svg viewBox={`-10 -24 ${W * k + 20} ${D * k + 34}`} className="w-full max-h-[460px]">
+        <text x={(W * k) / 2} y={-10} textAnchor="middle" fontSize="11" fill="#6b7280">ROAD / FRONT</text>
+        {floor.rooms.map((r, ri) => {
+          const bad = issues.some(t => t.startsWith(floor.floorLabel) && t.includes(r.name));
+          return <g key={ri}>
+            <rect x={r.xFt * k} y={r.yFt * k} width={r.widthFt * k} height={r.depthFt * k} fill={bad ? '#fee2e2' : r.type === 'toilet' ? '#e0f2fe' : r.type === 'staircase' ? '#f3f4f6' : '#fffbeb'} stroke={bad ? '#dc2626' : '#374151'} strokeWidth={1.5} />
+            <text x={(r.xFt + r.widthFt / 2) * k} y={(r.yFt + r.depthFt / 2) * k} textAnchor="middle" fontSize="10" fill="#111827">{r.name}</text>
+            <text x={(r.xFt + r.widthFt / 2) * k} y={(r.yFt + r.depthFt / 2) * k + 12} textAnchor="middle" fontSize="9" fill="#6b7280">{r.widthFt}′×{r.depthFt}′</text>
+          </g>;
+        })}
+        {floor.openings.map((o, oi) => {
+          const r = floor.rooms.find(q => q.name.toLowerCase() === o.roomName.toLowerCase()); if (!r) return null;
+          const hz = o.wall === 'front' || o.wall === 'rear', a = (hz ? r.xFt : r.yFt) + o.positionFt - o.widthFt / 2;
+          const fixed = o.wall === 'front' ? r.yFt : o.wall === 'rear' ? r.yFt + r.depthFt : o.wall === 'left' ? r.xFt : r.xFt + r.widthFt;
+          const col = o.type === 'door' ? '#b45309' : '#0284c7';
+          return hz ? <line key={oi} x1={a * k} x2={(a + o.widthFt) * k} y1={fixed * k} y2={fixed * k} stroke={col} strokeWidth={4} />
+            : <line key={oi} y1={a * k} y2={(a + o.widthFt) * k} x1={fixed * k} x2={fixed * k} stroke={col} strokeWidth={4} />;
+        })}
+      </svg>
+    );
+  };
+
+  const restart = () => { setUploadStep('upload'); setExtracted(null); setPreviewUrl(null); setErrorMsg(''); };
+  if (frame) return (
+    <StudioUpload frame={frame} step={uploadStep} previewUrl={previewUrl} plan={extracted} issues={issues} error={errorMsg} city={city} onCity={setCity}
+      onFile={handleFile} onRoom={updateRoom} onAdd={addRoom} onDelete={deleteRoom} onRestart={restart} onDone={handleProceed} picture={picture} />
+  );
 
   /* ===================== RENDER ===================== */
 
@@ -319,29 +356,9 @@ export default function DrawingUpload({ onConversionComplete, onBack }: DrawingU
 
             {/* To-scale preview of what was read (road at the top) */}
             {extracted.floors.map((floor, fi) => {
-              const W = Math.max(1, ...floor.rooms.map(r => r.xFt + r.widthFt)), D = Math.max(1, ...floor.rooms.map(r => r.yFt + r.depthFt));
-              const k = Math.min(600 / W, 420 / D);
               return <div key={`p${fi}`} className="bg-white rounded-2xl shadow-sm p-4">
                 <h3 className="font-semibold text-gray-700 mb-2">{floor.floorLabel} — as read (road at the top)</h3>
-                <svg viewBox={`-10 -24 ${W * k + 20} ${D * k + 34}`} className="w-full max-h-[460px]">
-                  <text x={(W * k) / 2} y={-10} textAnchor="middle" fontSize="11" fill="#6b7280">ROAD / FRONT</text>
-                  {floor.rooms.map((r, ri) => {
-                    const bad = issues.some(t => t.startsWith(floor.floorLabel) && t.includes(r.name));
-                    return <g key={ri}>
-                      <rect x={r.xFt * k} y={r.yFt * k} width={r.widthFt * k} height={r.depthFt * k} fill={bad ? '#fee2e2' : r.type === 'toilet' ? '#e0f2fe' : r.type === 'staircase' ? '#f3f4f6' : '#fffbeb'} stroke={bad ? '#dc2626' : '#374151'} strokeWidth={1.5} />
-                      <text x={(r.xFt + r.widthFt / 2) * k} y={(r.yFt + r.depthFt / 2) * k} textAnchor="middle" fontSize="10" fill="#111827">{r.name}</text>
-                      <text x={(r.xFt + r.widthFt / 2) * k} y={(r.yFt + r.depthFt / 2) * k + 12} textAnchor="middle" fontSize="9" fill="#6b7280">{r.widthFt}′×{r.depthFt}′</text>
-                    </g>;
-                  })}
-                  {floor.openings.map((o, oi) => {
-                    const r = floor.rooms.find(q => q.name.toLowerCase() === o.roomName.toLowerCase()); if (!r) return null;
-                    const hz = o.wall === 'front' || o.wall === 'rear', a = (hz ? r.xFt : r.yFt) + o.positionFt - o.widthFt / 2;
-                    const fixed = o.wall === 'front' ? r.yFt : o.wall === 'rear' ? r.yFt + r.depthFt : o.wall === 'left' ? r.xFt : r.xFt + r.widthFt;
-                    const col = o.type === 'door' ? '#b45309' : '#0284c7';
-                    return hz ? <line key={oi} x1={a * k} x2={(a + o.widthFt) * k} y1={fixed * k} y2={fixed * k} stroke={col} strokeWidth={4} />
-                      : <line key={oi} y1={a * k} y2={(a + o.widthFt) * k} x1={fixed * k} x2={fixed * k} stroke={col} strokeWidth={4} />;
-                  })}
-                </svg>
+                {picture(fi)}
                 <p className="text-xs text-gray-500 mt-1">Brown: doors · Blue: windows. Positions are from the front-left corner; edit X/Y below if a room is misplaced.</p>
               </div>;
             })}

@@ -198,7 +198,7 @@ export function ChangeRoleButton() {
     <>
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         {label && <span style={{ color: '#555' }}>Your answer: <b>{label}</b></span>}
-        <button type="button" onClick={() => setOpen(true)} style={{ border: '1px solid #ccc', borderRadius: 8, padding: '6px 12px', background: '#fff', cursor: 'pointer', fontWeight: 600 }}>
+        <button type="button" onClick={() => setOpen(true)} style={{ border: '1px solid #ccc', borderRadius: edition === 'architect' ? 0 : 8, padding: '6px 12px', background: '#fff', cursor: 'pointer', fontWeight: 600 }}>
           Change role
         </button>
       </span>

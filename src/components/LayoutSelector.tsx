@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { CustomRateSheet, Layout, ProjectRequirements } from '../types';
-import { estimateLayoutCost, formatCostRange } from '../utils/projectEstimate';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Layout, ProjectRequirements } from '../types';
 import { CheckCircle, AlertTriangle, ArrowRight, Loader2 } from 'lucide-react';
 import { authFetch } from '@/utils/authFetch';
 import { generateDesignSeed } from '../utils/drawingPrompts';
@@ -17,9 +16,6 @@ export interface PlannerSummary {
 }
 
 interface Props {
-  /** neevv studio: show the cost of each layout before one is chosen */
-  studio?: boolean;
-  customRates?: CustomRateSheet | null;
   layouts: Layout[];
   onSelect: (layout: Layout) => void;
   vastuEnabled: boolean;
@@ -85,10 +81,12 @@ IMPORTANT: Use building footprint (post-setback dimensions), not raw plot size f
 The Schedule of Openings table MUST appear clearly on every layout — position it in an empty area of the drawing.`;
 }
 
-export const LayoutSelector: React.FC<Props> = ({ studio = false, customRates, layouts, onSelect, vastuEnabled, requirements, layoutLocked = false, planner, onApplyAlternative, onEditRequirements }) => {
+/** The plan as it is locked: with its design seed and its schedule of openings. */
+export const prepareLayout = (layout: Layout): Layout => ({ ...layout, designSeed: generateDesignSeed(), openingsSchedule: layout.openingsSchedule ?? extractOpeningsSchedule(layout) });
+
+export const LayoutSelector: React.FC<Props> = ({ layouts, onSelect, vastuEnabled, requirements, layoutLocked = false, planner, onApplyAlternative, onEditRequirements }) => {
   const isComputed = (l: Layout) => !!l.plannerVersion;
-  const costs = useMemo(() => (studio ? layouts.map((l) => (isComputed(l) ? estimateLayoutCost(l, requirements, customRates) : null)) : []), [studio, layouts, requirements, customRates]);
-  const lockLayout = (layout: Layout) => onSelect({ ...layout, designSeed: generateDesignSeed(), openingsSchedule: layout.openingsSchedule ?? extractOpeningsSchedule(layout) });
+  const lockLayout = (layout: Layout) => onSelect(prepareLayout(layout));
   const [planImages, setPlanImages] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -189,8 +187,8 @@ export const LayoutSelector: React.FC<Props> = ({ studio = false, customRates, l
     <div className="p-4 space-y-4 max-w-6xl mx-auto">
       {/* Header: short. The plans come first; the checks text is one tap away */}
       <div className="text-center mb-2">
-        <h2 className="text-lg font-bold text-gray-800">{studio ? 'Compare layouts' : computedMode ? 'Pick your plan' : 'Pick your floor plan'}</h2>
-        <p className="text-sm text-gray-500 mt-1">{studio ? 'Choose one to present. The drawings and BOQ follow it.' : 'Lock one. Drawings and BOQ follow it.'}</p>
+        <h2 className="text-lg font-bold text-gray-800">{computedMode ? 'Pick your plan' : 'Pick your floor plan'}</h2>
+        <p className="text-sm text-gray-500 mt-1">Lock one. Drawings and BOQ follow it.</p>
         {computedMode && planner?.verdict && (
           <p className="text-sm font-medium mt-2" style={{ color: 'var(--color-primary)' }}>{planner.verdict}</p>
         )}
@@ -213,7 +211,7 @@ export const LayoutSelector: React.FC<Props> = ({ studio = false, customRates, l
       )}
 
       {/* Layout Grid */}
-      <div className={`grid grid-cols-1 gap-4 ${studio && layouts.length < 3 ? (layouts.length === 1 ? 'max-w-2xl mx-auto' : 'lg:grid-cols-2') : 'lg:grid-cols-3'}`}>
+      <div className={`grid grid-cols-1 gap-4 lg:grid-cols-3`}>
         {layouts.map((layout, index) => {
           const perFloorSqFt = layout.effectivePerFloorSqFt ?? Math.round(layout.builtUpAreaSqFt / (layout.numFloors || numFloors));
           return (
@@ -266,13 +264,6 @@ export const LayoutSelector: React.FC<Props> = ({ studio = false, customRates, l
                   </div>
                   <ArrowRight size={16} className="text-green-600 mt-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </div>
-
-                {studio && costs[index] && (
-                  <div className="flex items-baseline justify-between gap-2 border-y border-gray-200 py-2">
-                    <span className="text-xs text-gray-600">Estimated cost</span>
-                    <span className="text-lg font-bold text-studio-ink">{formatCostRange(costs[index]!)}</span>
-                  </div>
-                )}
 
                 {/* Metrics Row */}
                 <div className="grid grid-cols-3 gap-1.5">
@@ -347,7 +338,7 @@ export const LayoutSelector: React.FC<Props> = ({ studio = false, customRates, l
                   disabled={!isComputed(layout) && loading[layout.id]}
                   onClick={(e) => { e.stopPropagation(); lockLayout(layout); }}
                 >
-                  {!isComputed(layout) && loading[layout.id] ? 'Generating...' : studio ? 'Choose this layout' : '🔒 Lock This Layout →'}
+                  {!isComputed(layout) && loading[layout.id] ? 'Generating...' : '🔒 Lock This Layout →'}
                 </button>
               </div>
             </div>

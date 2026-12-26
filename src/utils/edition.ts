@@ -19,7 +19,7 @@ export function editionForHost(host: string, search = ''): Edition {
 export const ARCHITECT_CHOOSER_ORDER = [4, 2, 1, 3, 0];
 
 export const ARCHITECT_COPY = {
-  headline: 'Show your client a plan and a cost in the first meeting, in real time',
+  headline: 'Show your client a plan and a cost in the first meeting',
   sub: 'Agree the plan and the budget before you start drafting.',
   cta: 'Start a project',
 };

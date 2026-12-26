@@ -9,6 +9,8 @@ import { BUILDING_TYPES, COUNTRIES, DESIGN_STYLES, REGIONS, type BuildingType, t
 import { useEdition } from '@/hooks/useEdition';
 import { wordingFor } from '@/utils/wording';
 import { formatCostRange } from '@/utils/projectEstimate';
+import { FrameAction } from './StudioFrame';
+import { Choices, FINISH, LineField, LineSelect, ScreenTitle } from './StudioFields';
 
 interface Props {
   onSubmit: (req: ProjectRequirements) => void;
@@ -42,6 +44,7 @@ export const STYLE_OPTIONS: { value: ArchitecturalStyle; label: string; emoji: s
   { value: 'industrial', label: 'Industrial', emoji: '🏗️' },
 ];
 
+const SOILS = ['Hard Rock', 'Medium/Stiff Soil', 'Soft Soil', 'Marine Clay', 'Black Cotton', 'Alluvial', 'Laterite', 'Sandy', 'Red Soil', 'Gravelly'];
 const SETBACK_DEFAULTS = { front: 1.5, rear: 1.5, left: 1.0, right: 1.0 };
 const MIN_W = 30, MIN_D = 40;
 
@@ -76,6 +79,9 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
   const [siteSoilOn, setSiteSoilOn] = useState<boolean>(!!initialValues?.siteSoil);
   const [siteSbc, setSiteSbc] = useState<number>(initialValues?.siteSoil?.sbcKnm2 ?? 150);
   const [siteSoilType, setSiteSoilType] = useState<string>(initialValues?.siteSoil?.soilType ?? '');
+
+  const pickBuilding = (id: BuildingType) => { pick('building'); setBuildingType(id); if (id === 'bungalow') setFloorsPref(1); else if (id === 'villa' || id === 'townhouse') setFloorsPref(2); };
+  const pickLook = (id: DesignStyleId | '') => { pick('look'); setDesignStyle(id); setStyle(id === 'in_kerala' ? 'tropical' : !id || DESIGN_STYLES.find((d) => d.id === id)?.region === 'india' ? 'contemporary_indian' : 'modern_minimalist'); };
 
   const plotTooSmall = plotW > 0 && plotD > 0 && (plotW < MIN_W || plotD < MIN_D || plotW * plotD < MIN_W * MIN_D);
   const fsiInvalid = !(fsi >= 0.5 && fsi <= 5);
@@ -132,6 +138,9 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
   const plotAreaSqFt = plotW * plotD;
   const plotAreaSqM = plotAreaSqFt * 0.0929;
 
+  // neevv studio: open the extra answers when the saved brief already has some of them
+  const [startOpen] = useState(() => !!(initialValues?.setbacks || initialValues?.siteSoil || initialValues?.designStyle));
+
   // Step-by-step intake: one topic per screen, Back keeps every answer.
   const [step, setStep] = useState(0);
   const STEP_TITLES = ['Where you are building', 'Your plot', 'Preferences & budget', 'Building type & look', wordingFor(edition).intakeHomeStep, 'Soil test (optional)', 'Setbacks & review'];
@@ -152,10 +161,9 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
     ['Parking', picked.parking ? parking : undefined],
   ];
 
-  /* The brief, one section per topic. Homeowners see one at a time; neevv studio shows them on one page. */
+  /* The brief, one section per topic. Homeowners see one at a time; neevv studio has its own one-page brief below. */
   const sections: React.ReactNode[] = [
     <React.Fragment key="0">
-      {!studio && (
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-2">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
@@ -173,19 +181,13 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
           <p className="text-[10px] text-gray-500">Building rules, room sizes, units, currency and rates follow the country. You can still pick any region&apos;s look below.</p>
         </div>
       </section>
-      )}
 
       {/* Location */}
       <section className="card bg-gray-100">
         <div className="card-body p-4 space-y-3">
           <h3 className="font-semibold flex items-center gap-2 text-sm">
-            <MapPin size={16} className="text-blue-600" /> {studio ? 'Project' : 'Location'}
+            <MapPin size={16} className="text-blue-600" /> Location
           </h3>
-          {studio && (
-            <label className="text-xs text-gray-600 block">Project name
-              <input className="input input-bordered input-sm w-full mt-1" value={projectName} maxLength={60} onChange={(e) => setProjectName(e.target.value)} placeholder="e.g. Residence, Whitefield" />
-            </label>
-          )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-xs text-gray-600 mb-1 block">City</label>
@@ -340,7 +342,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
           </h3>
           <div className="grid grid-cols-2 gap-2">
             {BUILDING_TYPES.map((t) => (
-              <button key={t.id} className={`btn btn-sm h-auto py-2 flex-col items-start gap-0 normal-case ${buildingType === t.id ? 'btn-primary' : 'btn-outline'}`} onClick={() => { pick('building'); setBuildingType(t.id); if (t.id === 'bungalow') setFloorsPref(1); else if (t.id === 'villa' || t.id === 'townhouse') setFloorsPref(2); }}>
+              <button key={t.id} className={`btn btn-sm h-auto py-2 flex-col items-start gap-0 normal-case ${buildingType === t.id ? 'btn-primary' : 'btn-outline'}`} onClick={() => pickBuilding(t.id)}>
                 <span className="text-xs font-semibold">{t.label}</span>
                 <span className="text-[10px] opacity-70 font-normal text-left">{t.blurb}</span>
               </button>
@@ -356,7 +358,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
             <div className="grid grid-cols-2 gap-2">
               {DESIGN_STYLES.filter((d) => d.region === region).map((d) => (
                 <button key={d.id} className={`btn btn-sm h-auto py-2 flex-col items-start gap-1 normal-case ${designStyle === d.id ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => { pick('look'); setDesignStyle(d.id); setStyle(d.id === 'in_kerala' ? 'tropical' : d.region === 'india' ? 'contemporary_indian' : 'modern_minimalist'); }}>
+                  onClick={() => pickLook(d.id)}>
                   <span className="flex items-center gap-1.5">
                     <span className="inline-block w-3 h-3 rounded-sm border border-black/10" style={{ background: d.walls.color }} />
                     <span className="inline-block w-3 h-3 rounded-sm border border-black/10" style={{ background: d.roof.color }} />
@@ -447,7 +449,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
                 <label className="text-xs text-gray-600 mb-1 block">Soil type (optional)</label>
                 <select className="select select-bordered select-sm w-full" value={siteSoilType} onChange={(e) => setSiteSoilType(e.target.value)}>
                   <option value="">Not stated</option>
-                  {['Hard Rock', 'Medium/Stiff Soil', 'Soft Soil', 'Marine Clay', 'Black Cotton', 'Alluvial', 'Laterite', 'Sandy', 'Red Soil', 'Gravelly'].map((t) => <option key={t} value={t}>{t}</option>)}
+                  {SOILS.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
               </div>
             </div>
@@ -494,32 +496,70 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
       );
 
   if (studio) {
+    const count = live.layouts.length;
     return (
-      <div className="mx-auto grid max-w-6xl gap-x-8 px-4 pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:pb-8">
-        <div className="space-y-4">
-          <div>
-            <h1 className="text-2xl font-bold text-studio-ink">Client brief</h1>
-            <p className="mt-1 text-sm text-gray-600">The plan and cost update as you fill this in.</p>
-          </div>
-          {sections[0]}{sections[1]}{sections[4]}{sections[2]}
-          <details className="rounded-lg border border-gray-300 bg-white" open={setbacksCustom || siteSoilOn || !!designStyle || undefined}>
-            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Building type, look, soil test and setbacks</summary>
-            <div className="space-y-4 p-3 pt-0">{sections[3]}{sections[5]}{sections[6]}</div>
-          </details>
-          {smallPlotNote}
-        </div>
-        <div className="mt-5 lg:mt-0">
-          <div className="lg:sticky lg:top-5">
-            <StudioLivePlan live={live} facing={facing} vastu={vastu} />
-            <button className="btn btn-primary mt-4 hidden w-full lg:inline-flex" onClick={handleSubmit} disabled={briefInvalid}>Compare layouts <ArrowRight size={16} /></button>
-          </div>
-        </div>
-        <div className="sticky bottom-0 z-20 -mx-4 mt-5 flex items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 lg:hidden">
-          <div className="min-w-0 text-sm" aria-live="polite">
-            <div className="font-bold text-studio-ink">{live.cost ? formatCostRange(live.cost) : live.layouts.length ? 'Plan ready' : 'No plan yet'}</div>
-            <div className="text-xs text-gray-600">{live.layouts.length === 1 ? '1 layout fits' : live.layouts.length ? `${live.layouts.length} layouts fit` : 'Check the plot and rooms'}</div>
-          </div>
-          <button className="btn btn-primary" onClick={handleSubmit} disabled={briefInvalid}>Compare layouts</button>
+      <div className="flex min-h-full flex-col text-[17px] leading-normal">
+        <FrameAction cost={live.cost ? formatCostRange(live.cost) : undefined} label="See the layouts" onClick={handleSubmit} disabled={briefInvalid}
+          note={count === 1 ? '1 layout fits' : count ? `${count} layouts fit` : 'No plan yet'} />
+        <ScreenTitle title="What does your client want?"><p>Ask them, tap the answer, and watch the plan together.</p></ScreenTitle>
+        <div className="flex flex-1 flex-col lg:flex-row">
+          <form className="flex min-w-0 flex-col gap-7 border-b border-studio-ink px-4 py-6 md:px-7 lg:w-[40%] lg:shrink-0 lg:border-b-0 lg:border-r" onSubmit={(e) => { e.preventDefault(); handleSubmit(); }}>
+            <div>
+              <Choices legend="They need" value={bedrooms} onPick={(n) => { pick('bedrooms'); setBedrooms(n); }}
+                options={(supported.length ? supported : [bedrooms]).map((n) => ({ value: n, label: `${n} bedroom${n === 1 ? '' : 's'}` }))} />
+              {!plotTooSmall && !plotInvalid && supported.length > 0 && supported.length < MAX_BEDROOMS && <p className="mt-1 text-[15px] text-studio-body">This plot fits up to {Math.max(...supported)} bedrooms.</p>}
+            </div>
+            <Choices legend="With a" value={budget} onPick={setBudget} options={BUDGET_OPTIONS.map((b) => ({ value: b.value, label: FINISH[b.value] }))} />
+            <fieldset className="min-w-0">
+              <legend className="mb-2 p-0 font-bold">On this plot</legend>
+              <div className="grid grid-cols-2 gap-x-7 gap-y-4">
+                <LineField label="Width in feet" type="number" inputMode="numeric" value={plotW || ''} onChange={(e) => { pick('plot'); setPlotW(Number(e.target.value)); }} />
+                <LineField label="Depth in feet" type="number" inputMode="numeric" value={plotD || ''} onChange={(e) => { pick('plot'); setPlotD(Number(e.target.value)); }} />
+                <LineSelect label="The road is on the" value={facing} onChange={(e) => { pick('plot'); setFacing(e.target.value as Facing); }} options={FACINGS.map((f) => ({ value: f, label: f }))} />
+                <LineField label="City" value={city} onChange={(e) => setCity(e.target.value)} />
+                <LineField label="FSI your authority permits" type="number" inputMode="decimal" step={0.1} value={fsi || ''} onChange={(e) => setFsi(Number(e.target.value))} />
+                <LineSelect label="State" value={state} onChange={(e) => setState(e.target.value)} options={STATES.map((v) => ({ value: v, label: v }))} />
+                <LineField wide label="Project name" value={projectName} maxLength={60} placeholder="Residence, Whitefield" onChange={(e) => setProjectName(e.target.value)} />
+              </div>
+              <p className="mt-2.5 text-[15px] text-studio-body">Not sure of the FSI yet? Leave it at 1 and change it later.</p>
+              {plotInvalid && <p role="alert" className="mt-2 font-semibold text-[#9E2F22]">Enter the plot width and depth, up to 300 ft each.</p>}
+              {fsiInvalid && <p role="alert" className="mt-2 font-semibold text-[#9E2F22]">FSI must be between 0.5 and 5.</p>}
+              {plotTooSmall && !plotInvalid && <p role="alert" className="mt-2 font-semibold text-[#9E2F22]">Plots below {MIN_W} × {MIN_D} ft are not supported yet.</p>}
+            </fieldset>
+            <details className="border-t border-studio-ink" open={startOpen}>
+              <summary className="cursor-pointer py-3 font-bold">More details</summary>
+              <div className="flex flex-col gap-6 pt-2">
+                <Choices small legend="Floors" value={String(floorsPref)} onPick={(v) => { pick('floors'); setFloorsPref(v === 'auto' ? 'auto' : v === '1' ? 1 : 2); }} options={[{ value: 'auto', label: 'What fits best' }, { value: '1', label: 'One floor' }, { value: '2', label: 'Two floors' }]} />
+                <Choices small legend="Follow Vastu" value={vastu ? 'yes' : 'no'} onPick={(v) => { pick('vastu'); setVastu(v === 'yes'); }} options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} />
+                <Choices small legend="Pooja room" value={pooja ? 'yes' : 'no'} onPick={(v) => setPooja(v === 'yes')} options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} />
+                <Choices small legend="Study or home office" value={study ? 'yes' : 'no'} onPick={(v) => setStudy(v === 'yes')} options={[{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No' }]} />
+                <Choices small legend="Master bathroom" value={masterBath} onPick={setMasterBath} options={[{ value: 'attached', label: 'Attached' }, { value: 'separate', label: 'Separate' }]} />
+                <Choices small legend="Parking" value={parking} onPick={(p) => { pick('parking'); setParking(p); }} options={PARKING_TYPES.map((p) => ({ value: p, label: p }))} />
+                <Choices small legend="Building type" value={buildingType} onPick={pickBuilding} options={BUILDING_TYPES.map((t) => ({ value: t.id, label: t.label }))} />
+                <LineSelect label="Outside look, used for the elevations and 3D" value={designStyle} onChange={(e) => pickLook(e.target.value as DesignStyleId | '')}
+                  options={[{ value: '', label: 'Not chosen yet' }, ...REGIONS.flatMap((g) => DESIGN_STYLES.filter((d) => d.region === g.id).map((d) => ({ value: d.id, label: `${d.label} (${g.label})` })))]} />
+                <div>
+                  <Choices small legend="Soil test report" value={siteSoilOn ? 'yes' : 'no'} onPick={(v) => setSiteSoilOn(v === 'yes')} options={[{ value: 'no', label: 'Not yet' }, { value: 'yes', label: 'We have one' }]} />
+                  {siteSoilOn && (
+                    <div className="mt-3 grid grid-cols-2 gap-x-7">
+                      <LineField label="Safe bearing capacity, kN/m²" type="number" value={Number.isFinite(siteSbc) ? siteSbc : ''} onChange={(e) => setSiteSbc(e.target.value === '' ? NaN : Number(e.target.value))} />
+                      <LineSelect label="Soil type" value={siteSoilType} onChange={(e) => setSiteSoilType(e.target.value)} options={['', ...SOILS].map((v) => ({ value: v, label: v || 'Not stated' }))} />
+                    </div>
+                  )}
+                  {soilInvalid && <p role="alert" className="mt-2 font-semibold text-[#9E2F22]">Enter a value between 30 and 600 kN/m².</p>}
+                </div>
+                <fieldset className="min-w-0">
+                  <legend className="mb-1 p-0 text-[15px] text-studio-body">Setbacks in metres</legend>
+                  <div className="grid grid-cols-4 gap-x-4">
+                    {(['front', 'rear', 'left', 'right'] as const).map((k) => <LineField key={k} label={k[0].toUpperCase() + k.slice(1)} type="number" inputMode="decimal" step={0.1} value={Number.isFinite(setbacks[k]) ? setbacks[k] : ''} onChange={(e) => setSetbacks((p) => ({ ...p, [k]: e.target.value === '' ? NaN : Number(e.target.value) }))} />)}
+                  </div>
+                  <p className="mt-2 text-[15px] text-studio-body">These are assumed. Confirm them with the local building rules.</p>
+                  {setbacksInvalid && <p role="alert" className="mt-2 font-semibold text-[#9E2F22]">Each setback must be between 0 and 10 m.</p>}
+                </fieldset>
+              </div>
+            </details>
+          </form>
+          <StudioLivePlan live={live} facing={facing} vastu={vastu} />
         </div>
       </div>
     );

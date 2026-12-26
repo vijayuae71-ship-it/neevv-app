@@ -14,13 +14,16 @@ interface UseProjectAutoSaveArgs {
   boq?: BOQ;
   drawingsGenerated?: number;
   generatedDrawingTypes?: string[];
+  /** neevv studio: the note shown to the client. Left out of the save when undefined. */
+  clientNote?: string;
 }
 
 interface UseProjectAutoSaveResult {
   projectId: string | null;
   saving: boolean;
   lastSaved: Date | null;
-  saveNow: () => Promise<void>;
+  /** Saves at once. True when the latest work is in the cloud. */
+  saveNow: () => Promise<boolean>;
   /** Point auto-save at an existing cloud project (e.g. opened from My Projects). */
   setCloudProjectId: (id: string | null) => void;
   /** Forget the current cloud project so the next save creates a new one. */
@@ -106,7 +109,7 @@ function generateProjectName(args: UseProjectAutoSaveArgs): string {
 }
 
 export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAutoSaveResult {
-  const { mode, step, requirements, selectedLayout, boq, drawingsGenerated, generatedDrawingTypes } = args;
+  const { mode, step, requirements, selectedLayout, boq, drawingsGenerated, generatedDrawingTypes, clientNote } = args;
 
   const [projectId, setProjectId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -137,7 +140,7 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
   }, []);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestArgsRef = useRef(args);
-  const performSaveRef = useRef<(() => Promise<void>) | null>(null);
+  const performSaveRef = useRef<(() => Promise<boolean>) | null>(null);
   latestArgsRef.current = args;
 
   // Only save while the user is inside a design flow. Landing/dashboard/upload screens must never
@@ -146,15 +149,15 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
     return WORK_MODES.includes(String(a.mode)) && Boolean(a.requirements || a.selectedLayout);
   }, []);
 
-  const performSave = useCallback(async (): Promise<void> => {
+  const performSave = useCallback(async (): Promise<boolean> => {
     const current = latestArgsRef.current;
-    if (!hasMeaningfulData(current)) return;
+    if (!hasMeaningfulData(current)) return false;
 
     // Serialize saves: a second save while the first (which may be creating the
     // document) is in flight would otherwise create a duplicate project.
     if (inFlightRef.current) {
       pendingRef.current = true;
-      return;
+      return false;
     }
     inFlightRef.current = true;
     const generation = generationRef.current;
@@ -180,6 +183,7 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
         // Count distinct sheets, not generation events (was accumulating to 76+).
         drawingsGenerated: (current.generatedDrawingTypes ?? []).length,
         generatedDrawingTypes: current.generatedDrawingTypes ?? [],
+        clientNote: current.clientNote,
       };
 
       const res = await authFetch('/api/save-project', {
@@ -201,10 +205,12 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
         writeStoredId({ id: data.projectId, key: projectKey(current) });
       }
       setLastSaved(new Date());
+      return !!data?.success;
     } catch (err) {
       // Swallow errors — auto-save should never interrupt the user's flow.
       // The next debounced attempt (or manual saveNow) will retry.
       console.error('[useProjectAutoSave] save failed:', err);
+      return false;
     } finally {
       setSaving(false);
       inFlightRef.current = false;
@@ -221,12 +227,14 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
       clearTimeout(debounceTimer.current);
       debounceTimer.current = null;
     }
-    await performSave();
+    // a save already on its way may hold older work: let it finish, then save again
+    for (let i = 0; inFlightRef.current && i < 100; i++) await new Promise((r) => setTimeout(r, 100));
+    return performSave();
   }, [performSave]);
 
   // Debounced auto-save whenever tracked data changes.
   useEffect(() => {
-    if (!hasMeaningfulData({ mode, step, requirements, selectedLayout, boq, drawingsGenerated, generatedDrawingTypes })) {
+    if (!hasMeaningfulData({ mode, step, requirements, selectedLayout, boq, drawingsGenerated, generatedDrawingTypes, clientNote })) {
       return;
     }
 
@@ -253,6 +261,7 @@ export function useProjectAutoSave(args: UseProjectAutoSaveArgs): UseProjectAuto
     boq,
     drawingsGenerated,
     generatedDrawingTypes,
+    clientNote,
     hasMeaningfulData,
     performSave,
   ]);

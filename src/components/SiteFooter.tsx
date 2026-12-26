@@ -13,14 +13,16 @@ export default function SiteFooter() {
     <footer className="border-t border-gray-200 bg-sand">
       <div className="max-w-6xl mx-auto px-5 md:px-10 py-10 grid gap-8 md:grid-cols-3 text-sm text-gray-600">
         <div className="space-y-3">
-          {edition === 'architect' ? <StudioLogo /> : <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />}
+          <a href="/" aria-label={`${edition === 'architect' ? 'neevv studio' : 'neevv'} home`} className="inline-flex min-h-11 items-center transition-opacity hover:opacity-80">
+            {edition === 'architect' ? <StudioLogo /> : <img src={BRAND_LOGO_URL} alt="neevv" className="h-8" />}
+          </a>
           <p className="text-gray-500">{wordingFor(edition).footerTagline}</p>
         </div>
         <div className="space-y-2">
           <p className="font-semibold text-gray-900">Explore</p>
           <ul>
-            <li><a href={edition === 'architect' ? '/#why' : '/#showcase'} className="hover:text-gray-900 inline-block py-1.5">{edition === 'architect' ? 'Why neevv' : 'Showcase'}</a></li>
-            <li><a href="/#how-it-works" className="hover:text-gray-900 inline-block py-1.5">How it works</a></li>
+            <li><a href={edition === 'architect' ? '/#notes' : '/#showcase'} className="hover:text-gray-900 inline-block py-1.5">{edition === 'architect' ? 'What you control' : 'Showcase'}</a></li>
+            <li><a href={edition === 'architect' ? '/#house' : '/#how-it-works'} className="hover:text-gray-900 inline-block py-1.5">{edition === 'architect' ? 'One house' : 'How it works'}</a></li>
             <li><a href="/blog" className="hover:text-gray-900 inline-block py-1.5">Blog</a></li>
             <li><a href="/privacy" className="hover:text-gray-900 inline-block py-1.5">Privacy</a></li>
             <li><a href="/terms" className="hover:text-gray-900 inline-block py-1.5">Terms</a></li>

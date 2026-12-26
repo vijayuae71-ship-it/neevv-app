@@ -1,26 +1,34 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Check, Lock, Menu, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Lock, Menu, X } from 'lucide-react';
 
 export type NavItem = {
   id: string;
   label: string;
   icon?: React.ReactNode;
+  /** neevv studio: the heading this step sits under */
+  group?: string;
   /** done: finished; current: where you are; open: can be opened; locked: not available yet */
   state: 'done' | 'current' | 'open' | 'locked';
   /** shown under this item while it is the current one (e.g. the Interior tabs) */
   children?: { id: string; label: string; active: boolean }[];
 };
 
+/** Where Back or Next goes: the screen's name and how to open it. */
+export type NavMove = { label: string; go: () => void };
+
 interface Props {
   enabled?: boolean;
   items: NavItem[];
   /** called with the item id, and the child id when a child was chosen */
   onSelect: (id: string, childId?: string) => void;
-  /** the phone bar's text, e.g. "Step 3 of 8 · 3D View" */
+  /** the screen before and after this one; leave out when there is none */
+  back?: NavMove;
+  next?: NavMove;
+  /** the phone bar's text, e.g. "3D View" */
   here: string;
-  /** a short line under it on phones (e.g. the plot size), replacing a separate bar */
+  /** a short line under it (e.g. the stage and plot size) */
   context?: string;
   children: React.ReactNode;
 }
@@ -70,7 +78,27 @@ function NavList({ items, onSelect, after }: { items: NavItem[]; onSelect: Props
   );
 }
 
-export default function AppNav({ enabled = true, items, onSelect, here, context, children }: Props) {
+function MoveButton({ move, dir }: { move?: NavMove; dir: 'back' | 'next' }) {
+  if (!move) return null;
+  const back = dir === 'back';
+  const word = back ? 'Back' : 'Next';
+  return (
+    <button
+      type="button"
+      onClick={move.go}
+      aria-label={`${word}: ${move.label}`}
+      className={`flex min-h-11 md:min-h-9 shrink-0 items-center gap-0.5 rounded-lg border text-sm font-semibold transition-colors ${
+        back ? 'border-gray-300 bg-white pl-1.5 pr-3 text-gray-700 hover:bg-gray-100' : 'border-blue-600 bg-blue-600 pl-3 pr-1.5 text-white hover:bg-blue-700'
+      }`}
+    >
+      {back && <ChevronLeft size={18} aria-hidden />}
+      <span className="md:hidden">{word}</span><span className="hidden md:inline">{move.label}</span>
+      {!back && <ChevronRight size={18} aria-hidden />}
+    </button>
+  );
+}
+
+export default function AppNav({ enabled = true, items, onSelect, back, next, here, context, children }: Props) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -87,11 +115,20 @@ export default function AppNav({ enabled = true, items, onSelect, here, context,
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col min-h-0">
-        <div className="md:hidden flex items-center gap-2 border-b border-gray-200 bg-gray-50 px-2 py-1.5 shrink-0">
-          <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-200" aria-label="Open the steps menu" aria-expanded={open}>
+        <div className="md:hidden flex items-center gap-1.5 border-b border-gray-200 bg-gray-50 px-2 py-1.5 shrink-0">
+          <button type="button" onClick={() => setOpen(true)} className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-gray-800 hover:bg-gray-200" aria-label="Open the steps menu" aria-expanded={open}>
             <Menu size={20} className="shrink-0" /> <span className="min-w-0 text-left"><span className="block truncate">{here}</span>{context && <span className="block truncate text-[11px] font-normal text-gray-500">{context}</span>}</span>
           </button>
+          <MoveButton move={back} dir="back" />
+          <MoveButton move={next} dir="next" />
         </div>
+        {(back || next || context) && (
+          <div className="hidden md:flex items-center gap-3 border-b border-gray-200 bg-gray-50 px-4 py-1.5 shrink-0">
+            <div className="flex flex-1 justify-start"><MoveButton move={back} dir="back" /></div>
+            <span className="truncate text-xs text-gray-500">{context}</span>
+            <div className="flex flex-1 justify-end"><MoveButton move={next} dir="next" /></div>
+          </div>
+        )}
         {children}
       </div>
 

@@ -1,34 +1,47 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { ShareSnapshot } from '@/utils/shareSnapshot';
+import type { ClientReply } from '@/utils/clientReply';
 import ShareCompare from '@/components/ShareCompare';
+import StudioClientPage from '@/components/StudioClientPage';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Your home design', robots: { index: false, follow: false } };
+
+type Loaded = { gone: boolean; snapshot: ShareSnapshot; reply: ClientReply | null };
+/** Read once for the page and its title. A link that was stopped keeps only its look. */
+const load = cache(async (token: string): Promise<Loaded | null> => {
+  if (!/^[A-Za-z0-9_-]{16,32}$/.test(token)) return null;
+  try {
+    const d = (await getAdminDb().collection('shares').doc(token).get()).data();
+    return d ? { gone: !!d.revoked, snapshot: d.snapshot, reply: d.reply ?? null } : null;
+  } catch { return null; }
+});
+
+export async function generateMetadata({ params }: { params: { token: string } }): Promise<Metadata> {
+  const robots = { index: false, follow: false }, d = await load(params.token);
+  if (!d?.snapshot?.studio) return { title: 'Your home design', robots };
+  if (d.gone) return { title: 'Link no longer available', description: '', robots, openGraph: { title: 'Link no longer available' }, twitter: { card: 'summary', title: 'Link no longer available' } };
+  // the preview a chat app shows is about this home and its architect, not about neevv
+  const title = d.snapshot.title, description = d.snapshot.pro ? `The plan and cost from ${d.snapshot.pro.businessName}` : 'The plan and what it should cost';
+  return { title, description, robots, openGraph: { title, description, type: 'website' }, twitter: { card: 'summary', title, description } };
+}
 
 const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
 
-async function load(token: string): Promise<ShareSnapshot | null> {
-  if (!/^[A-Za-z0-9_-]{16,32}$/.test(token)) return null;
-  try {
-    const ref = getAdminDb().collection('shares').doc(token);
-    const doc = await ref.get();
-    const d = doc.data();
-    if (!doc.exists || !d || d.revoked) return null;
-    ref.update({ views: FieldValue.increment(1), lastViewedAt: new Date().toISOString() }).catch(() => undefined);
-    return d.snapshot as ShareSnapshot;
-  } catch { return null; }
-}
-
 export default async function SharePage({ params }: { params: { token: string } }) {
-  const s = await load(params.token);
+  const d = await load(params.token);
+  const s = d && !d.gone ? d.snapshot : null;
+  if (s) getAdminDb().collection('shares').doc(params.token).update({ views: FieldValue.increment(1), lastViewedAt: new Date().toISOString() }).catch(() => undefined);
+  if (s?.studio) return <StudioClientPage token={params.token} snapshot={{ ...s, studio: s.studio, planSvg: '', rooms: [] }} reply={d!.reply} />;
   if (!s) {
+    const studio = !!d?.snapshot?.studio;
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-3 px-6 text-center">
         <h1 className="text-2xl font-bold">This link is no longer available</h1>
         <p className="text-gray-600">The person who sent it may have stopped sharing. Ask them for a new link.</p>
-        <a href="https://neevv.in" className="mt-2 rounded-lg bg-[#3f6a4c] px-5 py-3 text-sm font-semibold text-white">Visit neevv.in</a>
+        {!studio && <a href="https://neevv.in" className="mt-2 rounded-lg bg-[#3f6a4c] px-5 py-3 text-sm font-semibold text-white">Visit neevv.in</a>}
       </main>
     );
   }
@@ -61,6 +74,12 @@ export default async function SharePage({ params }: { params: { token: string } 
               </div>
             ))}
           </dl>
+          {s.note && (
+            <figure className="mt-6 border-l-2 pl-4" style={{ borderColor: colour }}>
+              <blockquote className="whitespace-pre-line text-lg">{s.note}</blockquote>
+              {(s.pro?.personName || s.pro?.businessName) && <figcaption className="mt-1 text-sm text-gray-600">{[s.pro.personName, s.pro.businessName].filter(Boolean).join(', ')}</figcaption>}
+            </figure>
+          )}
         </section>
 
         {planUri && (

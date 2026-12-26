@@ -614,8 +614,14 @@ function buildCourt(b: Brief, env: SiteEnvelope, v: Variant): Built {
 }
 
 // ───────── Checks (computer) ─────────
-function clearOf(c: Cell, W: number, D: number) {
-  const ded = (side: 'S' | 'N' | 'F' | 'R', edge: boolean) => (c.kind === 'balcony' ? 0 : edge ? EXT : c.open?.includes(side) ? 0 : INT);
+function clearOf(c: Cell, W: number, D: number, cells: Cell[] = []) {
+  // a side that is all balcony is an outside wall, 230 mm on the line between the two
+  const onBalcony = (side: 'S' | 'N' | 'F' | 'R') => c.kind !== 'balcony' && cells.some((o) => {
+    if (o.kind !== 'balcony' || o.open?.length) return false;
+    const e = 1e-6, x = side === 'S' ? Math.abs(o.x1 - c.x0) < e : side === 'N' ? Math.abs(o.x0 - c.x1) < e : false, y = side === 'F' ? Math.abs(o.y1 - c.y0) < e : side === 'R' ? Math.abs(o.y0 - c.y1) < e : false;
+    return (x && o.y0 <= c.y0 + e && o.y1 >= c.y1 - e) || (y && o.x0 <= c.x0 + e && o.x1 >= c.x1 - e);
+  });
+  const ded = (side: 'S' | 'N' | 'F' | 'R', edge: boolean) => (c.kind === 'balcony' ? 0 : edge ? EXT : c.open?.includes(side) ? 0 : onBalcony(side) ? EXT / 2 : INT);
   const w = c.x1 - c.x0 - ded('S', c.x0 < 1e-6) - ded('N', Math.abs(c.x1 - W) < 1e-6);
   const d = c.y1 - c.y0 - ded('F', c.y0 < 1e-6) - ded('R', Math.abs(c.y1 - D) < 1e-6);
   return { w: r2(w), d: r2(d), a: r2(w * d) };
@@ -644,7 +650,7 @@ function checkPlan(bt: Built, env: SiteEnvelope, b: Brief): PlanCheck[] {
     add(`${f.label}: no overlapping rooms`, !ov, ov ? 'overlap found' : 'none');
   }
   add('Total built-up within FSI', total <= env.fsiCapSqm + 0.05, `${r2(total)} m² (${Math.round(total * SQFT)} sqft) vs ${env.fsiCapSqm} m² (FSI ${env.fsi}); balconies counted open, staircase counted`);
-  const all = floors.flatMap((f, fi) => f.cells.map((c) => ({ f, fi, c, cl: clearOf(c, W, D) })));
+  const all = floors.flatMap((f, fi) => f.cells.map((c) => ({ f, fi, c, cl: clearOf(c, W, D, f.cells) })));
   // bedroom count preservation (Test A)
   const beds = all.filter((o) => o.c.kind === 'bedroom' || o.c.kind === 'master');
   add('All requested bedrooms present', beds.length === b.bedrooms, `${beds.length} of ${b.bedrooms}`);
@@ -764,8 +770,13 @@ function makeOpenings(bt: Built): RawOpening[] {
         }
         if (best) {
           const isBath = c.kind === 'bath' || c.kind === 'mbath';
-          const w = c.kind === 'balcony' ? Math.min(1800, Math.round((best.to - best.from) * 1000) - 300) : isBath ? 750 : c.kind === 'store' || c.kind === 'wash' || c.kind === 'dress' ? 750 : c.kind === 'pooja' ? 750 : 900;
-          if (w >= 600) out.push({ cell: c, fi, type: 'door', side: best.side, centre: best.from + Math.min((best.to - best.from) / 2, 0.15 + w / 2000), widthMm: w, heightMm: 2100, sill: 0,
+          // the frame sits in the clear length between the cross walls: 230 mm at an outer wall, half a partition elsewhere
+          const span = best.side === 'F' || best.side === 'R' ? W : D;
+          const lo = best.from + (best.from < 1e-6 ? EXT : INT), hi = best.to - (Math.abs(best.to - span) < 1e-6 ? EXT : INT);
+          const most = Math.floor(((hi - lo) * 1000 + 1e-6) / 50) * 50;
+          const want = c.kind === 'balcony' ? Math.min(1800, most - 100) : isBath ? 750 : c.kind === 'store' || c.kind === 'wash' || c.kind === 'dress' ? 750 : c.kind === 'pooja' ? 750 : 900;
+          const w = Math.min(want, most);
+          if (w >= 600 && !(c.kind === 'balcony' && c.open?.length)) out.push({ cell: c, fi, type: 'door', side: best.side, centre: lo + Math.min((hi - lo) / 2, INT + w / 2000), widthMm: w, heightMm: 2100, sill: 0,
             material: isBath ? 'WPC frame, PVC shutter' : c.kind === 'balcony' ? 'UPVC sliding door, clear glass' : 'Sal wood frame, flush door shutter', exterior: false });
         }
       }
@@ -830,12 +841,21 @@ function structuralGrid(bt: Built): { xs: number[]; ys: number[] } {
   return { xs: pick(bt.W, cells.flatMap((c) => [c.x0, c.x1]), covX), ys: pick(bt.D, cells.flatMap((c) => [c.y0, c.y1]), covY) };
 }
 
+/** The end of the stair that meets the hall or lobby. The stair is open there, without a wall. */
+function stairMouthSide(c: Cell, cells: Cell[]): Side | null {
+  const ends: Side[] = c.x1 - c.x0 >= c.y1 - c.y0 ? ['S', 'N'] : ['F', 'R'];
+  const run = (s: Side) => cells.reduce((n, o) => { const e = o !== c && CIRC_KINDS.includes(o.kind) ? sharedEdge(c, o) : null; return e?.side === s ? n + e.to - e.from : n; }, 0);
+  const best = ends.reduce((a, b) => (run(b) > run(a) ? b : a));
+  return run(best) >= 0.9 ? best : null;
+}
+
 function toApp(bt: Built, side: 'left' | 'right'): { floor: number; label: string; rooms: Room[] }[] {
   return bt.floors.map((f, fi) => ({
     floor: fi, label: f.label,
     rooms: f.cells.map((c, i) => {
       const w = r2(c.x1 - c.x0), x = side === 'left' ? c.x0 : r2(bt.W - c.x1);
-      const openTo = (c.open ?? []).map((o) => o === 'F' ? 'front' as const : o === 'R' ? 'rear' as const
+      const mouth = c.kind === 'stair' ? stairMouthSide(c, f.cells) : null;
+      const openTo = (mouth ? [mouth] : c.open ?? []).map((o) => o === 'F' ? 'front' as const : o === 'R' ? 'rear' as const
         : (o === 'S') === (side === 'left') ? 'left' as const : 'right' as const);
       return { id: `f${fi}_${c.kind}_${i}`, name: c.name, type: KIND_TO_TYPE[c.kind], x, y: c.y0, width: w, depth: r2(c.y1 - c.y0), floor: fi, ...(openTo.length ? { openTo } : {}) };
     }),

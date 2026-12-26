@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useEdition } from '@/hooks/useEdition';
 import { authFetch } from '@/utils/authFetch';
 import SignInOptions from './SignInOptions';
 import LeadForm from './LeadForm';
@@ -26,6 +27,7 @@ async function blobUrl(id: string): Promise<string | null> {
 
 /** Everything the customer has made: credits, restyled rooms and clips. Saved to their account. */
 export default function CustomerAccount({ show = 'all' }: { show?: 'all' | 'credits' | 'restyles' }) {
+  const studio = useEdition() === 'architect';
   const [data, setData] = useState<Account | null>(null);
   const reload = () => authFetch('/api/my-account').then(async r => {
     const d = await r.json();
@@ -89,7 +91,7 @@ export default function CustomerAccount({ show = 'all' }: { show?: 'all' | 'cred
               reload();
             }} />
           ) : (
-            <button className="rounded-lg bg-[#4f6f52] px-4 py-2 text-sm font-medium text-white" onClick={() => setShowForm(true)}>Add my details</button>
+            <button className={`rounded-lg ${studio ? 'bg-studio-brand' : 'bg-[#4f6f52]'} px-4 py-2 text-sm font-medium text-white`} onClick={() => setShowForm(true)}>Add my details</button>
           )}
         </div>
       )}
@@ -97,7 +99,7 @@ export default function CustomerAccount({ show = 'all' }: { show?: 'all' | 'cred
       {show !== 'restyles' && <div className="rounded-xl border border-gray-200 bg-white p-4 space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold">My credits</h2>
-          <span className="text-2xl font-bold text-green-700">{data.balance}</span>
+          <span className={`text-2xl font-bold ${studio ? 'text-studio-ink' : 'text-green-700'}`}>{data.balance}</span>
         </div>
         {!data.signedIn && (
           <div className="rounded-lg bg-amber-50 border border-amber-200 p-3">
@@ -124,7 +126,7 @@ export default function CustomerAccount({ show = 'all' }: { show?: 'all' | 'cred
       {show !== 'restyles' && data.isAdmin && <AdminCosts />}
 
       {show !== 'credits' && <div className="space-y-2">
-        <h2 className="text-lg font-semibold">My restyled rooms</h2>
+        {!studio && <h2 className="text-lg font-semibold">My restyled rooms</h2>}
         {data.restyles.length === 0 ? (
           <p className="text-sm text-gray-500">No restyled rooms yet. Use Restyle my rooms to make your first one.</p>
         ) : (

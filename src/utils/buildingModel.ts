@@ -6,7 +6,7 @@
  * front (road) wall. Levels in metres above natural ground level (NGL ±0.000).
  */
 import type { Layout, LayoutOpening, Room } from '../types';
-import { isNiche, PARAPET_HEIGHT_MM } from './quantityRules';
+import { isNiche, PARAPET_HEIGHT_MM, WALL_EXTERNAL_MM } from './quantityRules';
 
 /** Finished floor of the ground floor above NGL. */
 export const PLINTH_HEIGHT_MM = 450;
@@ -18,6 +18,10 @@ export const STAIR_HEAD_ROOM_MM = 2700;
 export const COMPOUND_WALL_HEIGHT_MM = 1500;
 export const COMPOUND_WALL_THICKNESS_MM = 150;
 export { PARAPET_HEIGHT_MM };
+/** An inner wall as finished: brick with plaster on both faces. */
+export const WALL_FINISHED_INT_MM = 150;
+/** Balcony railing or parapet. */
+export const RAIL_MM = 100;
 
 /** Floor finish level of storey `floor` above NGL (mm). */
 export const floorLevelMm = (floor: number) => PLINTH_HEIGHT_MM + floor * FLOOR_TO_FLOOR_MM;
@@ -187,3 +191,75 @@ export function mainDoorCentreM(layout: Layout): number | undefined {
 
 /** Rooms counted on the terrace/roof plan (niches excluded). */
 export const roofRooms = (layout: Layout) => (layout.floors[layout.floors.length - 1]?.rooms ?? []).filter((r) => !isNiche(r));
+
+/* ───────── Walls and open sides: one rule for the plan, the sheets, the 3D, the CAD export and the quantities ───────── */
+/** Rooms that flow into each other without a wall where the planner opens them. Bedrooms, baths and the kitchen keep walls. */
+const FLOWS: string[] = ['hall', 'dining', 'passage'];
+const OPPOSITE: Record<Face, Face> = { front: 'rear', rear: 'front', left: 'right', right: 'left' };
+const alongXAxis = (f: Face) => f === 'front' || f === 'rear';
+const lineOf = (r: Room, f: Face) => (f === 'front' ? r.y : f === 'rear' ? r.y + r.depth : f === 'left' ? r.x : r.x + r.width);
+
+/** Stretches of side `face` shared with each neighbour, in metres along the building. */
+export function neighboursOn(room: Room, rooms: Room[], face: Face, tol = 0.02): { room: Room; a: number; b: number }[] {
+  const out: { room: Room; a: number; b: number }[] = [];
+  for (const n of rooms) {
+    if (n === room || n.id === room.id || isNiche(n) || Math.abs(lineOf(n, OPPOSITE[face]) - lineOf(room, face)) > tol) continue;
+    const [r0, r1, n0, n1] = alongXAxis(face) ? [room.x, room.x + room.width, n.x, n.x + n.width] : [room.y, room.y + room.depth, n.y, n.y + n.depth];
+    const a = Math.max(r0, n0), b = Math.min(r1, n1);
+    if (b - a > tol) out.push({ room: n, a, b });
+  }
+  return out;
+}
+/** Stretches of side `face` with no wall: living rooms and lobbies open to each other, a stair open to its lobby, a verandah round its court. */
+export function openSpans(room: Room, rooms: Room[], face: Face): [number, number][] {
+  if (isNiche(room)) return [];
+  return neighboursOn(room, rooms, face).filter(({ room: n, a, b }) => {
+    if (b - a < 0.3) return false;
+    const mine = !!room.openTo?.includes(face), theirs = !!n.openTo?.includes(OPPOSITE[face]);
+    if (FLOWS.includes(room.type) && FLOWS.includes(n.type)) return mine || theirs;
+    if (room.type === 'staircase') return mine && FLOWS.includes(n.type);
+    if (n.type === 'staircase') return theirs && FLOWS.includes(room.type);
+    return mine && theirs;
+  }).map(({ a, b }) => [a, b]);
+}
+/** The end of the stair that opens to the hall or lobby, where the climb starts. */
+export const stairMouth = (stair: Room | undefined): Face | undefined => stair?.openTo?.[0];
+
+export interface WallPiece { axis: 'x' | 'y'; fixed: number; a: number; b: number; kind: 'outer' | 'balcony' | 'inner' | 'railing' }
+/** Every wall of a floor, cut at each room corner. 'balcony' is the outside wall between a room and an open balcony. */
+export function wallPieces(layout: Pick<Layout, 'floors'>, floor: number): WallPiece[] {
+  const rooms = (layout.floors.find((f) => f.floor === floor)?.rooms ?? []).filter((r) => !isNiche(r) && r.width > 0 && r.depth > 0);
+  const cuts = (v: number[]) => [...v].sort((p, q) => p - q).filter((n, i, s) => !i || n - s[i - 1] > 0.001);
+  const xs = cuts(rooms.flatMap((r) => [r.x, r.x + r.width])), ys = cuts(rooms.flatMap((r) => [r.y, r.y + r.depth]));
+  const at = (x: number, y: number) => rooms.find((r) => x > r.x && x < r.x + r.width && y > r.y && y < r.y + r.depth);
+  const out: WallPiece[] = [], e = 0.02;
+  const piece = (axis: 'x' | 'y', fixed: number, a: number, b: number) => {
+    const m = (a + b) / 2, p = axis === 'x' ? at(m, fixed - e) : at(fixed - e, m), q = axis === 'x' ? at(m, fixed + e) : at(fixed + e, m);
+    if (p === q) return;
+    if (p && q && openSpans(p, rooms, axis === 'x' ? 'rear' : 'right').some(([s, t]) => m > s && m < t)) return;
+    const open = [p, q].filter((r) => r?.type === 'balcony').length;
+    const kind = !p || !q ? (open ? 'railing' : 'outer') : open === 2 ? 'railing' : open ? 'balcony' : 'inner';
+    out.push({ axis, fixed, a, b, kind });
+  };
+  for (const y of ys) for (let i = 1; i < xs.length; i++) piece('x', y, xs[i - 1], xs[i]);
+  for (const x of xs) for (let i = 1; i < ys.length; i++) piece('y', x, ys[i - 1], ys[i]);
+  return out;
+}
+
+/** How far the finished wall comes into a room on one side, mm. onEdge: that side is an outside face of the building. */
+export function wallInsetMm(room: Room, rooms: Room[], face: Face, onEdge: boolean): number {
+  if (onEdge) return room.type === 'balcony' ? RAIL_MM : WALL_EXTERNAL_MM;
+  const len = face === 'front' || face === 'rear' ? room.width : room.depth;
+  const open = openSpans(room, rooms, face), sum = (l: [number, number][]) => l.reduce((s, [a, b]) => s + b - a, 0);
+  if (sum(open) >= len - 0.01) return 0;
+  const deck = neighboursOn(room, rooms, face).filter((n) => (n.room.type === 'balcony') !== (room.type === 'balcony') && !open.some(([u, v]) => n.a < v - 0.001 && n.b > u + 0.001));
+  return (sum(deck.map((n) => [n.a, n.b])) >= len - 0.01 ? WALL_EXTERNAL_MM : WALL_FINISHED_INT_MM) / 2;
+}
+
+/** Clear size of a room inside its finished walls, mm: the size printed on the drawings, and the one shown everywhere else. */
+export function clearSizeMm(room: Room, rooms: Room[], widthM: number, depthM: number): { w: number; d: number } {
+  const e = 0.04;
+  const inset = (face: Face) => wallInsetMm(room, rooms, face,
+    face === 'left' ? Math.abs(room.x) < e : face === 'right' ? Math.abs(room.x + room.width - widthM) < e : face === 'front' ? Math.abs(room.y) < e : Math.abs(room.y + room.depth - depthM) < e);
+  return { w: Math.max(0, Math.round(room.width * 1000 - inset('left') - inset('right'))), d: Math.max(0, Math.round(room.depth * 1000 - inset('front') - inset('rear'))) };
+}
