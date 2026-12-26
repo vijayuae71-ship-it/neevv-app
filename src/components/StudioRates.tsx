@@ -5,6 +5,7 @@ import type { BOQ, BOQLineItem, ProjectRequirements, StudioPricing } from '@/typ
 import { formatCostRange } from '@/utils/projectEstimate';
 import { AREA_MAX, AREA_MIN, DEFAULT_PRICING, GROWTH_MAX, PRICE_BASE_YEAR, PRICE_YEARS, RATE_COVERS, areaPct, growthFactor, projectPricing, rateRows, unitWords } from '@/utils/studioPricing';
 import { FrameAction } from './StudioFrame';
+import { cityToday } from '@/utils/projectName';
 import { LineField, LineSelect, ScreenTitle } from './StudioFields';
 
 interface Props {
@@ -60,7 +61,7 @@ export default function StudioRates({ requirements, price, onSave, onBOQ }: Prop
         <div className="grid max-w-[760px] grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-3">
           <LineSelect label="Prices for the year" value={String(year)} onChange={(e) => setYear(Number(e.target.value))} options={PRICE_YEARS.map((y) => ({ value: String(y), label: String(y) }))} />
           <LineField label="Price rise each year, %" type="number" inputMode="decimal" min={0} max={GROWTH_MAX} step="0.5" value={growth} aria-invalid={!growthOk} onChange={(e) => setGrowth(e.target.value)} />
-          <LineField label={`Area: ${requirements.city}, %`} type="number" min={AREA_MIN} max={AREA_MAX} step="1" value={area} aria-invalid={!areaOk} onChange={(e) => setArea(e.target.value)} />
+          <LineField label={`Area: ${cityToday(requirements.city)}, %`} type="number" min={AREA_MIN} max={AREA_MAX} step="1" value={area} aria-invalid={!areaOk} onChange={(e) => setArea(e.target.value)} />
         </div>
         {!growthOk && <p role="alert" className="mt-3 font-semibold text-[#9E2F22]">Type a price rise from 0 to {GROWTH_MAX}%.</p>}
         {!areaOk && <p role="alert" className="mt-3 font-semibold text-[#9E2F22]">Type an area figure from {AREA_MIN} to {AREA_MAX}%.</p>}

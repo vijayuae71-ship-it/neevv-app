@@ -2,7 +2,8 @@
 
 import React from 'react';
 import type { Wall } from '@/utils/singleRoom';
-import { FrameAction } from './StudioFrame';
+import { FrameAction, FrameTitle } from './StudioFrame';
+import { studioProjectName } from '@/utils/projectName';
 import { Choices, LineField, LineSelect, ScreenTitle } from './StudioFields';
 
 export interface RoomBrief { type: string; width: number; depth: number; style: string; door: Wall; window: Wall | 'none' }
@@ -26,6 +27,7 @@ export default function StudioRoom({ rooms, looks, value: v, onChange, onDone }:
   );
   return (
     <div>
+      {ready && <FrameTitle name={studioProjectName({ plotWidthFt: v.width, plotDepthFt: v.depth }, 'room_design')} />}
       <ScreenTitle title="Design a room">Pick the room, its size and a look. You get the plan, wall drawings and pictures.</ScreenTitle>
       <div className="grid lg:grid-cols-2">
         <section className="border-b border-studio-ink px-4 py-6 md:px-7 lg:border-b-0 lg:border-r">

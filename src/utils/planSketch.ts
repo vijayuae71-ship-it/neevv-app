@@ -26,6 +26,8 @@ export interface PlanFloor {
 const WET = ['toilet', 'utility'];
 const PARAPET = 100;
 const EPS = 20;
+/** Free floor behind a chair, so that a person can sit down and get up. */
+const SEAT_ROOM = 450;
 const mm = (m: number) => Math.round(m * 1000);
 const hits = (a: Box, b: Box, gap = 0) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 const inside = (a: Box, b: Box) => a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.w <= b.x + b.w + 1 && a.y + a.h <= b.y + b.h + 1;
@@ -42,7 +44,7 @@ export function shortName(name: string): string {
 export const textWidth = (s: string) => [...s].reduce((n, c) => n + (/[il.,'| ]/.test(c) ? 0.32 : /[mwMW×+]/.test(c) ? 0.92 : /[A-Z]/.test(c) ? 0.72 : 0.61), 0);
 
 /** One floor of the plan. pxPerMm is the size it is shown at: names grow as the picture shrinks, and sizes go when it is small. */
-export function planFloor(layout: Layout, floor: number, pxPerMm: number, showSizes = true): PlanFloor {
+export function planFloor(layout: Layout, floor: number, pxPerMm: number, showSizes = true, chairRoom = false): PlanFloor {
   const all = layout.floors.find((f) => f.floor === floor)?.rooms ?? [];
   const W = mm(layout.buildableWidthM), H = mm(layout.buildableDepthM);
   // Looking from the road, the planner's left-to-right runs right-to-left on the page.
@@ -166,7 +168,7 @@ export function planFloor(layout: Layout, floor: number, pxPerMm: number, showSi
   rooms.forEach((r, i) => {
     if (r.type === 'staircase') return;
     const blocked = keep.filter((k) => hits(k, clears[i]));
-    let set = furnish(r.type, r.name, r.id, clears[i], blocked, windows.filter((w) => w.roomId === r.id).map((w) => w.gap));
+    let set = furnish(r.type, r.name, r.id, clears[i], blocked, windows.filter((w) => w.roomId === r.id).map((w) => w.gap), chairRoom ? doors.flatMap((d) => d.swing ?? []) : null);
     const size = `${r.clear.w} × ${r.clear.h}`, name = shortName(r.name);
     let label: PlanLabel | null = null;
     for (const px of [11, 10, 9]) {
@@ -218,7 +220,7 @@ function nameSpot(roomId: string, name: string, size: string, c: Box, off: Box[]
 }
 
 /** Symbols only. Each piece stands against a wall, clear of doors, and is left out when it does not fit. */
-function furnish(type: string, name: string, roomId: string, c: Box, blocked: Box[], wins: Box[]): PlanPiece[] {
+function furnish(type: string, name: string, roomId: string, c: Box, blocked: Box[], wins: Box[], swings: Box[] | null): PlanPiece[] {
   const out: PlanPiece[] = [];
   const free = (b: Box, gap = 0) => inside(b, c) && !blocked.some((k) => hits(b, k)) && !out.some((p) => hits(b, p.box, gap));
   type Spot = { b: Box; side: Side };
@@ -267,24 +269,32 @@ function furnish(type: string, name: string, roomId: string, c: Box, blocked: Bo
       for (const u of [-490, w + 60]) { const b = h ? { x: s.b.x + u, y: s.side === 'top' ? s.b.y : s.b.y + s.b.h - 400, w: 430, h: 400 } : { x: s.side === 'left' ? s.b.x : s.b.x + s.b.w - 400, y: s.b.y + u, w: 400, h: 430 }; if (free(b)) add('side table', b, R(b.x, b.y, b.w, b.h)); }
     }
   } else if (type === 'hall' || type === 'dining') {
+    const eats = type === 'dining' || /dining/i.test(name);
+    // studio: when the table does not fit beside the sofa, the sofa is tried on each other wall, and at each end of it, before the table is left out
+    const walls = (['top', 'bottom', 'left', 'right'] as Side[]), tries: { wall: Side; half?: 0 | 1 }[] = [...walls.map((wall) => ({ wall })), ...walls.flatMap((wall) => ([0, 1] as const).map((half) => ({ wall, half })))];
+    for (const at of swings && eats && type === 'hall' ? [null, ...tries, null] : [null]) {
+    out.length = 0;
     let sofa: Spot | null = null;
     if (type === 'hall') {
       // a sofa with a coffee table in front of it
       const front = ({ b, side }: Spot): Box => (side === 'top' ? { x: b.x + 500, y: b.y + 1250, w: 1000, h: 500 } : side === 'bottom' ? { x: b.x + 500, y: b.y - 900, w: 1000, h: 500 } : side === 'left' ? { x: b.x + 1250, y: b.y + 500, w: 500, h: 1000 } : { x: b.x - 900, y: b.y + 500, w: 500, h: 1000 });
-      sofa = against(2000, 850, (q) => corner(q) * 0.3 - nearDoor(q) * 0.2, 60, (q) => free(front(q)));
+      sofa = against(2000, 850, (q) => corner(q) * 0.3 - nearDoor(q) * 0.2, 60, (q) => (!at || (q.side === at.wall && (at.half === undefined || Number(q.side === 'top' || q.side === 'bottom' ? mid(q.b)[0] > mid(c)[0] : mid(q.b)[1] > mid(c)[1]) === at.half))) && free(front(q)));
+      if (at && !sofa) continue;
       if (sofa) {
         const p = local(sofa), t = front(sofa);
         add('sofa', sofa.b, p(0, 0, 2000, 850) + p(0, 0, 2000, 220) + p(0, 220, 1000, 630));
         add('coffee table', t, R(t.x, t.y, t.w, t.h));
       }
     }
-    if (type === 'dining' || /dining/i.test(name)) {
+    if (eats) {
       let best: { b: Box; tall: boolean } | null = null, low = Infinity;
       const [sx, sy] = sofa ? mid(sofa.b) : mid(c);
       for (const tall of [true, false]) {
         const w = tall ? 1460 : 1300, h = tall ? 1300 : 1460;
         for (let x = c.x + 150; x + w <= c.x + c.w - 150; x += 100) for (let y = c.y + 150; y + h <= c.y + c.h - 150; y += 100) {
           const b = { x, y, w, h }; if (!free(b, 250) || blocked.some((k) => hits(b, k, 150))) continue;
+          // studio: a table is drawn only where a chair can be pulled out on both sides
+          if (swings) { const s = SEAT_ROOM, pulled: Box = tall ? { x: x - s, y, w: w + 2 * s, h } : { x, y: y - s, w, h: h + 2 * s }; if (!inside(pulled, c) || [...swings, ...out.map((q) => q.box)].some((q) => hits(pulled, q))) continue; }
           const [mx, my] = mid(b), v = sofa ? -Math.hypot(mx - sx, my - sy) : Math.hypot(mx - sx, my - sy);
           if (v < low - 0.5) { low = v; best = { b, tall }; }
         }
@@ -293,7 +303,9 @@ function furnish(type: string, name: string, roomId: string, c: Box, blocked: Bo
         const { x, y, w, h } = best.b;
         const seats = best.tall ? [0.12, 0.6].map((k) => R(x, y + h * k, 420, 380) + R(x + w - 420, y + h * k, 420, 380)) : [0.12, 0.6].map((k) => R(x + w * k, y, 380, 420) + R(x + w * k, y + h - 420, 380, 420));
         add('dining table', best.b, seats.join('') + (best.tall ? R(x + 330, y, w - 660, h) : R(x, y + 330, w, h - 660)));
+        break;
       }
+    }
     }
   } else if (type === 'kitchen') {
     const s = along('worktop', 600, 1200, 6000, (q, w) => -w - (nearWindow(q) ? 1500 : 0));

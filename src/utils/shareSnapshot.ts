@@ -1,6 +1,7 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { renderFloorPlanSVG } from '@/utils/renderFloorPlan';
 import { getPro, type ProProfile } from '@/utils/proProfile';
+import { cityToday, studioProjectName } from '@/utils/projectName';
 import { cleanNote } from '@/utils/clientNote';
 import { validProjectId } from '@/utils/projectAssets';
 import type { BudgetRange, Layout } from '@/types';
@@ -75,8 +76,8 @@ export async function buildSnapshot(userId: string, projectId: string, restyleId
   }
 
   const snap: ShareSnapshot = {
-    pro: pro ? { businessName: pro.businessName, role: pro.role, city: pro.city, tagline: pro.tagline, phone: pro.phone, email: pro.email, logo: pro.logo, colour: pro.colour, personName: pro.personName ?? '' } : null,
-    title: String(p.name || 'Home design').slice(0, 80), facts, rooms, planSvg, cost, pictures,
+    pro: pro ? { businessName: pro.businessName, role: pro.role, city: studio ? cityToday(pro.city) : pro.city, tagline: pro.tagline, phone: pro.phone, email: pro.email, logo: pro.logo, colour: pro.colour, personName: pro.personName ?? '' } : null,
+    title: String((studio ? studioProjectName(req, p.mode) : p.name) || 'Home design').slice(0, 80), facts, rooms, planSvg, cost, pictures,
     ...(studio ? { studio: { layout: planOnly(layout), facing: String(req.facing), finish: req.budget ?? 'standard', sqft: Math.round(layout.builtUpAreaSqFt ?? sqft) } } : {}),
     ...(cleanNote(p.clientNote) ? { note: cleanNote(p.clientNote) } : {}),
   };

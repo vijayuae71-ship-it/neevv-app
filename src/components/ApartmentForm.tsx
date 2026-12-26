@@ -2,11 +2,15 @@
 
 import React, { useState } from 'react';
 import { Layout, ProjectRequirements, Room, FloorLayout, RoomType, Facing } from '../types';
+import { cityToday } from '@/utils/projectName';
+import { FrameTitle } from './StudioFrame';
 import { Home, Plus, Trash2, ArrowLeft, ArrowRight, Ruler } from 'lucide-react';
 
 interface Props {
   onSubmit: (layout: Layout, requirements: ProjectRequirements) => void;
   onBack: () => void;
+  /** neevv studio: the flat as it was last typed */
+  kept?: { layout: Layout | null; requirements: ProjectRequirements | null };
 }
 
 interface RoomEntry {
@@ -97,11 +101,12 @@ function defaultName(type: string, existing: RoomEntry[]): string {
   return count > 0 ? `${label} ${count + 1}` : label;
 }
 
-export default function ApartmentForm({ onSubmit, onBack }: Props) {
-  const [projectName, setProjectName] = useState('My Apartment');
-  const [city, setCity] = useState('');
-  const [state, setState] = useState('');
-  const [roomEntries, setRoomEntries] = useState<RoomEntry[]>([]);
+export default function ApartmentForm({ onSubmit, onBack, kept }: Props) {
+  const studio = !!kept; // neevv studio: the form opens with what was typed before
+  const [projectName, setProjectName] = useState(kept ? kept.requirements?.projectName ?? '' : 'My Apartment');
+  const [city, setCity] = useState(cityToday(kept?.requirements?.city));
+  const [state, setState] = useState(kept?.requirements?.state ?? '');
+  const [roomEntries, setRoomEntries] = useState<RoomEntry[]>(() => (kept?.layout?.floors[0]?.rooms ?? []).map((r) => ({ id: genId(), type: r.type, name: r.name, widthFt: Math.round((r.width / 0.3048) * 100) / 100, depthFt: Math.round((r.depth / 0.3048) * 100) / 100 })));
   const [newType, setNewType] = useState('bedroom');
 
   const totalAreaSqFt = roomEntries.reduce((sum, r) => sum + r.widthFt * r.depthFt, 0);
@@ -181,7 +186,7 @@ export default function ApartmentForm({ onSubmit, onBack }: Props) {
 
     const layout: Layout = {
       id: 'apt-1',
-      name: projectName,
+      name: studio ? projectName.trim() || 'My Apartment' : projectName,
       strategy: 'apartment' as any,
       description: 'Existing apartment layout for interior design',
       floors: [
@@ -206,7 +211,8 @@ export default function ApartmentForm({ onSubmit, onBack }: Props) {
     };
 
     const requirements: ProjectRequirements = {
-      city: city || 'Mumbai',
+      projectName: studio ? projectName.trim() || undefined : undefined,
+      city: (studio ? cityToday(city) : city) || 'Mumbai',
       state: state || 'Maharashtra',
       plotWidthFt: Math.round(maxRowWidth / 0.3048),
       plotDepthFt: Math.round(totalDepth / 0.3048),
@@ -234,6 +240,7 @@ export default function ApartmentForm({ onSubmit, onBack }: Props) {
 
   return (
     <div className="min-h-screen bg-sand p-4 md:p-8">
+      {studio && projectName.trim() && <FrameTitle name={projectName.trim()} />}
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center gap-3">
@@ -261,7 +268,7 @@ export default function ApartmentForm({ onSubmit, onBack }: Props) {
                   className="input input-bordered w-full"
                   value={projectName}
                   onChange={e => setProjectName(e.target.value)}
-                  placeholder="My Apartment"
+                  placeholder={studio ? 'Flat 12B' : 'My Apartment'}
                 />
               </div>
               <div className="form-control">

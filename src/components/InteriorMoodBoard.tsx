@@ -239,7 +239,7 @@ export default function InteriorMoodBoard({ layout, onComplete, cost, note, kept
       <div id="interior-top" className="pb-10 text-[17px] leading-normal">
         {subStep === 'style' && <FrameAction cost={cost} label="Set the rooms" disabled={!globalStyle} onClick={() => { if (!started || appliedStyle !== globalStyle) handleApplyGlobalStyle(); go('customize'); }} />}
         {subStep === 'customize' && <FrameAction cost={cost} label="Review the rooms" onClick={() => go('preview')} />}
-        {subStep === 'preview' && <FrameAction cost={cost} label="Draw the rooms" onClick={() => onComplete(getFinalRooms())} />}
+        {subStep === 'preview' && <FrameAction cost={cost} label="Draw the rooms" goesNext onClick={() => onComplete(getFinalRooms())} />}
         <ScreenTitle title={titles[subStep][0]} side={side}>{note && <p className="mb-1 font-semibold text-studio-ink">{note}</p>}<p>{titles[subStep][1]}</p></ScreenTitle>
         {tabs}
         {started && <div className="border-b border-studio-ink px-4 py-2 md:px-7"><Tabs label="Interior steps" options={steps} value={subStep} onPick={go} /></div>}

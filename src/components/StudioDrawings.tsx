@@ -15,6 +15,7 @@ import { planFloor } from '../utils/planSketch';
 import ElevationLookPicker from './ElevationLookPicker';
 import { PlanSketch } from './PlanSketch';
 import { FrameAction } from './StudioFrame';
+import { cityToday, studioProjectName } from '@/utils/projectName';
 import { LineSelect, ScreenTitle } from './StudioFields';
 import { aiDrawingMap, sheetNotes, type DrawingType } from './WorkingDrawings';
 
@@ -118,7 +119,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
     return () => clearTimeout(t);
   }, [readable, sheet, layout, r, structure, boq, look, cropped, narrow]);
 
-  const project = r.projectName || `${r.plotWidthFt} × ${r.plotDepthFt} ft home`;
+  const project = studioProjectName(r);
   async function download(kind: 'pdf' | 'dxf') {
     setBusy(kind); setFailed(false);
     try {
@@ -189,7 +190,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
             <div className="flex items-baseline justify-between gap-3 border-b border-studio-ink px-4 py-3.5 md:px-7">
               {practice ? <b className="min-w-0 break-words text-xl">{practice}</b> : <button type="button" onClick={onBusiness} className="min-h-6 text-left text-xl font-bold underline underline-offset-4 hover:text-studio-brand">Add your practice name</button>}<span>Draft</span>
             </div>
-            <p className="border-b border-studio-ink px-4 py-3 md:px-7">{project}<br /><span className="text-studio-body">{r.plotWidthFt} × {r.plotDepthFt} ft plot, {r.city}</span></p>
+            <p className="border-b border-studio-ink px-4 py-3 md:px-7">{project}<br /><span className="text-studio-body">{r.plotWidthFt} × {r.plotDepthFt} ft plot, {cityToday(r.city)}</span></p>
             <div className="grid grid-cols-2"><p className="border-r border-studio-ink px-4 py-3 md:px-7">Sheet<br /><b>{sheet.no}</b></p><p className="px-4 py-3">Checked by<br /><b>Not yet</b></p></div>
           </div>
         </section>

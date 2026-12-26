@@ -4,7 +4,7 @@ import { estimateLayoutCost } from './projectEstimate';
 
 /** The first client meeting shown on the neevv studio front page. Every plan and figure comes from the real planner and cost engine. */
 const START: ProjectRequirements = {
-  city: 'Bangalore', state: 'Karnataka', country: 'IN', plotWidthFt: 30, plotDepthFt: 40, facing: 'North', fsi: 1,
+  city: 'Bengaluru', state: 'Karnataka', country: 'IN', plotWidthFt: 30, plotDepthFt: 40, facing: 'North', fsi: 1,
   vastuCompliance: true, parkingType: 'Open', budget: 'standard', architecturalStyle: 'contemporary_indian',
   bedroomsTotal: 2, masterBath: 'attached', wantsPuja: true, wantsStudy: false, floorsPreference: 'auto',
   floors: [{ floorLabel: 'Ground Floor', bedrooms: 2, halls: 1, kitchens: 1, hasDining: true, hasPuja: true }],

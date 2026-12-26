@@ -1,42 +1,22 @@
 /**
  * Interior budget-level totals check. Run: node scripts/tests/interiorBudget.test.js
- * Builds a real 2 BHK layout, creates interiors the same way the mood board does (source taken
- * from InteriorMoodBoard.tsx so the logic is not duplicated), then checks each budget level:
+ * Builds a real 2 BHK layout, creates interiors with the app's own room builder
+ * (interiorChoices.ts), then checks each budget level:
  *   - economy / premium / luxury totals move by the stated factors relative to standard
  *   - items with a customer-entered price (fixedRate) do not move with budget
  * Exits with code 1 if any check fails.
  */
 const { execSync } = require('child_process');
 const os = require('os'), fs = require('fs'), pathMod = require('path');
-const ts = require('typescript');
 const ROOT = pathMod.join(__dirname, '../..');
 const OUT = fs.mkdtempSync(pathMod.join(os.tmpdir(), 'neevv-budget-'));
-execSync(`npx tsc --outDir ${OUT} --module commonjs --target es2019 --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule src/utils/layoutGenerator.ts src/utils/interiorCalculator.ts src/utils/interiorTemplates.ts`, { stdio: 'inherit', cwd: ROOT });
+execSync(`npx tsc --outDir ${OUT} --module commonjs --target es2019 --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule src/utils/layoutGenerator.ts src/utils/interiorChoices.ts src/utils/interiorCalculator.ts src/utils/interiorTemplates.ts`, { stdio: 'inherit', cwd: ROOT });
 
 const { generateLayoutsDetailed } = require(pathMod.join(OUT, 'utils/layoutGenerator.js'));
 const { generateInteriorBOQ, BUDGET_RATE_FACTOR } = require(pathMod.join(OUT, 'utils/interiorCalculator.js'));
 const T = require(pathMod.join(OUT, 'utils/interiorTemplates.js'));
 
-// Pull the room-builder helpers straight from the component source and transpile them.
-const src = fs.readFileSync(pathMod.join(ROOT, 'src/components/InteriorMoodBoard.tsx'), 'utf8');
-const start = src.indexOf('function getElectricalDefaults(');
-const endMarker = 'function initialExclusions(';
-const end = src.indexOf(endMarker);
-if (start < 0 || end < 0) { console.log('FAIL could not locate room-builder helpers in InteriorMoodBoard.tsx'); process.exit(1); }
-const helperSrc = src.slice(start, end);
-const js = ts.transpileModule(
-  `const { STYLE_TEMPLATES, getDefaultFurniture, getDefaultMaterials, mapRoomTypeToFinish } = __deps;\n${helperSrc}\nmodule.exports = { buildRoomInterior, extractDesignableRooms };`,
-  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019 } }
-).outputText;
-// extractDesignableRooms is also in the component; pull it the same way.
-const exStart = src.indexOf('function extractDesignableRooms(');
-const exEnd = src.indexOf('function buildRoomInterior(');
-const exJs = ts.transpileModule(src.slice(exStart, exEnd), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019 } }).outputText;
-const mod = { exports: {} };
-new Function('module', 'exports', '__deps', `${js}\n${exJs}\nmodule.exports.extractDesignableRooms = extractDesignableRooms;`)(mod, mod.exports, {
-  STYLE_TEMPLATES: T.STYLE_TEMPLATES, getDefaultFurniture: T.getDefaultFurniture,
-  getDefaultMaterials: T.getDefaultMaterials, mapRoomTypeToFinish: T.mapRoomTypeToFinish,
-});
+const mod = { exports: require(pathMod.join(OUT, 'utils/interiorChoices.js')) };
 const { buildRoomInterior, extractDesignableRooms } = mod.exports;
 
 let checks = 0, fails = 0;

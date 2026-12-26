@@ -56,7 +56,7 @@ export default function StudioCompare({ layouts, chosen, requirements: r, planne
   return (
     <div className="flex min-h-full flex-col text-[17px] leading-normal">
       <FrameAction cost={at >= 0 && costs[at] ? formatCostRange(costs[at]!) : undefined} note={at >= 0 ? facts[at].title : one ? '1 layout fits' : `${layouts.length} layouts fit`}
-        label={at >= 0 ? `Present layout ${facts[at].letter}` : 'Choose a layout'} onClick={onPresent} disabled={at < 0} />
+        label={at >= 0 ? `Present layout ${facts[at].letter}` : 'Choose a layout'} onClick={onPresent} disabled={at < 0} goesNext />
       <ScreenTitle title={one ? 'Does this feel like home?' : 'Which one feels like home?'}>
         <p>{[upper, one ? 'The drawings and BOQ follow this layout.' : 'The drawings and BOQ follow the one you choose.'].filter(Boolean).join(' ')}</p>
         {downgrade && <p className="mt-2 font-semibold text-[#7A4A0C]">{downgrade}</p>}

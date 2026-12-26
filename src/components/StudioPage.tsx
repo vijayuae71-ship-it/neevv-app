@@ -146,8 +146,11 @@ export default function StudioPage({ onStart, header }: { onStart: () => void; h
           <section aria-label="Try a client meeting" className="border-b border-studio-ink">
             <div className="md:grid md:grid-cols-[1.25fr_1fr]">
               <h1 className={`studio-title ${PAD} self-center py-7 !text-[clamp(38px,5.4vw,78px)] !leading-[0.98] md:py-11`}>{ARCHITECT_COPY.headline}</h1>
-              <div className="relative aspect-[4/3] border-t border-studio-ink md:aspect-auto md:min-h-[340px] md:border-l md:border-t-0 lg:min-h-[400px]">
-                <img src="/studio/hero-meeting.webp" width={1600} height={1397} fetchPriority="high" alt="An architect shows a client a floor plan on a tablet at a studio desk" className="absolute inset-0 h-full w-full object-cover object-[60%_30%]" />
+              <div className="relative hidden aspect-[4/3] border-t border-studio-ink min-[760px]:block md:aspect-auto md:min-h-[340px] md:border-l md:border-t-0 lg:min-h-[400px]">
+                <picture>
+                  <source media="(max-width: 759px)" srcSet="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" />{/* not shown on phones, so not downloaded there */}
+                  <img src="/studio/hero-meeting.webp" width={1600} height={1397} fetchPriority="high" alt="An architect shows a client a floor plan on a tablet at a studio desk" className="absolute inset-0 h-full w-full object-cover object-[60%_30%]" />
+                </picture>
               </div>
             </div>
             <Meeting />

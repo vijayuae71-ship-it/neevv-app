@@ -6,13 +6,14 @@ import { Menu, X } from 'lucide-react';
 import type { NavItem, NavMove } from './AppNav';
 import { StudioLogo } from './StudioLogo';
 
-type Slots = { top: HTMLElement | null; foot: HTMLElement | null };
+type Slots = { top: HTMLElement | null; foot: HTMLElement | null; rename?: (name: string | null) => void; hideNext?: (hide: boolean) => void };
 const SlotContext = createContext<Slots>({ top: null, foot: null });
 export type MenuLink = { label: string; onSelect: () => void; disabled?: boolean };
 
 /** What a screen puts in the frame: the cost and its main button. In the top bar on laptops, fixed at the bottom on phones. */
-export function FrameAction({ cost, note, label, onClick, disabled }: { cost?: string; note?: string; label: string; onClick: () => void; disabled?: boolean }) {
-  const { top, foot } = useContext(SlotContext);
+export function FrameAction({ cost, note, label, onClick, disabled, goesNext = false }: { cost?: string; note?: string; label: string; onClick: () => void; disabled?: boolean; /** the button opens the same screen as Next, so Next is not shown */ goesNext?: boolean }) {
+  const { top, foot, hideNext } = useContext(SlotContext);
+  useEffect(() => { if (!goesNext) return; hideNext?.(true); return () => hideNext?.(false); }, [goesNext, hideNext]);
   const button = (cls: string) => <button type="button" onClick={onClick} disabled={disabled} className={`min-h-12 shrink-0 bg-studio-brand px-5 font-semibold text-white hover:bg-studio-ink disabled:bg-[#667080] ${cls}`}>{label}</button>;
   const money = cost && <span className="whitespace-nowrap text-[19px] font-extrabold tracking-[-0.02em] tabular-nums" aria-live="polite">{cost}</span>;
   return (<>
@@ -23,6 +24,13 @@ export function FrameAction({ cost, note, label, onClick, disabled }: { cost?: s
         {button(cost || note ? '!shrink leading-tight' : 'flex-1')}
       </div>, foot)}
   </>);
+}
+
+/** The project's name while it is still being typed in a brief. */
+export function FrameTitle({ name }: { name: string }) {
+  const { rename } = useContext(SlotContext);
+  useEffect(() => { rename?.(name); return () => rename?.(null); }, [name, rename]);
+  return null;
 }
 
 interface Props {
@@ -88,10 +96,13 @@ const Move = ({ move, word }: { move?: NavMove; word: string }) => move
   ? <button type="button" onClick={move.go} aria-label={`${word}: ${move.label}`} title={move.label} className="min-h-11 shrink-0 px-1.5 text-[15px] font-semibold underline underline-offset-4 hover:text-studio-brand">{word}</button> : null;
 
 /** The page every neevv studio project screen sits on: one drawing-sheet frame, with the top bar and the project steps. */
-export default function StudioFrame({ title, menu = 'Project steps', items, onSelect, back, next, hint, links, onHome, children }: Props) {
+export default function StudioFrame({ title: given, menu = 'Project steps', items, onSelect, back, next, hint, links, onHome, children }: Props) {
   const [open, setOpen] = useState(false);
   const [top, setTop] = useState<HTMLElement | null>(null);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [nextHidden, setNextHidden] = useState(false);
+  const title = typed ?? given;
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
@@ -100,14 +111,14 @@ export default function StudioFrame({ title, menu = 'Project steps', items, onSe
   }, [open]);
   const steps = { menu, items, onSelect, hint, links };
   return (
-    <SlotContext.Provider value={{ top, foot }}>
+    <SlotContext.Provider value={{ top, foot, rename: setTyped, hideNext: setNextHidden }}>
       <div className="studio-frame flex h-dvh flex-col bg-sand text-studio-ink md:p-[18px]">
         <div className="flex min-h-0 flex-1 flex-col border-studio-ink md:border-[1.5px]">
           <header className="flex shrink-0 items-center gap-x-2 border-b border-studio-ink px-4 py-1.5 md:min-h-[70px] md:gap-x-5 md:px-6">
             <button type="button" onClick={onHome} aria-label="neevv studio home" className="flex min-h-11 shrink-0 items-center"><StudioLogo /></button>
             <span className="hidden min-w-0 truncate font-semibold md:block">{title}</span>
             <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-3">
-              <Move move={back} word="Back" /><Move move={next} word="Next" />
+              <Move move={back} word="Back" /><Move move={nextHidden ? undefined : next} word="Next" />
               <button type="button" onClick={() => setOpen(true)} aria-label={`Open the ${menu.toLowerCase()}`} aria-expanded={open} className="-mr-2 flex h-11 w-11 items-center justify-center md:hidden"><Menu size={22} aria-hidden /></button>
             </div>
             <div ref={setTop} className="hidden shrink-0 items-center gap-5 empty:!hidden md:flex" />

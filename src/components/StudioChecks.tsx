@@ -6,6 +6,7 @@ import { runVerification, type VerificationReport } from '../utils/verificationE
 import { formatCostRange } from '../utils/projectEstimate';
 import { countLine, drawingChecks, planChecks } from '../utils/studioWords';
 import { FrameAction } from './StudioFrame';
+import { studioProjectName } from '@/utils/projectName';
 import { ScreenTitle } from './StudioFields';
 
 interface Props {
@@ -37,7 +38,7 @@ export default function StudioChecks({ layout, requirements: r, boq, generatedDr
   const save = () => {
     const lines = (h: string, notes: typeof look) => (notes.length ? [h, ...notes.map((n) => `- ${[n.title && `${n.title}.`, n.text].filter(Boolean).join(' ')}`), ''] : []);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([[`Checks: ${r.projectName || `${r.plotWidthFt} x ${r.plotDepthFt} ft home`}`, `Rooms and plot: ${countLine(plan.passed, plan.toLookAt.length, plan.toConfirm.length)}`, `Drawings and quantities: ${countLine(drawing.passed, drawing.toLookAt.length, drawing.toConfirm.length)}`, '', ...lines('To look at', look), ...lines('To confirm on every project', confirm), report.disclaimer].join('\n')], { type: 'text/plain;charset=utf-8' }));
+    a.href = URL.createObjectURL(new Blob([[`Checks: ${studioProjectName(r)}`, `Rooms and plot: ${countLine(plan.passed, plan.toLookAt.length, plan.toConfirm.length)}`, `Drawings and quantities: ${countLine(drawing.passed, drawing.toLookAt.length, drawing.toConfirm.length)}`, '', ...lines('To look at', look), ...lines('To confirm on every project', confirm), report.disclaimer].join('\n')], { type: 'text/plain;charset=utf-8' }));
     a.download = 'neevv-checks.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
   const pad = 'border-t border-studio-ink px-4 py-6 md:px-7', h2 = '!text-[21px] font-bold !tracking-[-0.01em]';

@@ -9,6 +9,7 @@ import { getDefaultFurniture, mapRoomTypeToFinish } from './interiorTemplates';
 import { wallTileBand, floorModule, skirtingMm } from './interiorSpecs';
 import { styleFor, roofGeom, roofProfile } from './designStyles';
 import { projectRef } from './activeProject';
+import { cityToday, studioProjectName } from './projectName';
 import { sheetStyle, sheetLogo, finishSheet, paintSheet, strokeLines, isWall, hidden } from './sheetStyle';
 import { planFloor } from './planSketch';
 import { ART, tracePath, person, tree, shrubs, dots, earthMarks } from './sheetArt';
@@ -2094,7 +2095,7 @@ const within = (p: Bounds, q: Bounds) => p.x >= q.x - 1 && p.y >= q.y - 1 && p.x
 function fittings(k: Context, floor: number): Fitting[] {
   const out: Fitting[] = [], rooms = (k.g.rooms[floor] ?? []).filter(r => !isNiche(r.source)), keep = k.level;
   k.level = floor as Level;
-  const B = k.g.building, plan = planFloor(k.layout, floor, Math.max(0.03, k.scale * 0.62)), W = plan.W, H = plan.H;
+  const B = k.g.building, plan = planFloor(k.layout, floor, Math.max(0.03, k.scale * 0.62), true, !!sheetStyle()), W = plan.W, H = plan.H;
   for (const r of rooms) {
     const cr = clearRect(k, r), hz = (s: FitSide) => s === 'front' || s === 'rear', len = (s: FitSide) => hz(s) ? cr.w : cr.h;
     const nWC = r.source.type === 'toilet' ? Number(/\((\d+) WC/.exec(r.source.name)?.[1] ?? 0) : 0, off = keepClear(k, r, floor);
@@ -4415,8 +4416,8 @@ function studioTitleBlock(k: Context): void {
   label(c, 'DRAFT DESIGN', x + W - 14, y + (own.practice ? 45 : 31), 12, 'right', COLORS.dim, true);
   const t = k.int ? `${k.title} — ${k.int.plan.roomName.toUpperCase()}` : k.level > 0 && PER_FLOOR.includes(k.type) ? `${k.title} — ${floorName(k)}` : k.title;
   label(c, cut(t, 18, W - 28, true), x + 14, y + 80, 18, 'left', COLORS.text, true);
-  label(c, cut(k.req.projectName || `${k.req.plotWidthFt} × ${k.req.plotDepthFt} ft home`, 14, W - 28), x + 14, y + 102, 14);
-  label(c, `${k.req.city}, ${k.req.state}  •  Plot ${round(k.g.plotW)} × ${round(k.g.plotD)} mm, road on the ${k.req.facing.toLowerCase()}${projectRef() ? `  •  ${projectRef()}` : ''}`, x + 14, y + 120, 12, 'left', COLORS.dim);
+  label(c, cut(studioProjectName(k.req), 14, W - 28), x + 14, y + 102, 14);
+  label(c, `${cityToday(k.req.city)}, ${k.req.state}  •  Plot ${round(k.g.plotW)} × ${round(k.g.plotD)} mm, road on the ${k.req.facing.toLowerCase()}${projectRef() ? `  •  ${projectRef()}` : ''}`, x + 14, y + 120, 12, 'left', COLORS.dim);
   const idx = sheetIndex(k.g.floors, isOfficeLayout(k.layout)), pos = idx.findIndex(e => e.no === k.sheetNo);
   const cells: [string, string][] = [['DRG NO', k.sheetNo], ['REV', `P${k.rev}`], ['SCALE (A3)', scaleText(k)], ['SHEET', pos >= 0 ? `${pos + 1} of ${idx.length}` : '—'], ['DATE', new Date().toLocaleDateString('en-GB')], ['CHECKED', 'Not yet']];
   cells.forEach(([head, v], i) => {

@@ -131,7 +131,7 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabe
   }, [activeTab]);
 
   const parts = <div className="border-b border-studio-ink px-4 py-2 md:px-7"><Tabs label="Parts of the interior" options={STUDIO_INTERIOR_TABS.map((t) => ({ value: t.id, label: t.label }))} value={activeTab} onPick={setActiveTab} /></div>;
-  const total = interiorData && <p className="text-[15px] text-studio-body">Interiors, {interiorData.rooms?.length ?? rooms!.length} rooms<b className="block text-[19px] tabular-nums text-studio-ink">{rupeeRange(interiorData.totalCost)}</b></p>;
+  const total = interiorData && <p className="text-[15px] text-studio-body">Interiors, {((n) => `${n} room${n === 1 ? '' : 's'}`)(interiorData.rooms?.length ?? rooms!.length)}<b className="block text-[19px] tabular-nums text-studio-ink">{rupeeRange(interiorData.totalCost)}</b></p>;
   const changed = kept?.check.length ? `The plan changed, so these rooms start from the style again: ${kept.check.join(', ')}.` : '';
   if (studio && (activeTab === 'moodboard' || (!rooms && activeTab !== 'restyle')))
     return <InteriorMoodBoard key="studio" layout={layout} onComplete={handleMoodBoardComplete} cost={cost} kept={kept} look={look} tabs={rooms ? parts : undefined} side={rooms ? total : undefined}
@@ -147,7 +147,7 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabe
     const change = (next: RoomInterior) => setRooms((prev) => (prev ?? []).map((r) => (r.roomId === next.roomId ? next : r)));
     return (
       <div className="pb-10 text-[17px] leading-normal">
-        {activeTab !== 'drawings' && activeTab !== 'cost' && <FrameAction cost={cost} label={rooms ? 'Interior cost' : 'Choose a style'} onClick={() => setActiveTab(rooms ? 'cost' : 'moodboard')} />}
+        {activeTab !== 'drawings' && activeTab !== 'cost' && <FrameAction cost={cost} label={rooms ? 'Interior cost' : 'Choose a style'} goesNext={!!rooms && STUDIO_INTERIOR_TABS[STUDIO_INTERIOR_TABS.findIndex((t) => t.id === activeTab) + 1]?.id === 'cost'} onClick={() => setActiveTab(rooms ? 'cost' : 'moodboard')} />}
         <ScreenTitle title={STUDIO_INTERIOR_TABS.find((t) => t.id === activeTab)!.label}
           side={activeTab !== 'restyle' ? total : undefined}>{STUDIO_ABOUT[activeTab]}</ScreenTitle>
         {parts}

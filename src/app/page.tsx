@@ -431,7 +431,7 @@ function HomePageInner() {
   };
 
   const handleApartmentSubmit = (layout: Layout, req: ProjectRequirements) => {
-    setRequirements(studio && layout.name ? { ...req, projectName: layout.name } : req) /* the name typed on the flat form */;
+    setRequirements(req);
     setSelectedLayout(layout);
     setLayouts([layout]);
     setStep('interior');
@@ -1042,7 +1042,7 @@ function HomePageInner() {
       if (officeStep === 'interior') { const t = tabMove(dir); if (t) return t; }
       const to = officeSteps[officeIdx + dir];
       // the form has its own button; the steps after Layouts need a chosen layout
-      if (!to || officeStep === 'requirements' || (officeIdx + dir > 1 && !selectedLayout)) return undefined;
+      if (!to || officeStep === 'requirements' || (studio && officeStep === 'layouts' && dir > 0) || (officeIdx + dir > 1 && !selectedLayout)) return undefined;
       return { label: officeStepLabels[to].replace(/^\S+\s/, ''), go: () => { if (to === 'interior') setInteriorTab(interiorTabs[dir > 0 ? 0 : interiorTabs.length - 1].id); setOfficeStep(to); } };
     };
 
@@ -1175,7 +1175,7 @@ function HomePageInner() {
   ] : mode === 'new_build' ? navItems : [];
   const shellSelect = flat ? (id: string, childId?: string) => { if (childId) setInteriorTab(childId as InteriorTab); setStep(id === 'flat' ? 'requirements' : 'interior'); } : handleNavSelect;
   const shellBack = flat ? flatDesign ? (tabMove(-1) ?? { label: 'Flat and rooms', go: () => setStep('requirements') }) : undefined : stepMove(-1);
-  const shellNext = flat ? (flatDesign ? tabMove(1) : { label: 'Design your flat', go: () => setStep('interior') }) : stepMove(1);
+  const shellNext = flat ? (flatDesign ? tabMove(1) : undefined /* the form has its own button */) : stepMove(1);
 
   const screen = (
       <div ref={stepAreaRef} className="flex-1 overflow-y-auto">
@@ -1256,7 +1256,7 @@ function HomePageInner() {
 
         {/* INTERIOR ONLY MODE */}
         {mode === 'interior_only' && step !== 'interior' && (
-          <ApartmentForm onSubmit={handleApartmentSubmit} onBack={handleNewProject} />
+          <ApartmentForm key={studio ? `studio-${!!selectedLayout}` : 'home'} onSubmit={handleApartmentSubmit} onBack={handleNewProject} kept={studio ? { layout: selectedLayout, requirements } : undefined} />
         )}
         {mode === 'interior_only' && step === 'interior' && selectedLayout && requirements && (
           <InteriorDesign layout={selectedLayout} requirements={requirements} tab={interiorTab} onTabChange={setInteriorTab} choices={interior} onChoices={setInterior} flow="interior_only" />

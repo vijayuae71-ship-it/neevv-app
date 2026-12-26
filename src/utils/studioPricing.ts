@@ -1,4 +1,5 @@
 import type { BOQLineItem, ProjectRequirements, StudioPricing } from '../types';
+import { cityToday } from './projectName';
 import { cityRateFactor } from './marketRates';
 
 /**
@@ -39,4 +40,4 @@ export function rateRows(lines: BOQLineItem[]): RateRow[] {
 
 /** A changed brief keeps the project's rates. An area figure typed for one city is not carried to another. */
 export const keepPricing = (brief: ProjectRequirements, before?: ProjectRequirements | null): ProjectRequirements =>
-  before?.pricing ? { ...brief, pricing: brief.city === before.city ? before.pricing : { ...before.pricing, areaPct: null } } : brief;
+  before?.pricing ? { ...brief, pricing: cityToday(brief.city) === cityToday(before.city) ? before.pricing : { ...before.pricing, areaPct: null } } : brief;

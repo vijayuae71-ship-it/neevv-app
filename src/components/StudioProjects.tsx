@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { cityToday, studioProjectName } from '@/utils/projectName';
 import { formatCostRange } from '@/utils/projectEstimate';
 import type { ProjectReply } from '@/utils/clientReply';
 import ClientReplyNote from './ClientReplyNote';
@@ -15,7 +16,7 @@ interface Props {
   onDelete: (id: string) => void;
 }
 
-const nameOf = (p: SavedProject) => (p.name && !p.name.includes('[object') ? p.name : 'Untitled project');
+const nameOf = (p: SavedProject) => p.requirements || p.toolBrief?.office ? studioProjectName(p.mode === 'office_design' ? p.toolBrief?.office ?? p.requirements : p.requirements, p.mode) : (p.name && !p.name.includes('[object') ? p.name : 'Untitled project');
 const stageOf = (p: SavedProject) =>
   p.drawingsGenerated ? { label: `${p.drawingsGenerated} drawing${p.drawingsGenerated === 1 ? '' : 's'}`, done: true }
     : p.selectedLayout ? { label: 'Layout chosen', done: true }
@@ -26,7 +27,7 @@ const stageOf = (p: SavedProject) =>
 export default function StudioProjects({ projects, replies, deletingId, onOpen, onShare, onDelete }: Props) {
   const [find, setFind] = useState('');
   const words = find.trim().toLowerCase();
-  const shown = projects.filter((p) => !words || `${nameOf(p)} ${p.requirements?.city ?? ''} ${getProjectTypeLabel(p.mode)}`.toLowerCase().includes(words));
+  const shown = projects.filter((p) => !words || `${nameOf(p)} ${cityToday(p.requirements?.city)} ${getProjectTypeLabel(p.mode)}`.toLowerCase().includes(words));
   return (
     <div>
       {projects.length > 5 && (
@@ -42,7 +43,7 @@ export default function StudioProjects({ projects, replies, deletingId, onOpen, 
             <li key={p.id} className="grid gap-x-5 gap-y-2 py-5 lg:grid-cols-[minmax(0,1.5fr)_9.5rem_10rem_15.5rem] lg:items-center">
               <div className="min-w-0">
                 <button className="block max-w-full truncate text-left text-[19px] font-bold text-studio-ink hover:text-studio-brand" onClick={() => onOpen(p)}>{nameOf(p)}</button>
-                <p className="mt-0.5 text-[15px] text-studio-body">{[getProjectTypeLabel(p.mode), getDimensionsLabel(p), p.requirements?.city].filter((x) => x && x !== '—').join(', ')}</p>
+                <p className="mt-0.5 text-[15px] text-studio-body">{[getProjectTypeLabel(p.mode), getDimensionsLabel(p), cityToday(p.requirements?.city)].filter((x) => x && x !== '—').join(', ')}</p>
               </div>
               <div className="flex items-center justify-between gap-3 lg:block">
                 <span className={`whitespace-nowrap text-[15px] ${stage.done ? 'font-bold' : 'font-medium'}`}>{stage.label}</span>
