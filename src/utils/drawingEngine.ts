@@ -10,6 +10,8 @@ import { wallTileBand, floorModule, skirtingMm } from './interiorSpecs';
 import { styleFor, roofGeom, roofProfile } from './designStyles';
 import { projectRef } from './activeProject';
 import { sheetStyle, sheetLogo, finishSheet, paintSheet, strokeLines, isWall, hidden } from './sheetStyle';
+import { planFloor } from './planSketch';
+import { ART, tracePath, person, tree, shrubs, dots, earthMarks } from './sheetArt';
 import { computeTakeoff, bathWallTileSqM, kitchenCounterRmt, KITCHEN_DADO_HEIGHT_M, type Takeoff } from './quantityTakeoff';
 
 /**
@@ -765,6 +767,11 @@ function openingBand(o: OpeningPlacement): [number, number] {
   if (o.face === 'internal') { const t = (o.room.source.type === 'balcony' ? WALL_EXTERNAL_MM : WALL_PLAN_INT_MM) / 2; return [o.fixed - t, o.fixed + t]; }
   return INWARD[o.face] > 0 ? [o.fixed, o.fixed + WALL_EXTERNAL_MM] : [o.fixed - WALL_EXTERNAL_MM, o.fixed];
 }
+/** A door hangs from the end nearer a side wall, so that it opens against it (the Layouts plan does the same). */
+function hingeAtEnd(o: OpeningPlacement): boolean {
+  const r = o.room, h = o.axis === 'horizontal', s0 = h ? r.x : r.y, s1 = s0 + (h ? r.w : r.d);
+  return s1 - o.b <= o.a - s0;
+}
 /** Door, window or ventilator cut through the wall band, drawn per SP 46 (jambs, frame, leaf + swing). */
 function planOpening(c: CanvasRenderingContext2D, k: Context, o: OpeningPlacement): void {
   const [c0, c1] = openingBand(o), h = o.axis === 'horizontal';
@@ -781,9 +788,13 @@ function planOpening(c: CanvasRenderingContext2D, k: Context, o: OpeningPlacemen
     // hinge on the room-side face, leaf opens into the room the door belongs to
     const roomMid = h ? o.room.y + o.room.d / 2 : o.room.x + o.room.w / 2;
     const into = roomMid > (c0 + c1) / 2 ? 1 : -1;
-    const face = into > 0 ? c1 : c0, span = o.b - o.a;
-    const hinge = P(o.a, face), tip = P(o.a, face + into * span), end = P(o.b, face);
-    drawLine(c, hinge.x, hinge.y, tip.x, tip.y, PEN.medium);
+    const face = into > 0 ? c1 : c0, span = o.b - o.a, far = !!sheetStyle() && hingeAtEnd(o);
+    const h0 = far ? o.b : o.a, h1 = far ? o.a : o.b;
+    const hinge = P(h0, face), tip = P(h0, face + into * span), end = P(h1, face);
+    if (sheetStyle()) { // a leaf 40 thick, open at right angles
+      const q = P(h0 + (far ? -40 : 40), face + into * span);
+      drawRect(c, Math.min(hinge.x, q.x), Math.min(hinge.y, q.y), Math.abs(q.x - hinge.x), Math.abs(q.y - hinge.y), { fill: '#fff', stroke: COLORS.wall, weight: PEN.thin });
+    } else drawLine(c, hinge.x, hinge.y, tip.x, tip.y, PEN.medium);
     const r = Math.hypot(tip.x - hinge.x, tip.y - hinge.y);
     const a0 = Math.atan2(tip.y - hinge.y, tip.x - hinge.x), a1 = Math.atan2(end.y - hinge.y, end.x - hinge.x);
     let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
@@ -889,6 +900,11 @@ function roomLabelInner(k: Context, r: ModelRoom, opts: { area?: boolean; ffl?: 
   // candidates stay inside the room's clear rectangle
   const mx = Math.max(0, (q.w - bw) / 2 - 4), my = Math.max(0, (q.h - total) / 2 - 4), cx0 = q.x + q.w / 2, cy0 = q.y + q.h / 2;
   const cands: Point[] = [{ x: cx0, y: cy0 }];
+  if (sheetStyle()) { // any clear spot between the furniture, the nearest to the middle first
+    const n = 14, all: Point[] = [];
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) all.push({ x: cx0 + mx * (2 * i / n - 1), y: cy0 + my * (2 * j / n - 1) });
+    cands.push(...all.sort((a, b2) => Math.hypot(a.x - cx0, a.y - cy0) - Math.hypot(b2.x - cx0, b2.y - cy0)));
+  }
   for (const f of [0.5, 1]) for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) cands.push({ x: cx0 + dx * mx * f, y: cy0 + dy * my * f });
   soft(bw, total, cands, draw);
 }
@@ -942,7 +958,8 @@ function sectionMarker(k: Context, cutY: number, id = '1', ref = sheetNumber('se
   const c = k.c, b = k.g.building;
   const off = outPx ?? 900 * k.scale;
   const a = { x: at(k, b.x, cutY).x - off, y: at(k, b.x, cutY).y }, e = { x: at(k, b.x + b.w, cutY).x + off, y: a.y };
-  c.save(); c.setLineDash([22, 5, 4, 5]); drawLine(c, a.x + 18, a.y, e.x - 18, e.y, PEN.medium, COLORS.wall); c.restore();
+  c.save(); c.setLineDash([22, 5, 4, 5]); if (sheetStyle() && k.type === 'working_plan') { const L = at(k, b.x, cutY).x, R = at(k, b.x + b.w, cutY).x; drawLine(c, a.x + 18, a.y, L + 26, a.y, PEN.medium); drawLine(c, R - 26, a.y, e.x - 18, a.y, PEN.medium); }
+  else drawLine(c, a.x + 18, a.y, e.x - 18, e.y, PEN.medium, COLORS.wall); c.restore();
   for (const p of [a, e]) {
     circle(c, p.x, p.y, 18, '#fff', COLORS.wall, PEN.medium);
     drawLine(c, p.x - 18, p.y, p.x + 18, p.y, PEN.thin);
@@ -955,7 +972,8 @@ function sectionMarker(k: Context, cutY: number, id = '1', ref = sheetNumber('se
 function sectionMarkerV(k: Context, cutX: number, id: string, ref: string, outPx?: number, rearPx = outPx): void {
   const c = k.c, b = k.g.building, off = outPx ?? 900 * k.scale;
   const a = { x: at(k, cutX, b.y).x, y: at(k, cutX, b.y).y - off }, e = { x: a.x, y: at(k, cutX, b.y + b.h).y + (rearPx ?? off) };
-  c.save(); c.setLineDash([22, 5, 4, 5]); drawLine(c, a.x, a.y + 18, e.x, e.y - 18, PEN.medium, COLORS.wall); c.restore();
+  c.save(); c.setLineDash([22, 5, 4, 5]); if (sheetStyle() && k.type === 'working_plan') { const T = at(k, cutX, b.y).y, Bt = at(k, cutX, b.y + b.h).y; drawLine(c, a.x, a.y + 18, a.x, T + 26, PEN.medium); drawLine(c, a.x, Bt - 26, a.x, e.y - 18, PEN.medium); }
+  else drawLine(c, a.x, a.y + 18, e.x, e.y - 18, PEN.medium, COLORS.wall); c.restore();
   for (const p of [a, e]) {
     circle(c, p.x, p.y, 18, '#fff', COLORS.wall, PEN.medium);
     drawLine(c, p.x - 18, p.y, p.x + 18, p.y, PEN.thin);
@@ -1103,9 +1121,11 @@ function workingPlan(k: Context): void {
   drawPlanWalls(k, 'solid');
   const ops = k.g.openings.filter(o => o.floor === k.level);
   for (const o of ops) planOpening(c, k, o);
+  if (sheetStyle()) planFittings(k);
   drawColumns(k);
   const ffl = k.level === 0 ? 'FFL +0.450' : `FFL +${(0.45 + 3 * k.level).toFixed(3)}`;
-  for (const r of selected(k)) { if (r.source.type === 'staircase') { stairPlanSymbol(k, r); continue; } roomLabel(k, r, { area: true, ffl: sheetStyle() && r.w * r.d < 2.5e6 ? undefined : ffl }); }
+  for (const r of selected(k)) { if (r.source.type === 'staircase') { stairPlanSymbol(k, r); continue; } roomLabel(k, r, { area: true, ffl: sheetStyle() ? undefined : ffl }); }
+  if (sheetStyle()) floorLevelTag(k, ffl.replace('FFL ', ''));
   for (const o of ops) openingTag(k, o);
   const out = planDimensions(k, true);
   // grid-to-grid string beyond the overall, then bubbles
@@ -1118,7 +1138,7 @@ function workingPlan(k: Context): void {
   if (sheetStyle()) sectionMarkerV(k, cx2, '2', sheetNumber('section_bb', 0), out + (clear ? 66 : 98), out + 28); // in the bubble row where there is room
   else sectionMarkerV(k, cx2, '2', sheetNumber('section_bb', 0), out + 112);  // beyond the grid bubbles
   { const away = sheetStyle() ? 66 : 100, t = 'FRONT / ROAD SIDE', w = textWidth(c, t, 12, true), cx = at(k, sectionCutX(k), 0).x;
-    soft(w, 14, (sheetStyle() ? [0.5, 0.25, 0.75, 0.35, 0.65, 0.12, 0.88] : [0.5, 0.2, 0.8]).map(f => ({ x: B.x + B.w * f, y: B.y - out - away })).filter(p => Math.abs(p.x - cx) > w / 2 + 24).concat([{ x: B.x + B.w / 2, y: B.y - out - away }]), (x, y) => label(c, t, x, y, 12, 'center', COLORS.dim, true)); }
+    soft(w, 14, (sheetStyle() ? [0.5, 0.25, 0.75, 0.35, 0.65, 0.12, 0.88, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.05, 0.95] : [0.5, 0.2, 0.8]).map(f => ({ x: B.x + B.w * f, y: B.y - out - away })).filter(p => Math.abs(p.x - cx) > w / 2 + 24).filter(p => !sheetStyle() || k.g.gridX.every(g => Math.abs(p.x - at(k, g, 0).x) > w / 2 + 20)).concat([sheetStyle() ? { x: B.x - w / 2 - 40, y: B.y - out - away } : { x: B.x + B.w / 2, y: B.y - out - away }]), (x, y) => label(c, t, x, y, 12, 'center', COLORS.dim, true)); }
   viewTitle(k, `${floorName(k)} WORKING PLAN`, 80, 140);
   // room area schedule
   const rooms = selected(k).filter(r => !isNiche(r.source));
@@ -2021,6 +2041,493 @@ function sectionBB(k: Context): void {
   ]);
 }
 
+/* ── neevv studio: plan fittings, elevations and sections drawn to a presentation standard ──
+ * Rooms, openings, levels, structure and tanks come from the same model as every other sheet. */
+type FitSide = 'front' | 'rear' | 'left' | 'right';
+interface Fitting { kind: string; room: ModelRoom; b: Bounds; side?: FitSide; /** outline from the Layouts plan, page millimetres */ path?: string }
+/** Height of a piece above the floor (mm), used where a section looks at it. */
+const FIT_H: Record<string, number> = { bed: 480, 'side table': 480, sofa: 820, 'coffee table': 400, 'dining table': 750, worktop: 820, fridge: 1700, wc: 780, basin: 850, 'washing machine': 850, desk: 750, chair: 820, altar: 900, shelf: 2100, chairs: 820 };
+const overlaps = (p: Bounds, q: Bounds, gap = 0) => p.x < q.x + q.w + gap && q.x < p.x + p.w + gap && p.y < q.y + q.h + gap && q.y < p.y + p.h + gap;
+/** Floor that a door sweeps in the room it opens into (model mm). */
+function swingBox(o: OpeningPlacement): Bounds {
+  const [c0, c1] = openingBand(o), h = o.axis === 'horizontal', mid = h ? o.room.y + o.room.d / 2 : o.room.x + o.room.w / 2, up = mid > (c0 + c1) / 2, L = /sliding/i.test(o.source.material ?? '') ? 500 : o.b - o.a, f = up ? c1 : c0 - L;
+  return h ? { x: o.a, y: f, w: o.b - o.a, h: L } : { x: f, y: o.a, w: L, h: o.b - o.a };
+}
+/** Floor to keep clear in a room: door swings inside it, and the walk-up to doors that open the other way. */
+function keepClear(k: Context, r: ModelRoom, floor: number): Bounds[] {
+  const cr = clearRect(k, r);
+  return k.g.openings.filter(o => o.floor === floor && o.source.type === 'door').flatMap(o => {
+    if (o.room === r) return [swingBox(o)];
+    const [c0, c1] = openingBand(o), h = o.axis === 'horizontal', q = h ? { x: o.a, y: c0 - 500, w: o.b - o.a, h: c1 - c0 + 1000 } : { x: c0 - 500, y: o.a, w: c1 - c0 + 1000, h: o.b - o.a };
+    return overlaps(q, cr) ? [q] : [];
+  });
+}
+/** A w × d piece against a side of the clear room, starting `from` mm along it. */
+function againstSide(q: Bounds, side: FitSide, from: number, w: number, d: number): Bounds {
+  return side === 'front' ? { x: q.x + from, y: q.y, w, h: d } : side === 'rear' ? { x: q.x + from, y: q.y + q.h - d, w, h: d } : side === 'left' ? { x: q.x, y: q.y + from, w: d, h: w } : { x: q.x + q.w - d, y: q.y + from, w: d, h: w };
+}
+const within = (p: Bounds, q: Bounds) => p.x >= q.x - 1 && p.y >= q.y - 1 && p.x + p.w <= q.x + q.w + 1 && p.y + p.h <= q.y + q.h + 1;
+/** Baths and kitchens as set out on the plumbing sheet; the other rooms as on the Layouts screen. */
+function fittings(k: Context, floor: number): Fitting[] {
+  const out: Fitting[] = [], rooms = (k.g.rooms[floor] ?? []).filter(r => !isNiche(r.source)), keep = k.level;
+  k.level = floor as Level;
+  const B = k.g.building, plan = planFloor(k.layout, floor, Math.max(0.03, k.scale * 0.62)), W = plan.W, H = plan.H;
+  for (const r of rooms) {
+    const cr = clearRect(k, r), hz = (s: FitSide) => s === 'front' || s === 'rear', len = (s: FitSide) => hz(s) ? cr.w : cr.h;
+    const nWC = r.source.type === 'toilet' ? Number(/\((\d+) WC/.exec(r.source.name)?.[1] ?? 0) : 0, off = keepClear(k, r, floor);
+    if (r.source.type === 'toilet') {
+      const w = wetLayout(k, r), L = sideLen(r, w.service), base = hz(w.service) ? r.x : r.y, start = hz(w.service) ? cr.x : cr.y;
+      /** centre `mm` from the shower end, as dimensioned on A-601 */
+      const put = (mmAt: number, ww: number, d: number) => againstSide(cr, w.service, (w.tEnd === 0 ? base + mmAt : base + L - mmAt) - ww / 2 - start, ww, d);
+      if (nWC) {
+        const cub = Math.min(1200, (L - 230) / nWC);
+        for (let i = 0; i < nWC; i++) { const m = 115 + (i + 0.5) * cub; out.push({ kind: 'cubicle', room: r, side: w.service, b: put(m, cub, 1500) }, { kind: 'wc', room: r, side: w.service, b: put(m, 380, 640) }); }
+        const n = Math.max(1, Math.min(Math.ceil(nWC / 2) + 1, Math.floor((L - 600) / 700))), op = opposite[w.service];
+        for (let i = 0; i < n; i++) out.push({ kind: 'basin', room: r, side: op, b: againstSide(cr, op, len(op) / 2 - n * 350 + i * 700 + 75, 550, 450) });
+        continue;
+      }
+      const sh = put(450, 900, 900), shower = { ...sh, x: clamp(sh.x, cr.x, cr.x + Math.max(0, cr.w - 900)), y: clamp(sh.y, cr.y, cr.y + Math.max(0, cr.h - 900)), w: Math.min(900, cr.w), h: Math.min(900, cr.h) };
+      const wc = put(1250, 380, 640); out.push({ kind: 'shower', room: r, side: w.service, b: shower });
+      if (within(wc, cr)) out.push({ kind: 'wc', room: r, side: w.service, b: wc });
+      const wb = washBasin(k, r, floor); if (wb) out.push({ kind: 'basin', room: r, side: wb.side, b: wb.b });
+      continue;
+    }
+    if (r.source.type === 'kitchen') {
+      const kc = kitchenCounter(k, r), runs: { side: FitSide; b: Bounds }[] = [];
+      for (const side of [kc.long, kc.short]) {
+        const full = side === kc.long ? len(side) : Math.min(len(side), 1800), atEnd = side === kc.short && (kc.long === 'rear' || kc.long === 'right');
+        let best: Bounds | null = null;
+        for (let n = full; n >= 900 && !best; n -= 50) for (const from of side === kc.long ? [0, full - n] : [atEnd ? len(side) - n : 0]) { const b = againstSide(cr, side, from, n, 600); if (!off.some(o => overlaps(o, b))) { best = b; break; } }
+        if (best) runs.push({ side, b: best });
+      }
+      runs.forEach(q => out.push({ kind: 'worktop', room: r, side: q.side, b: q.b }));
+      const m = runs.find(q => q.side === kc.long)?.b;
+      if (m) {
+        const along = hz(kc.long), c0 = along ? r.x + r.w / 2 : r.y + r.d / 2, m0 = along ? m.x : m.y, m1 = m0 + (along ? m.w : m.h), s0 = clamp(c0 - 400, m0, Math.max(m0, m1 - 800));
+        const on = (a: number, w: number, d: number, inn: number): Bounds => { const q = againstSide(cr, kc.long, a - (along ? cr.x : cr.y), w, d); return kc.long === 'front' ? { ...q, y: q.y + inn } : kc.long === 'rear' ? { ...q, y: q.y - inn } : kc.long === 'left' ? { ...q, x: q.x + inn } : { ...q, x: q.x - inn }; };
+        if (m1 - m0 >= 800) out.push({ kind: 'sink', room: r, side: kc.long, b: on(s0, 800, 430, 90) });
+        const hob = [s0 + 800 + 150, s0 - 750].find(a => a >= m0 && a + 600 <= m1); const side2 = runs.find(q => q.side === kc.short), put2 = (b: Bounds, side: FitSide) => out.push({ kind: 'hob', room: r, side, b });
+        const main = hob === undefined ? null : on(hob, 600, 480, 60);
+        if (main && !(side2 && overlaps(main, side2.b))) put2(main, kc.long);
+        else if (side2) { // the corner is no place for a hob: it goes on the short leg, past the corner
+          const b = side2.b, v = kc.short === 'left' || kc.short === 'right', n = v ? b.h : b.w, away = 600 + Math.max(0, (n - 1200) / 2); // from the corner
+          const atLow = v ? kc.long === 'front' : kc.long === 'left', f0 = (v ? b.y : b.x) + (atLow ? away : n - away - 600);
+          if (n >= 1200) put2(v ? { x: b.x + 60, y: f0, w: 480, h: 600 } : { x: f0, y: b.y + 60, w: 600, h: 480 }, kc.short); else if (main) put2(main, kc.long);
+        } else if (main) put2(main, kc.long);
+      }
+      const taken = [...off, ...runs.map(q => q.b)];
+      find: for (const side of ['front', 'rear', 'left', 'right'] as FitSide[]) for (const from of [0, len(side) - 650]) { const b = againstSide(cr, side, from, 650, 650); if (within(b, cr) && !taken.some(o => overlaps(o, b, 20))) { out.push({ kind: 'fridge', room: r, side, b }); break find; } }
+      continue;
+    }
+    for (const p of plan.furniture) if (p.roomId === r.source.id) out.push({ kind: p.kind, room: r, path: p.path, b: { x: B.x + W - p.box.x - p.box.w, y: B.y + H - p.box.y - p.box.h, w: p.box.w, h: p.box.h } });
+  }
+  k.level = keep;
+  return out;
+}
+/** The wash basin: on the fixture wall, or where the door does not swing over it. */
+function washBasin(k: Context, r: ModelRoom, floor: number): { side: FitSide; b: Bounds; at: number } | null {
+  const keep = k.level; k.level = floor as Level;
+  try {
+    const w = wetLayout(k, r), cr = clearRect(k, r), hz = (s: FitSide) => s === 'front' || s === 'rear', L = sideLen(r, w.service), base = hz(w.service) ? r.x : r.y, start = hz(w.service) ? cr.x : cr.y;
+    const on = (mmAt: number, ww: number, d: number) => againstSide(cr, w.service, (w.tEnd === 0 ? base + mmAt : base + L - mmAt) - ww / 2 - start, ww, d);
+    const off = [...keepClear(k, r, floor), on(450, 900, 900), { ...on(1250, 380, 640) }], ends: FitSide[] = hz(w.service) ? ['left', 'right'] : ['front', 'rear'];
+    for (const [ww, d] of [[500, 420], [450, 350], [400, 300]]) for (const side of [w.service, opposite[w.service], ...ends]) {
+      const len = hz(side) ? cr.w : cr.h, list3: number[] = side === w.service && L >= 2500 ? [(w.tEnd === 0 ? base + 2150 : base + L - 2150) - ww / 2 - start] : [];
+      if (side === opposite[w.service]) list3.push(len / 2 - ww / 2);
+      for (let f = 0; f <= len - ww; f += 50) list3.push(w.tEnd === 0 ? len - ww - f : f);
+      for (const f of list3) { const b = againstSide(cr, side, f, ww, d); if (within(b, cr) && !off.some(o => overlaps(o, b))) return { side, b, at: (hz(side) ? cr.x : cr.y) + f + ww / 2 }; }
+    }
+    return null;
+  } finally { k.level = keep; }
+}
+/** One piece in plan, in a light pen, hiding the floor under it. */
+function drawFitting(k: Context, f: Fitting, pen = 0.7): void {
+  const c = k.c, q = box(k, f.b), s = k.scale, B = k.g.building;
+  const oval = (x: number, y: number, rx: number, ry: number) => { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.fill(); c.stroke(); };
+  /** a box in the piece's own axes: u along the wall, v away from it */
+  const part = (u: number, v: number, w: number, d: number): Bounds => { const side = f.side ?? 'front'; return box(k, side === 'front' ? { x: f.b.x + u, y: f.b.y + v, w, h: d } : side === 'rear' ? { x: f.b.x + u, y: f.b.y + f.b.h - v - d, w, h: d } : side === 'left' ? { x: f.b.x + v, y: f.b.y + u, w: d, h: w } : { x: f.b.x + f.b.w - v - d, y: f.b.y + u, w: d, h: w }); };
+  const wide = f.side === 'left' || f.side === 'right' ? f.b.h : f.b.w, deep = f.side === 'left' || f.side === 'right' ? f.b.w : f.b.h;
+  c.save(); c.strokeStyle = ART.line; c.fillStyle = '#fff'; c.lineWidth = pen; c.lineJoin = 'round';
+  const rect = (r: Bounds) => { c.fillRect(r.x, r.y, r.w, r.h); c.strokeRect(r.x, r.y, r.w, r.h); };
+  if (f.path) {
+    const W = mm(k.layout.buildableWidthM), H = mm(k.layout.buildableDepthM);
+    for (const part2 of f.path.match(/M[^M]+/g) ?? []) { tracePath(c, part2, (x, y) => at(k, B.x + W - x, B.y + H - y), s); c.fill(); c.stroke(); }
+  } else if (f.kind === 'shower') {
+    c.setLineDash([5, 3]); c.strokeRect(q.x, q.y, q.w, q.h); c.setLineDash([]);
+    const cx = q.x + q.w / 2, cy = q.y + q.h / 2; c.lineWidth = 0.45; c.beginPath(); c.moveTo(q.x, q.y); c.lineTo(q.x + q.w, q.y + q.h); c.moveTo(q.x + q.w, q.y); c.lineTo(q.x, q.y + q.h); c.stroke(); c.lineWidth = pen; oval(cx, cy, 55 * s, 55 * s);
+  } else if (f.kind === 'cubicle') c.strokeRect(q.x, q.y, q.w, q.h);
+  else if (f.kind === 'wc') { rect(part(0, 0, wide, 190)); const b = part(20, 190, wide - 40, deep - 190); oval(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, b.h / 2); oval(b.x + b.w / 2, b.y + b.h / 2, b.w * 0.34, b.h * 0.34); }
+  else if (f.kind === 'basin') { rect(q); oval(q.x + q.w / 2, q.y + q.h / 2, q.w * 0.36, q.h * 0.36); const t = part(wide / 2 - 15, 20, 30, 70); rect(t); }
+  else if (f.kind === 'worktop') { c.fillStyle = ART.tint; rect(q); }
+  else if (f.kind === 'sink') { rect(part(0, 0, wide * 0.55, deep)); rect(part(wide * 0.55, 0, wide * 0.45, deep)); c.lineWidth = 0.45; c.beginPath(); for (let i = 1; i < 6; i++) { const l = part(wide * 0.55 + (wide * 0.45 * i) / 6, 50, 1, deep - 100); c.moveTo(l.x, l.y); if (l.w > l.h) c.lineTo(l.x + l.w, l.y); else c.lineTo(l.x, l.y + l.h); } c.stroke(); }
+  else if (f.kind === 'hob') { rect(q); for (const [u, v] of [[0.28, 0.3], [0.72, 0.3], [0.28, 0.7], [0.72, 0.7]]) { oval(q.x + q.w * u, q.y + q.h * v, 75 * s, 75 * s); oval(q.x + q.w * u, q.y + q.h * v, 28 * s, 28 * s); } }
+  else { rect(q); if (f.kind === 'fridge') { const l = part(0, deep - 70, wide, 1); drawLine(c, l.x, l.y, l.x + (l.w > l.h ? l.w : 0), l.y + (l.w > l.h ? 0 : l.h), pen, ART.line); } }
+  c.restore();
+}
+/** Porch and steps at the main door, as in the 3D view (model mm); null when the main door is not on the road side. */
+function porch(k: Context): { x0: number; x1: number; depth: number; steps: number } | null {
+  const d = k.g.openings.find(o => o.floor === 0 && o.source.type === 'door' && o.face === 'front' && (o.source as LayoutOpening & { main?: boolean }).main), b = k.g.building;
+  if (!d || k.g.setbacks.front <= 500 || isOfficeLayout(k.layout)) return null;
+  const w = Math.min(b.w * 0.4, 3500), x0 = clamp((d.a + d.b) / 2 - w / 2, b.x, b.x + b.w - w);
+  return { x0, x1: x0 + w, depth: Math.min(k.g.setbacks.front * 0.5, 1200), steps: 3 };
+}
+/** Working plan: floor finish in wet areas, furniture, sanitary ware, kitchen, and the porch as far as the dimensions allow. */
+function planFittings(k: Context): void {
+  const c = k.c;
+  for (const r of selected(k)) if (['toilet', 'utility', 'balcony'].includes(r.source.type)) {
+    const cr = clearRect(k, r), q = box(k, cr), step = 300 * k.scale; if (step < 7) continue;
+    c.save(); c.strokeStyle = ART.faint; c.lineWidth = 0.34; c.beginPath();
+    for (let x = q.x + step; x < q.x + q.w - 1; x += step) { c.moveTo(x, q.y); c.lineTo(x, q.y + q.h); }
+    for (let y = q.y + step; y < q.y + q.h - 1; y += step) { c.moveTo(q.x, y); c.lineTo(q.x + q.w, y); }
+    c.stroke(); c.restore();
+  }
+  const all = isOfficeLayout(k.layout) ? fittings(k, k.level).filter(f => !f.path) : fittings(k, k.level); // office furniture has its own sheet
+  for (const f of all) { const q = box(k, clearRect(k, f.room)); c.save(); c.beginPath(); c.rect(q.x + 1.6, q.y + 1.6, q.w - 3.2, q.h - 3.2); c.clip(); drawFitting(k, f); c.restore(); } // the wall line stays whole
+  const p = k.level === 0 ? porch(k) : null;
+  if (p) { // cut short with a break line: the full porch is on the site plan
+    const a = at(k, p.x0, k.g.building.y), w = (p.x1 - p.x0) * k.scale, d = Math.min(p.depth * k.scale, 40), m = a.x + w * 0.86;
+    c.save(); c.strokeStyle = ART.line; c.lineWidth = 0.7; c.beginPath(); c.moveTo(a.x, a.y - 1); c.lineTo(a.x, a.y - d);
+    c.lineTo(m - 8, a.y - d); c.lineTo(m - 3, a.y - d - 7); c.lineTo(m + 3, a.y - d + 7); c.lineTo(m + 8, a.y - d); c.lineTo(a.x + w, a.y - d); c.lineTo(a.x + w, a.y - 1); c.stroke(); c.restore();
+    const t = `PORCH, STEPS DOWN TO ${fmtLvl(0).replace('+', '±')}`, tw = textWidth(c, t, 9); if (tw < w - 8) soft(tw, 11, [0.5, 0.3, 0.7, 0.2, 0.8].flatMap(f => [14, 30, 22].map(y => ({ x: clamp(a.x + w * f, a.x + tw / 2 + 4, a.x + w - tw / 2 - 4), y: a.y - y }))), (x, y) => label(c, t, x, y, 9, 'center', COLORS.dim));
+  }
+}
+/** Finished floor level: the quartered circle, in the largest room. */
+function floorLevelTag(k: Context, value: string): void {
+  const c = k.c, r = selected(k).filter(v => !isNiche(v.source) && v.source.type !== 'staircase').sort((a, b) => b.w * b.d - a.w * a.d)[0]; if (!r) return;
+  const q = box(k, clearRect(k, r)), w = 26 + textWidth(c, `FFL ${value}`, 12, true), cands: Point[] = [];
+  for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) cands.push({ x: q.x + w / 2 + 6 + (q.w - w - 12) * i / 10, y: q.y + 16 + (q.h - 32) * j / 10 });
+  cands.sort((a, b) => Math.hypot(a.x - q.x - q.w * 0.5, a.y - q.y - q.h * 0.3) - Math.hypot(b.x - q.x - q.w * 0.5, b.y - q.y - q.h * 0.3));
+  soft(w + 6, 22, cands, (x, y) => {
+    const cx = x - w / 2 + 9; circle(c, cx, y, 8, '#fff', COLORS.wall, PEN.thin);
+    c.save(); c.fillStyle = COLORS.wall; for (const a of [0, Math.PI]) { c.beginPath(); c.moveTo(cx, y); c.arc(cx, y, 8, a, a + Math.PI / 2); c.closePath(); c.fill(); } c.restore();
+    label(c, `FFL ${value}`, cx + 14, y, 12, 'left', COLORS.text, true);
+  });
+}
+/** A door, window or ventilator seen face on, in a w × h px box: frame, shutters, glass. */
+function openingFace(k: Context, o: OpeningPlacement, x: number, y: number, w: number, h: number, light = false): void {
+  const c = k.c, s = k.scale, f = clamp(60 * s, 2, 9), m = o.source.material ?? '', line = light ? ART.line : COLORS.wall, thin = light ? 0.5 : PEN.hair;
+  drawRect(c, x, y, w, h, { fill: '#fff', stroke: line, weight: light ? 0.7 : PEN.thin });
+  const glass = (gx: number, gy: number, gw: number, gh: number) => {
+    if (gw < 2 || gh < 2) return;
+    drawRect(c, gx, gy, gw, gh, { fill: ART.glass, stroke: line, weight: thin });
+    if (gw > 14 && gh > 20) for (const t of [0.25, 0.42]) drawLine(c, gx + gw * 0.12, gy + gh * (t + 0.22), gx + gw * 0.12 + gh * 0.2 * Math.min(1, gw / gh * 2), gy + gh * t, 0.45, '#ffffff');
+  };
+  if (o.source.type === 'door') {
+    const x0 = x + f, y0 = y + f, dw = w - 2 * f, dh = h - f;
+    if (/sliding|glaz|glass/i.test(m)) { for (let i = 0; i < 2; i++) { const a = x0 + (dw * i) / 2; drawRect(c, a, y0, dw / 2, dh, { stroke: line, weight: thin }); glass(a + f * 0.7, y0 + f * 0.7, dw / 2 - f * 1.4, dh - f * 1.6); } }
+    else {
+      const main = !!(o.source as LayoutOpening & { main?: boolean }).main; drawRect(c, x0, y0, dw, dh, { fill: light ? '#fff' : ART.tint, stroke: line, weight: thin });
+      if (main && dw > 24) { const g = dw * 0.1, pw = (dw - 3 * g) / 2, rows = [0.2, 0.36, 0.3]; let yy = y0 + g; for (const r of rows) { const ph = (dh - 4 * g) * (r / 0.86); for (let i = 0; i < 2; i++) { const px = x0 + g + i * (pw + g); drawRect(c, px, yy, pw, ph, { fill: '#fff', stroke: line, weight: thin }); drawRect(c, px + 3, yy + 3, pw - 6, ph - 6, { stroke: line, weight: thin }); } yy += ph + g; } }
+      const hx = x0 + dw - clamp(70 * s, 3, 9); drawLine(c, hx, y0 + dh * 0.5, hx, y0 + dh * 0.57, light ? 1 : 1.8, line);
+    }
+  } else if (o.source.type === 'ventilator') { drawRect(c, x + f, y + f, w - 2 * f, h - 2 * f, { fill: ART.glass, stroke: line, weight: thin }); const n = Math.max(2, Math.round(h / Math.max(5, 90 * s))); for (let i = 1; i < n; i++) drawLine(c, x + f, y + (h * i) / n, x + w - f, y + (h * i) / n, thin, line); }
+  else {
+    const n = o.b - o.a >= 1700 ? 3 : 2, pw = (w - 2 * f) / n;
+    for (let i = 0; i < n; i++) glass(x + f + i * pw + f * 0.4, y + f * 1.3, pw - f * 0.8, h - f * 2.6);
+    if (/grill/i.test(m) && s >= 0.09 && !light) for (let xx = x + f + 11; xx < x + w - f - 4; xx += 11) drawLine(c, xx, y + f, xx, y + h - f, 0.35, ART.soft);
+  }
+}
+/** Railing seen from the side: posts, balusters, top rail. */
+function railing(c: CanvasRenderingContext2D, x0: number, x1: number, floorY: number, h: number, s: number, color = COLORS.wall): void {
+  const gap = Math.max(5, 110 * s);
+  for (let x = x0 + gap; x < x1 - 2; x += gap) drawLine(c, x, floorY - h, x, floorY - 50 * s, 0.5, color);
+  drawLine(c, x0, floorY - 50 * s, x1, floorY - 50 * s, 0.6, color); drawRect(c, x0, floorY - h, x1 - x0, Math.max(2, 50 * s), { fill: '#fff', stroke: color, weight: PEN.thin });
+}
+/** Overhead tank on its stand, seen from the side. */
+function tankFace(k: Context, x0: number, top: number, x1: number, base: number, roof: number): void {
+  const c = k.c, w = x1 - x0; for (const u of [0.12, 0.5, 0.88]) drawRect(c, x0 + w * u - 2, base, 4, Math.max(0, roof - base), { fill: '#fff', stroke: ART.line, weight: 0.7 });
+  drawRect(c, x0 - 3, base - 3, w + 6, 4, { fill: '#fff', stroke: ART.line, weight: 0.7 });
+  c.save(); c.beginPath(); c.moveTo(x0, base - 3); c.lineTo(x0, top + w * 0.16); c.quadraticCurveTo(x0 + w * 0.06, top + w * 0.08, x0 + w * 0.36, top + 4); c.lineTo(x0 + w * 0.36, top); c.lineTo(x0 + w * 0.64, top); c.lineTo(x0 + w * 0.64, top + 4); c.quadraticCurveTo(x0 + w * 0.94, top + w * 0.08, x1, top + w * 0.16); c.lineTo(x1, base - 3); c.closePath();
+  c.fillStyle = '#e8f3f8'; c.fill(); c.strokeStyle = ART.line; c.lineWidth = PEN.thin; c.stroke(); c.restore();
+  for (const t of [0.4, 0.6, 0.8]) { const y = top + (base - top) * t; if (Math.abs(y - (top + base) / 2) > 7) drawLine(c, x0, y, x1, y, 0.5, ART.line); }
+  label(c, 'OHT', (x0 + x1) / 2, (top + base) / 2 + 2, 10, 'center', '#2e7d8f', true);
+}
+/** Elevation of one side: line weights by distance, shadows from the upper left at 45°, joinery, planting and a person for scale. */
+function studioElevation(k: Context, side: ElevSide, target: Bounds, title: string, den?: number, levels = true): { right: number; ngl: number } {
+  const c = k.c, B = k.g.building, floors = Math.min(k.g.floors, 5), ax = elevAxis(k, side), roofZ = roofLevelMm(floors), pitched = isPitched(k), hz = ax.axis === 'horizontal';
+  const stTop = pitched ? undefined : (k.g.rooms[floors - 1] ?? []).find(r => r.source.type === 'staircase'), tanks = pitched ? [] : ohtPlacement(k.layout);
+  const maxZ = Math.max(roofZ + roofRiseMm(k), stTop ? roofZ + STAIR_HEAD_ROOM_MM + 150 : 0, ...tanks.map(t => (t.baseM + t.heightM) * 1000)) + 300, geo = { x: -300, y: -250, w: ax.len + 1700, h: maxZ + 600 };
+  if (den) { const s0 = PX_PER_PAPER_MM / den; k.frame = { x: target.x + 300 * s0, y: target.y + target.h - geo.h * s0, s: s0, width: geo.x, height: geo.y }; k.scale = s0; k.views.push(den); } else setFrame(k, geo, target, 50);
+  const P = (u: number, z: number): Point => at(k, u, maxZ - z - 250), s = k.scale, left = P(0, 0).x, right = P(ax.len, 0).x, ngl = P(0, 0).y, PL = PLINTH_HEIGHT_MM;
+  const span = (r: ModelRoom) => { const e = hz ? [ax.u(r.x), ax.u(r.x + r.w)] : [ax.u(r.y), ax.u(r.y + r.d)]; return [Math.min(...e), Math.max(...e)]; };
+  const shade = (pts: Point[], fill = ART.shade) => { c.save(); c.fillStyle = fill; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.closePath(); c.fill(); c.restore(); };
+  /** Shadow of a ledge x0–x1 with its underside at y, standing d px off the wall; it stops at the end of the wall. */
+  const under = (x0: number, x1: number, y: number, d: number, stop = right) => shade([{ x: x0, y }, { x: Math.min(stop, x0 + d), y: y + d }, { x: Math.min(stop, x1 + d), y: y + d }, { x: Math.min(stop, x1 + d), y }]);
+  const free = left - (den ? target.x - 60 : 60), big = !den;
+  // behind: planting
+  if (big && free > 150) { const h = Math.min(5200 * s, free * 1.75); tree(c, left - Math.min(free * 0.52, h * 0.3 + 10), ngl, h, 11); }
+  // beyond the parapet: stair head room and tank
+  if (stTop) {
+    const [u0, u1] = span(stTop), p0 = P(u0, roofZ + STAIR_HEAD_ROOM_MM), p1 = P(u1, roofZ);
+    drawRect(c, p0.x, p0.y, p1.x - p0.x, p1.y - p0.y, { fill: '#fff', stroke: COLORS.wall, weight: PEN.thin });
+    const t = 150 * s; drawRect(c, p0.x - 150 * s, p0.y - t, p1.x - p0.x + 300 * s, t, { fill: '#fff', stroke: COLORS.wall, weight: PEN.thin }); under(p0.x, p1.x, p0.y, 150 * s, p1.x);
+    if (levels) levelMark(c, right + 60, p0.y - t, `TOP OF HEAD ROOM ${fmtLvl(roofZ + STAIR_HEAD_ROOM_MM + 150)}`);
+  }
+  for (const t of tanks) { const cu = hz ? ax.u(t.cx * 1000 + B.x) : ax.u(t.cy * 1000 + B.y), r = t.diaM * 500, a = P(cu - r, (t.baseM + t.heightM) * 1000), b = P(cu + r, t.baseM * 1000); tankFace(k, a.x, a.y, b.x, b.y, P(0, t.onHeadRoom ? roofZ + STAIR_HEAD_ROOM_MM + 150 : roofZ).y); }
+  // the wall
+  const topZ = pitched ? roofZ : roofZ + PARAPET_HEIGHT_MM, wallTop = P(0, topZ).y, plinthY = P(0, PL).y;
+  drawRect(c, left, wallTop, right - left, ngl - wallTop, { fill: '#fff' });
+  const clad = k.req?.designStyle ? kStyle(k).walls.cladding : '';
+  c.save(); c.strokeStyle = ART.soft; c.lineWidth = 0.4; c.beginPath();
+  if (clad === 'brick') for (let y = plinthY - 75 * s; y > wallTop; y -= Math.max(3, 75 * s)) { c.moveTo(left, y); c.lineTo(right, y); }
+  else if (clad === 'board_batten') for (let x = left + 400 * s; x < right - 2; x += Math.max(4, 400 * s)) { c.moveTo(x, wallTop); c.lineTo(x, plinthY); }
+  else if (clad === 'stone') for (let y = plinthY - 600 * s, i = 0; y > wallTop; y -= Math.max(6, 600 * s), i++) { c.moveTo(left, y); c.lineTo(right, y); for (let x = left + (i % 2 ? 600 : 1200) * s; x < right; x += Math.max(10, 1200 * s)) { c.moveTo(x, y); c.lineTo(x, Math.min(plinthY, y + 600 * s)); } }
+  c.stroke(); c.restore();
+  const marks = openingTypes(k.g).markOf, ops = elevOpenings(k, side), styled = !!(k.req?.designStyle && (kStyle(k).openings.arch || pitched));
+  for (let f = 0; f < floors; f++) {
+    const z = floorLevelMm(f), slabY = P(0, z + FLOOR_TO_FLOOR_MM).y, slab = storyThickness(k, f) * s, baseY = P(0, z).y;
+    for (const y of [slabY, slabY + slab]) drawLine(c, left, y, right, y, 0.5, ART.line); // groove lines at the slab
+    for (const r of (k.g.rooms[f] ?? []).filter(v => v.source.type === 'balcony')) {
+      const onFace = side === 'front' ? Math.abs(r.y - B.y) < 40 : side === 'rear' ? Math.abs(r.y + r.d - B.y - B.h) < 40 : side === 'left' ? Math.abs(r.x - B.x) < 40 : Math.abs(r.x + r.w - B.x - B.w) < 40; if (!onFace) continue;
+      const [u0, u1] = span(r), a = P(u0, z + FLOOR_TO_FLOOR_MM), b = P(u1, z), y0 = a.y + slab, w = b.x - a.x;
+      drawRect(c, a.x, y0, w, b.y - y0, { fill: '#fff', stroke: COLORS.wall, weight: PEN.medium });
+      const back = side === 'front' ? r.y + r.d : side === 'rear' ? r.y : side === 'left' ? r.x + r.w : r.x;
+      for (const o of k.g.openings.filter(v => v.floor === f && v.axis === ax.axis && Math.abs(v.fixed - back) < 160)) {
+        const e = [ax.u(o.a), ax.u(o.b)], v0 = Math.max(u0, Math.min(...e)), v1 = Math.min(u1, Math.max(...e)); if (v1 - v0 < 200) continue;
+        const sill = o.source.type === 'door' ? 0 : finite(o.source.sillHeightMm, 900), hh = positive(o.source.heightMm, 2100), p = P(v0, z + sill + hh), q = P(v1, z + sill); openingFace(k, o, p.x, p.y, q.x - p.x, q.y - p.y, true);
+      }
+      shade([{ x: a.x, y: y0 }, { x: b.x, y: y0 }, { x: b.x, y: b.y }, { x: a.x, y: b.y }]); // deep recess: in shade from the slab above
+      drawRect(c, a.x, b.y - 1000 * s, w, 1000 * s, { fill: 'rgba(255, 255, 255, 0.55)' }); railing(c, a.x, b.x, b.y, 1000 * s, s);
+      if (w > 60) label(c, 'BALCONY', (a.x + b.x) / 2, (y0 + b.y - 1000 * s) / 2, 10, 'center', COLORS.text, true);
+    }
+    if (levels) levelMark(c, right + 60, baseY, `FFL ${f === 0 ? 'GF' : `F${f}`} ${fmtLvl(z)}`);
+    for (const o of ops.filter(v => v.floor === f)) {
+      const u0 = Math.min(ax.u(o.a), ax.u(o.b)), u1 = Math.max(ax.u(o.a), ax.u(o.b)), door = o.source.type === 'door', sill = Math.max(0, finite(o.source.sillHeightMm, door ? 0 : 900)), hh = Math.min(2700, positive(o.source.heightMm, door ? 2100 : 1200));
+      const p = P(u0, z + sill + hh), q = P(u1, z + sill), x = p.x, y = p.y, w = q.x - x, h = q.y - y; if (w < 2 || h < 2) continue;
+      openingFace(k, o, x, y, w, h);
+      const d = 90 * s; shade([{ x, y }, { x: x + w, y }, { x: x + w, y: y + d }, { x: x + d, y: y + d }, { x: x + d, y: y + h }, { x, y: y + h }], ART.deep); // depth of the reveal
+      drawRect(c, x, y, w, h, { stroke: COLORS.wall, weight: PEN.medium });
+      let rise = 0, tagY = y - 11;
+      if (!door) {
+        drawRect(c, x - 75 * s, y + h, w + 150 * s, Math.max(2.5, 50 * s), { fill: '#fff', stroke: COLORS.wall, weight: PEN.thin }); under(x - 75 * s, x + w + 75 * s, y + h + Math.max(2.5, 50 * s), 60 * s);
+        if (!styled) { // chajja, 450 out from the wall
+          const a = P(u0 - 150, z + sill + hh + 250), b = P(u1 + 150, z + sill + hh + 150), th = Math.max(3, b.y - a.y);
+          under(a.x, b.x, a.y + th, 450 * s); drawRect(c, a.x, a.y, b.x - a.x, th, { fill: '#fff', stroke: COLORS.wall, weight: PEN.thin }); tagY = a.y - 11;
+        }
+        if (o.source.type === 'window') { rise = styleWindowDress(k, x, y, w, h, f > 0, y - (slabY + slab) - 6); if (rise > 0) tagY = y + 12; }
+      }
+      const m = marks.get(o); if (m) { const t = tagY - 6 < slabY + slab ? y + h + 16 : tagY; label(c, m, x + w / 2, t, 11, 'center', COLORS.text, true); }
+    }
+  }
+  if (pitched) { const rz = drawPitchedRoof(k, side, P, 0, roofZ); if (levels) levelMark(c, right + 60, P(0, rz).y, `RIDGE ${fmtLvl(Math.round(rz))}`); }
+  else { // coping, 50 out from the wall
+    const t = Math.max(4, 75 * s); under(left, right, wallTop, 60 * s); drawRect(c, left - 50 * s, wallTop - t, right - left + 100 * s, t, { fill: '#fff', stroke: COLORS.wall, weight: PEN.thin });
+    if (levels) levelMark(c, right + 60, wallTop, `TOP OF COPING ${fmtLvl(topZ)}`);
+  }
+  // plinth, 25 out from the wall above, and the outline of the house in a heavier pen
+  drawRect(c, left, plinthY, right - left, ngl - plinthY, { fill: ART.tint, stroke: COLORS.wall, weight: PEN.thin });
+  drawRect(c, left, wallTop, right - left, ngl - wallTop, { stroke: COLORS.wall, weight: 2.2 });
+  const pc = side === 'front' ? porch(k) : null;
+  if (pc) {
+    const a = P(ax.u(pc.x1), 0).x, b = P(ax.u(pc.x0), 0).x, up = (z: number) => P(0, z).y;
+    drawRect(c, a, up(PL), b - a, ngl - up(PL), { fill: '#fff', stroke: COLORS.wall, weight: PEN.medium });
+    const rise = PL / (pc.steps + 1), i0 = 100 * s; for (let i = pc.steps; i >= 1; i--) { drawRect(c, a + i0, up(i * rise), b - a - 2 * i0, rise * s, { fill: '#fff', stroke: COLORS.wall, weight: PEN.thin }); drawLine(c, a + i0, up(i * rise) + 2, b - i0, up(i * rise) + 2, 0.4, ART.line); }
+  }
+  // ground, planting and a person 1.7 m tall
+  if (big) { shrubs(c, left - Math.min(free * 0.35, 110), left - 10, ngl, 420 * s, 5); }
+  const blocked = [...ops.filter(o => o.floor === 0).map(o => [Math.min(ax.u(o.a), ax.u(o.b)), Math.max(ax.u(o.a), ax.u(o.b))]), ...(pc ? [[ax.u(pc.x1), ax.u(pc.x0)]] : [])];
+  let spot = big ? -1 : ax.len * 0.5, room = -1;
+  for (let u = 500; u < ax.len - 400; u += 100) { const g = Math.min(...blocked.map(([p, q]) => u < p ? p - u : u > q ? u - q : -1), 1500, u, ax.len - u); if (g > room) { room = g; spot = u; } }
+  person(c, P(spot, 0).x, ngl, 1700 * s, side === 'rear' ? -1 : 1);
+  const g0 = big ? Math.max(58, left - free + 10) : left - 90, g1 = right + (big ? 18 : 70); drawRect(c, g0, ngl, g1 - g0, 4, { fill: COLORS.wall }); earthMarks(c, g0, g1, ngl + 3);
+  if (levels) { levelMark(c, right + 60, ngl, 'NGL ±0.000'); levelMark(c, right + 60, P(0, roofZ).y, `TOS ROOF ${fmtLvl(roofZ)}`); }
+  drawDimensionChain(c, [left, right], ngl, 72, 'horizontal', s);
+  const us = unique([0, ...ops.filter(o => o.floor === 0).flatMap(o => [ax.u(o.a), ax.u(o.b)]), ax.len]).map(u => P(u, 0).x); if (us.length > 2) drawDimensionChain(c, us, ngl, 40, 'horizontal', s);
+  viewTitle(k, title, target.x + 10, target.y + 10);
+  return { right, ngl };
+}
+/** Swatches for the materials a section cuts through. */
+function materialKey(c: CanvasRenderingContext2D, x: number, y: number): void {
+  label(c, 'MATERIAL KEY', x, y, 17, 'left', COLORS.green, true);
+  ([['RCC, cut', 'rcc'], ['Brick masonry, cut', 'brick'], ['PCC 1:4:8', 'pcc'], ['Plinth filling, compacted', 'fill'], ['Earth', 'earth'], ['Seen beyond the cut', 'far']] as const).forEach(([t, m], i) => {
+    const X = x + (i % 2) * 260, Y = y + 24 + Math.floor(i / 2) * 34; cutMaterial(c, { x: X, y: Y, w: 44, h: 20 }, m); label(c, t, X + 54, Y + 11, 13);
+  });
+}
+function cutMaterial(c: CanvasRenderingContext2D, b: Bounds, m: 'rcc' | 'brick' | 'pcc' | 'fill' | 'earth' | 'far', pen = PEN.medium): void {
+  if (b.w <= 0 || b.h <= 0) return;
+  if (m === 'rcc') drawRect(c, b.x, b.y, b.w, b.h, { fill: POCHE.solid, stroke: COLORS.wall, weight: pen });
+  else if (m === 'brick') { drawRect(c, b.x, b.y, b.w, b.h, { fill: '#fff' }); 
+    c.save(); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip(); c.strokeStyle = ART.line; c.lineWidth = 0.55; c.beginPath(); for (let t = b.x - b.h; t < b.x + b.w; t += 5.5) { c.moveTo(t, b.y + b.h); c.lineTo(t + b.h, b.y); } c.stroke(); c.restore();
+    drawRect(c, b.x, b.y, b.w, b.h, { stroke: COLORS.wall, weight: Math.max(pen, 2.2) }); }
+  else if (m === 'pcc') { drawRect(c, b.x, b.y, b.w, b.h, { fill: '#e8edf3', stroke: COLORS.wall, weight: PEN.thin }); dots(c, b.x, b.y, b.w, b.h, 5, 0.8); }
+  else if (m === 'fill') { drawRect(c, b.x, b.y, b.w, b.h, { fill: '#f7f9fb' }); dots(c, b.x, b.y, b.w, b.h, 7, 0.6); drawRect(c, b.x, b.y, b.w, b.h, { stroke: ART.line, weight: 0.5 }); }
+  else if (m === 'earth') { drawRect(c, b.x, b.y, b.w, b.h, { fill: '#eef2f6' }); drawLine(c, b.x, b.y, b.x + b.w, b.y, PEN.medium); earthMarks(c, b.x - 4, b.x + b.w, b.y); }
+  else drawRect(c, b.x, b.y, b.w, b.h, { fill: '#fff', stroke: ART.line, weight: 0.7 });
+}
+/** Section 1–1 (cut across the house, seen from the road side) and 2–2 (cut from the road to the rear): cut parts dark, everything beyond them light. */
+function studioSection(k: Context, along: 'x' | 'y'): void {
+  const c = k.c, B = k.g.building, floors = Math.min(k.g.floors, 5), X = along === 'x', cut = X ? sectionCutY(k) : sectionCutX(k), FD = ASSUMED_FOUNDING_DEPTH_M * 1000, H = FLOOR_TO_FLOOR_MM, PL = PLINTH_HEIGHT_MM;
+  const lo = X ? B.x : B.y, len = X ? B.w : B.h, hi = lo + len, far = X ? B.y + B.h : B.x + B.w, roofZ = PL + floors * H, pitched = isPitched(k);
+  const A = (r: ModelRoom): [number, number] => X ? [r.x, r.x + r.w] : [r.y, r.y + r.d], D = (r: ModelRoom): [number, number] => X ? [r.y, r.y + r.d] : [r.x, r.x + r.w];
+  const cutRooms = (f: number) => (k.g.rooms[f] ?? []).filter(r => !isNiche(r.source) && cut >= D(r)[0] && cut <= D(r)[1]).sort((p, q) => A(p)[0] - A(q)[0]);
+  const stairOf = (f: number) => cutRooms(f).find(r => r.source.type === 'staircase'), stTop = pitched ? undefined : stairOf(floors - 1);
+  const found = footingSpec(k, 0), headZ = roofZ + STAIR_HEAD_ROOM_MM, tanks = pitched ? [] : ohtPlacement(k.layout), tankZ = Math.max(0, ...tanks.map(t => (t.baseM + t.heightM) * 1000));
+  const bottom = -FD - found.pcc - 350; let top = Math.max(stTop ? headZ + 150 : 0, roofZ + roofRiseMm(k), tankZ) + 250;
+  const area = { x: 90, y: 150, w: 1230, h: 1200 }, scaleOf = (t: number) => fit({ x: 0, y: 0, w: len + 1200, h: t - bottom }, area, 0).s;
+  const withTank = scaleOf(top) >= scaleOf(top - tankZ + Math.max(stTop ? headZ + 150 : 0, roofZ + roofRiseMm(k))); // the tank is left out where it would halve the scale
+  if (!withTank) top = Math.max(stTop ? headZ + 150 : 0, roofZ + roofRiseMm(k)) + 250;
+  setFrame(k, { x: -600, y: bottom, w: len + 1200, h: top - bottom }, { ...area, w: area.w - 190 }, 0);
+  const U = (v: number) => X ? hi - v : v - lo, P = (v: number, z: number): Point => at(k, U(v), top - z + bottom), s = k.scale, Y = (z: number) => P(lo, z).y;
+  /** box from model v0–v1 and z0–z1 */
+  const R = (v0: number, v1: number, z0: number, z1: number): Bounds => { const a = P(v0, 0).x, b = P(v1, 0).x; return { x: Math.min(a, b), y: Y(z1), w: Math.abs(b - a), h: (z1 - z0) * s }; };
+  const left = Math.min(P(lo, 0).x, P(hi, 0).x), right = Math.max(P(lo, 0).x, P(hi, 0).x), ngl = Y(0), ex0 = left - 760 * s, ex1 = right + 760 * s;
+  // ── ground and foundation ──
+  drawRect(c, ex0, ngl, ex1 - ex0, Y(bottom + 150) - ngl, { fill: '#eef2f6' });
+  const padA = (p: PadMm): [number, number, number, number] => X ? [p.x, p.x + p.w, p.y, p.y + p.d] : [p.y, p.y + p.d, p.x, p.x + p.w], pads = padsMm(k);
+  for (const p of pads) {
+    if (padA(p)[2] >= cut && pads.some(q => { const [a0, a1, d0, d1] = padA(q), v = padA(p); return q !== p && d1 >= cut && d0 < v[2] - 1 && a0 < v[1] && a1 > v[0]; })) continue; // hidden by a nearer footing
+    const a = X ? p.x : p.y, w = X ? p.w : p.d, d0 = X ? p.y : p.x, d1 = d0 + (X ? p.d : p.w), isCut = cut >= d0 - 1 && cut <= d1 + 1;
+    const cols = (p.type === 'raft' ? k.g.columns : p.cols), cw = (q: ModelColumn) => X ? q.w : q.d, cv = (q: ModelColumn) => clamp(X ? q.x : q.y, lo + cw(q) / 2, hi - cw(q) / 2), cd = (q: ModelColumn) => Math.abs((X ? q.y : q.x) - cut) < (X ? q.d : q.w) / 2 + 1;
+    if (!isCut) { if (d0 < cut) continue; c.save(); c.setLineDash([6, 4]); for (const b of [R(a, a + w, -FD, -FD + p.depth), ...cols.map(q => R(cv(q) - cw(q) / 2, cv(q) + cw(q) / 2, -FD + p.depth, 0))]) { c.strokeStyle = ART.line; c.lineWidth = 0.6; c.strokeRect(b.x, b.y, b.w, b.h); } c.restore(); continue; }
+    cutMaterial(c, R(a - 75, a + w + 75, -FD - p.pcc, -FD), 'pcc'); cutMaterial(c, R(a, a + w, -FD, -FD + p.depth), 'rcc');
+    for (const q of cols) { const b = R(cv(q) - cw(q) / 2, cv(q) + cw(q) / 2, -FD + p.depth, PL - 300); if (cd(q)) cutMaterial(c, b, 'rcc'); else if ((X ? q.y : q.x) > cut) drawRect(c, b.x, b.y, b.w, b.h, { fill: '#fff', stroke: ART.line, weight: 0.7 }); }
+  }
+  // inside the plinth: 300 filling (BOQ), then the floor bed and tile
+  cutMaterial(c, R(lo, hi, 0, 300), 'fill'); drawRect(c, left, Y(PL), right - left, (PL - 300) * s, { fill: '#e8edf3', stroke: ART.line, weight: 0.5 });
+  // ── what lies beyond the cut, storey by storey ──
+  const tileH = ((k.boq as (BOQ & { takeoff?: Takeoff }) | null)?.takeoff?.bathTileHeightM ?? 2.1) * 1000, beamD = positive(firstBeam(k).depthMm, 400);
+  const cutOps = (f: number) => k.g.openings.filter(o => o.floor === f && (o.axis === 'vertical') === X && cut >= o.a && cut <= o.b);
+  const opZ = (o: OpeningPlacement): [number, number] => { const a = o.source.type === 'door' ? 0 : Math.max(0, finite(o.source.sillHeightMm, 900)); return [a, a + positive(o.source.heightMm, o.source.type === 'door' ? 2100 : 1200)]; };
+  const busy: [number, number][] = [];
+  for (let f = 0; f < floors; f++) {
+    const z = PL + f * H, slab = storyThickness(k, f), rooms = cutRooms(f), pieces = isOfficeLayout(k.layout) ? [] : fittings(k, f);
+    for (const r of rooms) {
+      const [a0, a1] = A(r), d1 = D(r)[1], cl = R(a0, a1, z, z + H - slab), type = r.source.type;
+      drawRect(c, cl.x, cl.y, cl.w, cl.h, { fill: '#fff' });
+      if (type === 'toilet') { const t = R(a0, a1, z, z + tileH), g = 300 * s; drawRect(c, t.x, t.y, t.w, t.h, { fill: ART.tint }); c.save(); c.strokeStyle = ART.faint; c.lineWidth = 0.34; c.beginPath(); if (g > 6) { for (let x = t.x + g; x < t.x + t.w; x += g) { c.moveTo(x, t.y); c.lineTo(x, t.y + t.h); } for (let y = t.y + t.h - g; y >= t.y - 1; y -= g) { c.moveTo(t.x, y); c.lineTo(t.x + t.w, y); } } c.stroke(); c.restore(); }
+      else if (type !== 'balcony' && type !== 'staircase') { const y = Y(z + 100); drawLine(c, cl.x, y, cl.x + cl.w, y, 0.45, ART.soft); } // skirting
+      for (const o of k.g.openings.filter(v => v.floor === f && (v.axis === 'horizontal') === X && Math.abs(v.fixed - d1) < 160)) {
+        const v0 = Math.max(a0, o.a), v1 = Math.min(a1, o.b); if (v1 - v0 < 200) continue;
+        const [o0, o1] = opZ(o), b = R(v0, v1, z + o0, z + o1); openingFace(k, o, b.x, b.y, b.w, b.h, true);
+      }
+      if (type === 'balcony' && Math.abs(d1 - far) < 40) railing(c, cl.x, cl.x + cl.w, Y(z), 1000 * s, s, ART.line);
+      for (const q of pieces.filter(v => v.room === r && v.kind === 'shower' && (X ? v.b.y + v.b.h : v.b.x + v.b.w) > cut)) { // rose at 2100, mixer at 1000
+        const x = P((X ? q.b.x + q.b.w / 2 : q.b.y + q.b.h / 2), 0).x; drawLine(c, x, Y(z + 1000), x, Y(z + 2100), 1, ART.line); drawLine(c, x - 90 * s, Y(z + 2100), x + 90 * s, Y(z + 2100), 2, ART.line); circle(c, x, Y(z + 1000), 3, '#fff', ART.line, 0.8);
+      }
+      const seen = pieces.filter(q => q.room === r && FIT_H[q.kind] && (X ? q.b.y + q.b.h : q.b.x + q.b.w) > cut + 50).sort((p, q) => (X ? q.b.y - p.b.y : q.b.x - p.b.x));
+      for (const q of seen) {
+        const v0 = X ? q.b.x : q.b.y, v1 = v0 + (X ? q.b.w : q.b.h), h = FIT_H[q.kind], b = R(v0, v1, z, z + h), rect = (u: number, v: number, w: number, hh: number) => cutMaterial(c, { x: b.x + b.w * u, y: b.y + b.h * (1 - v - hh), w: b.w * w, h: b.h * hh }, 'far');
+        if (f === 0) busy.push([v0, v1]);
+        if (/table|desk/.test(q.kind)) { rect(0, 0.92, 1, 0.08); rect(0.06, 0, 0.05, 0.92); rect(0.89, 0, 0.05, 0.92); }
+        else if (q.kind === 'sofa') { rect(0, 0.08, 1, 0.92); rect(0.08, 0.08, 0.84, 0.44); drawLine(c, b.x + b.w / 2, b.y + b.h * 0.48, b.x + b.w / 2, b.y + b.h * 0.92, 0.6, ART.line); }
+        else if (q.kind === 'bed') { cutMaterial(c, R(v0, v1, z, z + 1000), 'far'); rect(0, 0.1, 1, 0.5); rect(0, 0.6, 1, 0.4); }
+        else if (q.kind === 'worktop') { rect(0, 0, 1, 0.95); const n = Math.max(1, Math.round((v1 - v0) / 500)); for (let i = 1; i < n; i++) drawLine(c, b.x + (b.w * i) / n, b.y + b.h * 0.08, b.x + (b.w * i) / n, b.y + b.h, 0.5, ART.line); rect(0, 0.95, 1, 0.05); }
+        else if (q.kind === 'wc' && b.w > 500 * s) { rect(0, 0.45, 0.3, 0.55); rect(0.3, 0.12, 0.7, 0.4); }
+        else if (q.kind === 'wc') { rect(0.12, 0.5, 0.76, 0.5); rect(0.05, 0.12, 0.9, 0.4); }
+        else if (q.kind === 'basin') { rect(0, 0.84, 1, 0.16); rect(0.4, 0, 0.2, 0.84); }
+        else if (q.kind === 'shelf') { rect(0, 0, 1, 1); for (const t of [0.2, 0.4, 0.6, 0.8]) drawLine(c, b.x, b.y + b.h * t, b.x + b.w, b.y + b.h * t, 0.5, ART.line); }
+        else rect(0, 0, 1, 1);
+      }
+    }
+  }
+  // the stair stands in its own well: no slab over it, up to the terrace
+  const well = (f: number) => f < floors - 1 || !!stTop ? stairOf(f) : undefined;
+  for (let f = 0; f < floors; f++) {
+    const z = PL + f * H, slab = storyThickness(k, f), rooms = cutRooms(f);
+    // ── stair: near flight cut, far flight and railing beyond ──
+    const sr = well(f);
+    if (sr && !X) { // seen end on: the lower flight on one side, the upper on the other
+      const [a0, a1] = A(sr), n = Math.max(4, Math.round(positive(stair(k).numRisers, 18))), rz = H / n, m = (a0 + a1) / 2;
+      for (let i = 1; i <= n; i++) { const low = i <= Math.ceil(n / 2), b = low ? R(a0 + 80, m - 50, z, z + i * rz) : R(m + 50, a1 - 80, z, z + i * rz); drawLine(c, b.x, b.y, b.x + b.w, b.y, 0.6, ART.line); }
+    }
+    if (sr && X) {
+      const st = stair(k), n = Math.max(4, Math.round(positive(st.numRisers, 18))), half = Math.ceil(n / 2), rz = H / n, landing = Math.min(positive(st.flightWidthMm, 1000), sr.w * 0.4), waist = positive(st.waistSlabThicknessMm, 150), wall = (v: number) => Math.abs(v - lo) < 40 || Math.abs(v - hi) < 40 ? WALL_EXTERNAL_MM : 75;
+      const mouth = stairMouth(sr.source), xa = sr.x + (mouth === 'left' ? 0 : wall(sr.x)), xb = sr.x + sr.w - (mouth === 'right' ? 0 : wall(sr.x + sr.w)), Q = (v: number, zz: number) => P(mouth === 'right' ? xa + xb - v : v, zz);
+      const x1 = xb - landing, tr = (x1 - xa) / Math.max(1, half - 1), lz = z + half * rz, n2 = n - half, t2 = (x1 - xa) / Math.max(1, n2);
+      const poly = (pts: Point[], fill: string, stroke: string, w: number) => { c.save(); c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.closePath(); c.fillStyle = fill; c.fill(); c.strokeStyle = stroke; c.lineWidth = w; c.stroke(); c.restore(); };
+      const f2: Point[] = [Q(x1, lz)]; for (let i = 0; i < n2; i++) { f2.push(Q(x1 - i * t2, lz + (i + 1) * rz), Q(x1 - (i + 1) * t2, lz + (i + 1) * rz)); }
+      poly([...f2, Q(xa, z + H - waist - 60), Q(x1, lz - waist)], '#fff', ART.line, 0.8);
+      const rail = (pts: [number, number][], color: string, w: number) => { for (const [v, zz] of pts) { const p = Q(v, zz), q = Q(v, zz + 900); drawLine(c, p.x, p.y, q.x, q.y, 0.5, color); } const p = Q(pts[0][0], pts[0][1] + 900), q = Q(pts[pts.length - 1][0], pts[pts.length - 1][1] + 900); drawLine(c, p.x, p.y, q.x, q.y, w, color); };
+      rail(Array.from({ length: n2 }, (_, i) => [x1 - (i + 0.5) * t2, lz + (i + 1) * rz]), ART.line, 1);
+      const f1: Point[] = [Q(xa, z)]; for (let i = 0; i < half; i++) { f1.push(Q(xa + i * tr, z + (i + 1) * rz), Q(Math.min(xa + (i + 1) * tr, x1), z + (i + 1) * rz)); }
+      poly([...f1, Q(x1, lz - waist - 60), Q(xa + tr * 0.6, z)], POCHE.solid, COLORS.wall, PEN.medium);
+      const l0 = Q(x1, 0).x, l1 = Q(xb, 0).x; cutMaterial(c, { x: Math.min(l0, l1), y: Y(lz), w: Math.abs(l1 - l0), h: waist * s }, 'rcc');
+      rail(Array.from({ length: half - 1 }, (_, i) => [xa + (i + 0.5) * tr, z + (i + 1) * rz]), COLORS.wall, 1.2);
+      const t = `${n} RISERS × ${rz.toFixed(0)}`, w = textWidth(c, t, 10), m = Q((xa + xb) / 2, 0).x; soft(w, 12, [0.9, 0.86, 0.12, 0.2, 0.06, 0.94].flatMap(u => [0, 40, -40, 80, -80].map(dx => ({ x: m + dx, y: Y(z + H * u - (u > 0.5 ? slab : 0)) }))), (x, y) => label(c, t, x, y, 10, 'center', COLORS.dim));
+    }
+    // ── walls cut, with the openings in them ──
+    const cutsAt = cutOps(f), wallAt = (v0: number, v1: number, z1: number) => {
+      const hit = cutsAt.filter(o => o.fixed > v0 - 60 && o.fixed < v1 + 60).sort((p, q) => opZ(p)[0] - opZ(q)[0]); let zz = z;
+      for (const o of hit) {
+        const [o0, o1] = opZ(o); if (z + o0 > zz) cutMaterial(c, R(v0, v1, zz, z + o0), 'brick');
+        const b = R(v0, v1, z + o0, z + o1); drawRect(c, b.x, b.y, b.w, b.h, { fill: '#fff' }); for (const x of [b.x, b.x + b.w]) drawLine(c, x, b.y, x, b.y + b.h, 0.6, ART.line);
+        if (o.source.type !== 'door') { const fr = Math.max(3, 60 * s), m = b.x + b.w / 2 - fr / 2; drawRect(c, m, b.y, fr, fr, { fill: '#fff', stroke: COLORS.wall, weight: PEN.thin }); drawRect(c, m, b.y + b.h - fr, fr, fr, { fill: '#fff', stroke: COLORS.wall, weight: PEN.thin }); drawLine(c, m + fr / 2, b.y + fr, m + fr / 2, b.y + b.h - fr, PEN.medium); }
+        cutMaterial(c, R(v0, v1, z + o1, z + o1 + 150), 'rcc', PEN.thin);
+        const outer = Math.abs(v0 - lo) < 5 ? -1 : Math.abs(v1 - hi) < 5 ? 1 : 0; if (outer && o.source.type !== 'door') cutMaterial(c, outer < 0 ? R(v0 - 450, v0, z + o1 + 150, z + o1 + 250) : R(v1, v1 + 450, z + o1 + 150, z + o1 + 250), 'rcc', PEN.thin);
+        zz = z + o1 + 150;
+      }
+      if (z1 > zz) cutMaterial(c, R(v0, v1, zz, z1), 'brick');
+    };
+    const ends = rooms.length ? [rooms[0], rooms[rooms.length - 1]] : [], T = z + H - slab, bases: [number, number][] = [];
+    ([[lo, lo + WALL_EXTERNAL_MM, ends[0]], [hi - WALL_EXTERNAL_MM, hi, ends[1]]] as [number, number, ModelRoom | undefined][]).forEach(([v0, v1, r], i) => {
+      if (r?.source.type === 'balcony' && Math.abs((i ? A(r)[1] : A(r)[0]) - (i ? hi : lo)) < 40) { const v = i ? hi - RAIL_MM : lo; cutMaterial(c, R(v, v + RAIL_MM, z, z + 1000), 'far'); }
+      else wallAt(v0, v1, T); bases.push([v0, v1]);
+    });
+    for (let i = 1; i < rooms.length; i++) {
+      const v = A(rooms[i])[0]; if (v - lo < 230 || hi - v < 230) continue;
+      const half = cutWallHalf(rooms[i - 1], rooms[i], X ? 'right' : 'rear', rooms, cut); if (!half) continue; wallAt(v - half, v + half, T); bases.push([v - half, v + half]);
+    }
+    if (f === 0) for (const [v0, v1] of bases) { const m = (v0 + v1) / 2; cutMaterial(c, R(clamp(m - 115, lo, hi - 230), clamp(m + 115, lo + 230, hi), PL - 300, PL - 20), 'rcc'); const b = R(v0, v1, PL - 20, PL); drawRect(c, b.x, b.y - 1, b.w, 3, { fill: '#3f7fbf' }); }
+    // slab, with beams on the grid lines
+    { const w = well(f), bits: [number, number][] = w ? [[lo, A(w)[0] + (A(w)[0] - lo < 40 ? WALL_EXTERNAL_MM : 75)], [A(w)[1] - (hi - A(w)[1] < 40 ? WALL_EXTERNAL_MM : 75), hi]] : [[lo, hi]];
+      for (const [v0, v1] of bits) if (v1 - v0 > 80) cutMaterial(c, R(v0, v1, z + H - slab, z + H), 'rcc'); }
+    for (const g of X ? k.g.gridX : k.g.gridY) { const m = clamp(g, lo + 115, hi - 115); cutMaterial(c, R(m - 115, m + 115, z + H - beamD, z + H - slab), 'rcc'); }
+    for (const r of rooms) {
+      const cl = R(...A(r), z, z + H - slab); if (cl.w < 40 || (r.source.type === 'staircase' && X)) continue;
+      const t = r.source.name.replace(/\s*\(.*?\)\s*/g, '').trim().toUpperCase(); let fs = 13; while (fs > 8 && textWidth(c, t, fs, true) > cl.w - 34) fs -= 0.5;
+      const w = textWidth(c, t, fs, true); if (w > cl.w - 12) continue; const list4: Point[] = []; for (const u of [0.86, 0.8, 0.74, 0.66, 0.58, 0.5, 0.92]) for (const d of [0, 0.15, -0.15, 0.3, -0.3]) list4.push({ x: cl.x + cl.w / 2 + d * Math.max(0, cl.w - w - 34), y: Y(z + (H - slab) * u) });
+      soft(w, fs + 2, list4, (x, y) => label(c, t, x, y, fs, 'center', COLORS.text, true), true);
+    }
+    levelMark(c, right + 70, Y(z), `${f === 0 ? 'FFL GF' : `FFL F${f}`} ${fmtLvl(z)}`);
+  }
+  // ── roof ──
+  const roofY = Y(roofZ);
+  if (pitched) {
+    const rz = X ? drawPitchedRoof(k, 'front', (u, zz) => P(u, zz), lo, roofZ, true) : drawPitchedRoof(k, 'left', (u, zz) => P(u, zz), lo, roofZ, true);
+    levelMark(c, right + 70, Y(rz), `RIDGE ${fmtLvl(Math.round(rz))}`); label(c, `${kStyle(k).roof.material.toUpperCase()}, ${kStyle(k).roof.pitchDeg}° PITCH ON RCC ROOF SLAB`, (left + right) / 2, Y(rz) - 14, 11, 'center', COLORS.dim, true);
+  } else {
+    const pz = roofZ + PARAPET_HEIGHT_MM, w = WALL_INTERNAL_MM; drawRect(c, left, Y(pz), right - left, roofY - Y(pz), { fill: '#fff', stroke: ART.line, weight: 0.7 }); // far parapet
+    // stair head room, cut or beyond
+    const sh = stTop ?? (k.g.rooms[floors - 1] ?? []).find(r => r.source.type === 'staircase' && D(r)[0] > cut), isCut = !!stTop;
+    if (withTank) for (const t of tanks) { const v = X ? t.cx * 1000 + B.x : t.cy * 1000 + B.y, r = t.diaM * 500, b = R(v - r, v + r, t.baseM * 1000, (t.baseM + t.heightM) * 1000); if ((X ? t.cy * 1000 + B.y : t.cx * 1000 + B.x) + r > cut) tankFace(k, b.x, b.y, b.x + b.w, b.y + b.h, Y(t.onHeadRoom ? headZ + 150 : roofZ)); }
+    if (sh && headZ + 150 < top) {
+      const [a0, a1] = A(sh), b = R(a0, a1, roofZ, headZ), e = 150;
+      if (!isCut) { drawRect(c, b.x, b.y, b.w, b.h, { fill: '#fff', stroke: ART.line, weight: 0.7 }); cutMaterial(c, R(a0 - e, a1 + e, headZ, headZ + 150), 'far'); }
+      else { drawRect(c, b.x, b.y, b.w, b.h, { fill: '#fff' }); for (const [v0, v1] of [[a0, a0 + WALL_EXTERNAL_MM], [a1 - WALL_EXTERNAL_MM, a1]]) cutMaterial(c, R(v0, v1, roofZ, headZ), 'brick'); cutMaterial(c, R(a0 - e, a1 + e, headZ, headZ + 150), 'rcc'); }
+      { const t = 'STAIR HEAD ROOM', w2 = textWidth(c, t, 11, true); if (w2 < b.w - 60 * s) soft(w2, 13, [0.6, 0.7, 0.5, 0.8].map(u => ({ x: b.x + b.w / 2, y: Y(roofZ + STAIR_HEAD_ROOM_MM * u) })), (x, y) => label(c, t, x, y, 11, 'center', COLORS.text, true)); }
+      levelMark(c, right + 70, Y(headZ + 150), `TOP OF HEAD ROOM ${fmtLvl(headZ + 150)}`);
+    }
+    // screed and waterproofing on the open terrace, then the parapet cut at each end
+    const free = isCut && stTop ? ([[lo + w, A(stTop)[0]], [A(stTop)[1], hi - w]] as [number, number][]).filter(([a, b]) => b - a > 200) : [[lo + w, hi - w] as [number, number]];
+    for (const [a, b] of free) { const q = R(a, b, roofZ, roofZ + 100); drawRect(c, q.x, q.y, q.w, q.h, { fill: '#e8edf3', stroke: ART.line, weight: 0.6 }); dots(c, q.x, q.y, q.w, q.h, 7, 0.6); drawLine(c, q.x, q.y, q.x + q.w, q.y, 1.6, '#3f7fbf'); }
+    ([[lo, lo + w], [hi - w, hi]] as [number, number][]).forEach(([a, b]) => { if (isCut && stTop && (Math.abs(A(stTop)[0] - a) < 40 || Math.abs(A(stTop)[1] - b) < 40)) return; cutMaterial(c, R(a, b, roofZ, pz), 'brick'); cutMaterial(c, R(a - 50, b + 50, pz, pz + 75), 'rcc', PEN.thin); });
+    levelMark(c, right + 70, Y(pz), `TOP OF PARAPET ${fmtLvl(pz)}`);
+  }
+  levelMark(c, right + 70, roofY, `TOS ROOF ${fmtLvl(roofZ)}`); levelMark(c, right + 70, ngl, 'NGL ±0.000'); levelMark(c, right + 70, Y(-FD), `FOUNDING ${fmtLvl(-FD)} (ASSUMED)`);
+  // ── a person on the ground floor, where nothing stands behind ──
+  { const r = cutRooms(0).filter(v => !['staircase', 'toilet', 'balcony'].includes(v.source.type)).sort((p, q) => (A(q)[1] - A(q)[0]) - (A(p)[1] - A(p)[0]))[0];
+    if (r) { const [a0, a1] = A(r); let best = (a0 + a1) / 2, g0 = -1; for (let v = a0 + 450; v < a1 - 450; v += 50) { const g = Math.min(900, v - a0, a1 - v, ...busy.map(([p, q]) => v < p ? p - v : v > q ? v - q : -1)); if (g > g0) { g0 = g; best = v; } } if (g0 > 150) person(c, P(best, 0).x, Y(PL), 1700 * s); } }
+  // ── ground line, steps at the main door, dimensions ──
+  for (const [a, b] of [[ex0, left], [right, ex1]]) { drawRect(c, a, ngl, b - a, 4, { fill: COLORS.wall }); earthMarks(c, a - 8, b, ngl + 3); }
+  const pc = X ? null : porch(k), main = k.g.openings.find(o => o.floor === 0 && o.face === 'front' && o.source.type === 'door');
+  if (pc && main && cut > pc.x0 && cut < pc.x1) { // cut short at the edge of the drawing
+    const e = lo - Math.min(pc.depth, 520), pts: Point[] = [P(lo, PL), P(e, PL), P(e, 0), P(lo, 0)];
+    c.save(); c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.closePath(); c.fillStyle = '#f7f9fb'; c.fill(); c.strokeStyle = COLORS.wall; c.lineWidth = PEN.medium; c.stroke(); c.restore();
+  }
+  drawDimensionChain(c, [-FD, 0, ...Array.from({ length: floors + 1 }, (_, i) => PL + i * H), ...(pitched ? [] : [roofZ + PARAPET_HEIGHT_MM])].map(Y), left - 24, -50, 'vertical', s);
+  const g = cutRooms(0), edges = unique([lo, ...g.slice(1).filter((_, i) => cutWallHalf(g[i], g[i + 1], X ? 'right' : 'rear', g, cut) > 0).map(r => A(r)[0]), hi]), botY = Y(bottom + 150);
+  drawDimensionChain(c, edges.map(v => P(v, 0).x), botY, 24, 'horizontal', s); if (edges.length > 2) drawDimensionChain(c, [left, right], botY, 54, 'horizontal', s);
+  if (!X) { label(c, 'ROAD SIDE', left, botY + 84, 11, 'left', COLORS.dim, true); label(c, 'REAR', right, botY + 84, 11, 'right', COLORS.dim, true); }
+  viewTitle(k, X ? 'SECTION 1–1 (SIDE TO SIDE)' : 'SECTION 2–2 (ROAD TO REAR)', 80, 140);
+  materialKey(c, 1420, 150);
+  legend(c, 1420, 320, 'SECTION NOTES', [
+    `Floor to floor ${H} mm; plinth ${PL} mm; parapet ${PARAPET_HEIGHT_MM} mm.`, `Slab ${round(storyThickness(k, floors - 1))} mm; beams ${round(positive(firstBeam(k).widthMm, 230))} × ${round(beamD)} mm.`,
+    foundationType(k) === 'raft' ? `Raft ${round(padsMm(k)[0]?.depth ?? 300)} mm on PCC (see ${sheetNumber('footing_detail', 0)}).` : `Footing ${round(found.w)} × ${round(found.d)} × ${round(found.depth)} mm on ${round(found.pcc)} mm PCC.`,
+    `Founding depth ${FD} mm is ASSUMED: confirm by soil test.`, `External walls ${WALL_EXTERNAL_MM} mm; partitions 150 mm finished.`, 'RCC lintel 150 mm over every opening cut.', 'Blue line: DPC at plinth, waterproofing on terrace.', 'Dashed below ground: footings beyond the cut.', 'Furniture is indicative.',
+    `Cut line on ${sheetNumber('working_plan', 0)}${k.g.floors > 1 ? ' and ' + sheetNumber('working_plan', 1) : ''}. Other section: ${sheetNumber(X ? 'section_bb' : 'section_aa', 0)}.`,
+  ]);
+}
+
 /* G-001: Cover sheet — project data, drawing register, general notes, codes and abbreviations. */
 function coverSheet(k: Context): void {
   const c = k.c, L = k.layout, g = k.g, req = k.req;
@@ -2343,6 +2850,7 @@ function elevOpenings(k: Context, side: ElevSide): OpeningPlacement[] {
 }
 /** Elevation of one side into `target`; `den` forces a common scale for several views on one sheet. */
 function elevationView(k: Context, side: ElevSide, target: Bounds, title: string, den?: number, levels = true): { right: number; ngl: number } {
+  if (sheetStyle()) return studioElevation(k, side, target, title, den, levels);
   const c = k.c, floors = Math.min(k.g.floors, 5), ax = elevAxis(k, side);
   const roofZ = roofLevelMm(floors), pitched = isPitched(k);
   // under a pitched roof the stair head room and the tank sit inside the roof void
@@ -2454,7 +2962,7 @@ function elevationView(k: Context, side: ElevSide, target: Bounds, title: string
 function frontElevation(k: Context): void {
   const c = k.c, b = k.g.building;
   elevationView(k, 'front', sheetStyle() ? { x: 80, y: 124, w: 1300, h: 1290 } : { x: 135, y: 130, w: 1540, h: 960 }, 'FRONT ELEVATION (AS SEEN FROM THE ROAD)');
-  legend(c, 1715, 285, 'ELEVATION KEY', [
+  legend(c, sheetStyle() ? 1420 : 1715, sheetStyle() ? 150 : 285, 'ELEVATION KEY', [
     `Building width ${round(b.w)} mm`,
     `Front setback ${round(k.g.setbacks.front)} mm`,
     `Plinth +${PLINTH_HEIGHT_MM} mm; storeys ${FLOOR_TO_FLOOR_MM} mm`,
@@ -2464,19 +2972,25 @@ function frontElevation(k: Context): void {
     isPitched(k) || (k.req?.designStyle && kStyle(k).openings.arch) ? 'Window heads as per the chosen style.' : 'Chajja 450 mm over every window.',
     `Side elevations: ${sheetNumber('side_elevation', 0)}.`,
   ]);
+  if (sheetStyle()) {
+    const mat = (t: string, main = false) => [...new Set(elevOpenings(k, 'front').filter(o => o.source.type === t && !!(o.source as LayoutOpening & { main?: boolean }).main === main).map(o => o.source.material).filter(Boolean))].join('; ');
+    const rows: [string, string][] = [['Walls', '20 mm cement plaster, exterior emulsion'], ['Windows', mat('window')], ['Main door', mat('door', true)], ['Balcony rail', (k.g.rooms.flat().some(r => r.source.type === 'balcony')) ? 'MS, 1000 mm high' : '']];
+    legend(c, 1420, 520 + 38 * Math.min(10, Math.max(1, elevOpenings(k, 'front').filter(o => o.floor === 0).length)), 'FINISHES', rows.filter(r => r[1]).map(([a, b2]) => `${a}: ${b2}`));
+  }
   const ax = elevAxis(k, 'front');
   const front = elevOpenings(k, 'front').filter(o => o.floor === 0).sort((p, q) => Math.min(ax.u(p.a), ax.u(p.b)) - Math.min(ax.u(q.a), ax.u(q.b)));
-  label(c, 'FRONT OPENING SET-OUT (GF)', 1715, 575, 17, 'left', COLORS.green, true);
-  label(c, 'measured from the left corner as seen from the road', 1715, 596, 11, 'left', COLORS.dim);
-  if (!front.length) label(c, 'No front-wall entries in schedule.', 1715, 620, 14);
+  const SX = sheetStyle() ? 1420 : 1715, SY = sheetStyle() ? 420 : 575;
+  label(c, 'FRONT OPENING SET-OUT (GF)', SX, SY, 17, 'left', COLORS.green, true);
+  label(c, 'measured from the left corner as seen from the road', SX, SY + 21, 11, 'left', COLORS.dim);
+  if (!front.length) label(c, 'No front-wall entries in schedule.', SX, SY + 45, 14);
   const marks = openingTypes(k.g).markOf;
   front.slice(0, 9).forEach((o, i) => {
-    const elevRoomName = o.room.source.name.replace(/\s*\(.*?\)\s*/g, '').trim().slice(0, 14);
+    const elevRoomName = o.room.source.name.replace(/\s*\(.*?\)\s*/g, '').trim().slice(0, sheetStyle() ? 26 : 14);
     const u0 = Math.min(ax.u(o.a), ax.u(o.b)), u1 = Math.max(ax.u(o.a), ax.u(o.b));
-    label(c, `${marks.get(o) ?? '—'}  ${elevRoomName}: ${round(u0)}–${round(u1)} mm`, 1715, 625 + i * 38, 13);
-    label(c, `sill ${round(o.source.sillHeightMm)} • height ${round(o.source.heightMm)} mm`, 1740, 643 + i * 38, 11, 'left', COLORS.dim);
+    label(c, `${marks.get(o) ?? '—'}  ${elevRoomName}: ${round(u0)}–${round(u1)} mm`, SX, SY + 50 + i * 38, 13);
+    label(c, `sill ${round(o.source.sillHeightMm)} • height ${round(o.source.heightMm)} mm`, SX + 25, SY + 68 + i * 38, 11, 'left', COLORS.dim);
   });
-  if (front.length > 9) label(c, `${front.length - 9} more — see ${sheetNumber('door_window_schedule', 0)}.`, 1715, 625 + 9 * 38, 13);
+  if (front.length > 9) label(c, `${front.length - 9} more — see ${sheetNumber('door_window_schedule', 0)}.`, SX, SY + 50 + 9 * 38, 13);
 }
 /* A-202: Left, right and rear elevations at one common scale. */
 function sideElevations(k: Context): void {
@@ -4242,7 +4756,7 @@ export function generateProgrammaticDrawing(
     case 'beam_slab': beamSlab(k); break;
     case 'column_detail': columnDetail(k); break;
     case 'bar_bending': barBending(k); break;
-    case 'section_aa': sectionAA(k); break;
+    case 'section_aa': if (sheetStyle()) studioSection(k, 'x'); else sectionAA(k); break;
     case 'front_elevation': frontElevation(k); break;
     case 'staircase_detail': staircaseDetail(k); break;
     case 'water_tank': waterTank(k); break;
@@ -4257,7 +4771,7 @@ export function generateProgrammaticDrawing(
     case 'site_plan': sitePlan(k); break;
     case 'terrace_plan': terracePlan(k); break;
     case 'side_elevation': sideElevations(k); break;
-    case 'section_bb': sectionBB(k); break;
+    case 'section_bb': if (sheetStyle()) studioSection(k, 'y'); else sectionBB(k); break;
     case 'cover_sheet': coverSheet(k); break;
     case 'wet_areas': wetAreas(k); break;
     case 'typical_details': typicalDetails(k); break;
@@ -4272,8 +4786,6 @@ export function generateProgrammaticDrawing(
     case 'int_woodwork': intWoodwork(k); break;
   } };
   if (sheetStyle() && TURNED.includes(drawing)) withView(c, { cx: PLAN_AREA.x + PLAN_AREA.w / 2, cy: PLAN_AREA.y + PLAN_AREA.h / 2, mirror: false }, draw);
-  // section 1-1 looks from the road to the rear, so it is seen the other way round from the plan's own x
-  else if (sheetStyle() && drawing === 'section_aa') withView(c, { cx: 675, cy: 0, mirror: true }, draw);
   else draw();
   resolveSoft();
   c.restore();

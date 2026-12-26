@@ -51,6 +51,9 @@ const PLANS = ['site_plan', 'working_plan', 'terrace_plan', 'excavation', 'colum
       let through = null;
       for (const t of words) { const o = box(t); for (const l of lines) for (let i = 1; i < l.length && !through; i++) { if (Math.max(l[i].x, l[i - 1].x) < o.cx - o.hw - 9 && Math.min(l[i].x, l[i - 1].x) > o.cx + o.hw + 9) continue; const h = hidden(l[i - 1], l[i], o); if (h && (h[1] - h[0]) * Math.hypot(l[i].x - l[i - 1].x, l[i].y - l[i - 1].y) > 0.5) through = t.text; } }
       ok(!through, `${id}: a line crosses "${through}"`);
+      const lost = items.find((i) => (i.segs || []).some((q) => [q.p, q.c1, q.c2].some((p) => p && !(Number.isFinite(p.x) && Number.isFinite(p.y))))); ok(!lost, `${id}: a line without a position`);
+      if (s.type === 'working_plan') ok(items.filter((i) => i.kind === 'stroke' && i.color === '#5f7488').length > 12, `${id}: furniture and fittings missing`);
+      if (/^section/.test(s.type)) ok(words.some((t) => t.text === 'RCC, cut') && words.some((t) => /^FFL GF/.test(t.text)) && items.some((i) => i.kind === 'fill' && i.color === '#8fa5ba'), `${id}: material key, levels or the figure missing`);
       const scale = words.map((t) => /^(?:SCALE )?1:(\d+)$/.exec(t.text)?.[1]).filter(Boolean); ok(scale.every((n) => ['5', '10', '20', '25', '50', '100', '200'].includes(n)), `${id}: scale ${scale}`);
       if (!PLANS.includes(s.type)) continue;
       ok(scale.length > 0, `${id}: no scale`);
