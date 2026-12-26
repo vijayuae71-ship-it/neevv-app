@@ -11,6 +11,8 @@ import { NOTE_MAX } from '@/utils/clientNote';
 import { FrameAction } from './StudioFrame';
 import { FINISH, FloorPlans, ScreenTitle } from './StudioFields';
 import ShareDialog from './ShareDialog';
+import ClientReplyNote from './ClientReplyNote';
+import type { ProjectReply } from '@/utils/clientReply';
 
 const PARTS: [string, string][] = [
   ['structural', 'Structure'], ['masonry', 'Masonry and plaster'], ['finishing', 'Finishes'],
@@ -47,6 +49,15 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
     return () => { here = false; };
   }, [signedIn]);
 
+  const [reply, setReply] = useState<ProjectReply | null>(null);
+  useEffect(() => {
+    if (!signedIn || !projectId) { setReply(null); return; }
+    if (sharing) return; // read again when the links box closes
+    let here = true;
+    authFetch('/api/share?replies=1').then((x) => x.json()).then((d) => { if (here && d.replies) setReply(d.replies.find((q: ProjectReply) => q.projectId === projectId) ?? null); }).catch(() => undefined);
+    return () => { here = false; };
+  }, [signedIn, projectId, sharing]);
+
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { const el = box.current; if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 3}px`; } }, [note]);
 
@@ -73,6 +84,7 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
         : <button type="button" onClick={onBusiness} className="flex h-[60px] w-[132px] items-center justify-center border border-dashed border-studio-body text-sm text-studio-body hover:text-studio-brand">Add your logo</button>}>
         <p>{r.city}. {r.plotWidthFt} × {r.plotDepthFt} ft, {String(r.facing).toLowerCase()} facing, {beds} bedroom{beds === 1 ? '' : 's'} on {floors === 1 ? 'one floor' : `${inWords(floors)} floors`}.</p>
       </ScreenTitle>
+      {reply && <ClientReplyNote reply={reply} className="border-b border-studio-ink px-4 py-4 md:px-7" />}
       {failed && <p role="alert" className="border-b border-studio-ink px-4 py-3 font-semibold text-[#9E2F22] md:px-7">The project could not be saved, so nothing was sent. Check your connection and try again.</p>}
       <div className="flex flex-1 flex-col lg:flex-row">
         <section aria-label="Chosen plan" className="min-w-0 border-b border-studio-ink px-4 py-6 md:px-7 lg:flex-[2.2_1_460px] lg:border-b-0 lg:border-r">

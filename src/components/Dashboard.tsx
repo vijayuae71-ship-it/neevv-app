@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { ChangeRoleButton } from '@/components/RoleQuestion';
 import { useEdition } from '@/hooks/useEdition';
 import StudioProjects from './StudioProjects';
+import type { ProjectReply } from '@/utils/clientReply';
 import { Layout, ProjectRequirements, BOQ } from '@/types';
 import {
   Home,
@@ -234,6 +235,12 @@ export function Dashboard({ onNewProject, onOpenProject, initialSection = 'overv
   const { user, signInWithGoogle, signOut } = useAuth();
   const firstName = (user && !user.isAnonymous && user.displayName ? user.displayName.trim().split(/\s+/)[0] : '') || '';
 
+  const [replies, setReplies] = useState<ProjectReply[]>([]);
+  useEffect(() => {
+    if (!studio || shareFor) return; // read again when the links box closes
+    authFetch('/api/share?replies=1').then((r) => r.json()).then((d) => setReplies(d.replies ?? [])).catch(() => undefined);
+  }, [studio, shareFor, user]);
+
   const fetchProjects = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -384,7 +391,7 @@ export function Dashboard({ onNewProject, onOpenProject, initialSection = 'overv
         )}
 
         {studio && !loading && !error && projects.length > 0 && (
-          <StudioProjects projects={projects} deletingId={deletingId} onOpen={onOpenProject} onShare={setShareFor} onDelete={handleDelete} />
+          <StudioProjects projects={projects} replies={replies} deletingId={deletingId} onOpen={onOpenProject} onShare={setShareFor} onDelete={handleDelete} />
         )}
 
         {/* Project cards */}

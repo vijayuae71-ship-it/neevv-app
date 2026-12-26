@@ -128,7 +128,7 @@ html.studio :focus-visible { outline: 3px solid #b8741a; outline-offset: 2px; }
 .studio-picked { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 7px; }
 .studio-title { font-family: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif; font-size: clamp(30px, 3.1vw, 42px); line-height: 1.05; letter-spacing: -0.03em; font-weight: 800; text-wrap: balance; }
 /* inside a project, feedback is in the menu; the floating button would cover the plan */
-body:has(.studio-frame) .feedback-float { display: none; }
+body:has(.studio-frame, .studio-client) .feedback-float { display: none; }
 @media print {
   .studio-frame { height: auto; padding: 0; }
   .studio-frame, .studio-frame :is(div, main, section) { overflow: visible !important; }

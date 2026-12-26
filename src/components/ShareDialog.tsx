@@ -4,10 +4,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { authFetch } from '@/utils/authFetch';
 import { useEdition } from '@/hooks/useEdition';
 import { wordingFor } from '@/utils/wording';
+import type { ClientReply } from '@/utils/clientReply';
+import { replyDate } from './ClientReplyNote';
 
 const GREEN = '#3f6a4c';
 type Restyle = { id: string; roomName: string; style: string };
-type Link = { token: string; url: string; views: number; createdAt?: string };
+type Link = { token: string; url: string; views: number; createdAt?: string; reply?: ClientReply | null };
 
 export default function ShareDialog({ projectId, projectName, onClose }: { projectId: string; projectName: string; onClose: () => void }) {
   const edition = useEdition();
@@ -32,7 +34,7 @@ export default function ShareDialog({ projectId, projectName, onClose }: { proje
   async function create() {
     setBusy(true); setErr('');
     try {
-      const r = await authFetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId, restyleIds: pick }) });
+      const r = await authFetch('/api/share', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId, restyleIds: pick, ...(studio ? { look: 'studio' } : {}) }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) setErr(d.error || 'Could not create the link.'); else { setPick([]); loadLinks(); }
     } catch { setErr('Could not create the link. Please check your connection.'); }
@@ -59,7 +61,7 @@ export default function ShareDialog({ projectId, projectName, onClose }: { proje
           </div>
           <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', lineHeight: 1 }}>×</button>
         </div>
-        <p style={{ fontSize: 14, color: '#444' }}>Your client gets a clean page with your name, {studio ? 'your note, ' : ''}the plan, the cost estimate and pictures. They do not need an account. It shows the design as it is now; make a new link after you change it.</p>
+        <p style={{ fontSize: 14, color: '#444' }}>Your client gets a clean page with your name, {studio ? 'your note, ' : ''}the plan, the cost estimate and pictures. {studio && 'They can answer on the page, and you see it here and in My projects. '}They do not need an account. It shows the design as it is now; make a new link after you change it.</p>
 
         {restyles.length > 0 && (
           <fieldset style={{ border: '1px solid #e5e5e0', borderRadius: 10, padding: '8px 12px', margin: '12px 0' }}>
@@ -83,10 +85,10 @@ export default function ShareDialog({ projectId, projectName, onClose }: { proje
         {links.map(l => (
           <div key={l.token} style={{ border: '1px solid #e5e5e0', borderRadius: 10, padding: 12, marginBottom: 8 }}>
             <div style={{ fontSize: 13, color: '#555', wordBreak: 'break-all' }}>{full(l.url)}</div>
-            <div style={{ fontSize: 12, color: '#888', margin: '4px 0 8px' }}>{l.views} view{l.views === 1 ? '' : 's'}</div>
+            <div style={{ fontSize: 12, color: '#888', margin: '4px 0 8px' }}>{l.views} view{l.views === 1 ? '' : 's'}{l.reply && `, ${l.reply.kind === 'yes' ? 'client said yes' : 'client wants a change'} on ${replyDate(l.reply.at)}`}</div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button onClick={() => copy(l.url)} style={btn}>{copied === l.url ? 'Copied' : 'Copy'}</button>
-              <a href={`https://wa.me/?text=${encodeURIComponent(`${wordingFor(edition).shareMessage}: ${full(l.url)}`)}`} target="_blank" rel="noreferrer" style={{ ...btn, textDecoration: 'none', color: '#222' }}>WhatsApp</a>
+              <a href={`https://wa.me/?text=${encodeURIComponent(`${studio ? `Here is the plan for ${projectName}` : wordingFor(edition).shareMessage}: ${full(l.url)}`)}`} target="_blank" rel="noreferrer" style={{ ...btn, textDecoration: 'none', color: '#222' }}>WhatsApp</a>
               <button onClick={() => stop(l.token)} style={{ ...btn, color: '#b3261e' }}>Stop sharing</button>
             </div>
           </div>

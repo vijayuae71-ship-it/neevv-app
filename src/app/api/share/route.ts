@@ -3,13 +3,14 @@ import { randomBytes } from 'crypto';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuth, isAuthError } from '@/lib/auth-middleware';
 import { buildSnapshot } from '@/utils/shareSnapshot';
+import { latestReplies } from '@/utils/clientReply';
 import { rateLimit, getRateLimitKey } from '@/utils/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
 const MAX_LINKS_PER_PROJECT = 10;
 
-/** POST { projectId, restyleIds? }: makes a view-only link for a client. The link shows a frozen copy; make a new one to update it. */
+/** POST { projectId, restyleIds?, look? }: makes a view-only link for a client. The link shows a frozen copy; make a new one to update it. */
 export async function POST(request: NextRequest) {
   const auth = await verifyAuth(request);
   if (isAuthError(auth)) return auth;
@@ -22,7 +23,7 @@ export async function POST(request: NextRequest) {
     const db = getAdminDb();
     const live = await db.collection('shares').where('ownerId', '==', auth.userId).where('projectId', '==', projectId).where('revoked', '==', false).get();
     if (live.size >= MAX_LINKS_PER_PROJECT) return NextResponse.json({ error: `You already have ${MAX_LINKS_PER_PROJECT} live links for this project. Stop sharing one first.` }, { status: 400 });
-    const r = await buildSnapshot(auth.userId, projectId, restyleIds);
+    const r = await buildSnapshot(auth.userId, projectId, restyleIds, body?.look === 'studio');
     if ('error' in r) return NextResponse.json({ error: r.error }, { status: r.status });
     const token = randomBytes(16).toString('base64url');
     const now = new Date().toISOString();
@@ -34,15 +35,19 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** GET ?projectId=: this project's live links and how many times each was opened. */
+/** GET ?projectId=: this project's live links and how many times each was opened. GET ?replies=1: the latest client answer on each of my projects. */
 export async function GET(request: NextRequest) {
   const auth = await verifyAuth(request);
   if (isAuthError(auth)) return auth;
   if (!auth.signedIn) return NextResponse.json({ success: true, links: [] });
   try {
+    if (request.nextUrl.searchParams.get('replies')) {
+      const all = await getAdminDb().collection('shares').where('ownerId', '==', auth.userId).select('projectId', 'createdAt', 'reply').get();
+      return NextResponse.json({ success: true, replies: latestReplies(all.docs.map(d => d.data())) });
+    }
     const projectId = request.nextUrl.searchParams.get('projectId') ?? '';
     const snap = await getAdminDb().collection('shares').where('ownerId', '==', auth.userId).where('projectId', '==', projectId).where('revoked', '==', false).get();
-    const links = snap.docs.map(d => ({ token: d.id, views: d.data().views ?? 0, createdAt: d.data().createdAt, pictures: d.data().snapshot?.pictures?.length ?? 0 }))
+    const links = snap.docs.map(d => ({ token: d.id, views: d.data().views ?? 0, createdAt: d.data().createdAt, url: `/s/${d.id}`, reply: d.data().reply ?? null, pictures: d.data().snapshot?.pictures?.length ?? 0 }))
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     return NextResponse.json({ success: true, links });
   } catch (e: any) {

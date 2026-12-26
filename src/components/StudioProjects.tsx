@@ -2,10 +2,13 @@
 
 import React, { useState } from 'react';
 import { formatCostRange } from '@/utils/projectEstimate';
+import type { ProjectReply } from '@/utils/clientReply';
+import ClientReplyNote from './ClientReplyNote';
 import { formatRelativeDate, getDimensionsLabel, getProjectTypeLabel, type SavedProject } from './Dashboard';
 
 interface Props {
   projects: SavedProject[];
+  replies: ProjectReply[];
   deletingId: string | null;
   onOpen: (p: SavedProject) => void;
   onShare: (p: { id: string; name: string }) => void;
@@ -20,7 +23,7 @@ const stageOf = (p: SavedProject) =>
     : { label: 'Brief', tone: 'bg-gray-100 text-gray-800' };
 
 /** Every client project on one list: a row each on a laptop, stacked on a phone. */
-export default function StudioProjects({ projects, deletingId, onOpen, onShare, onDelete }: Props) {
+export default function StudioProjects({ projects, replies, deletingId, onOpen, onShare, onDelete }: Props) {
   const [find, setFind] = useState('');
   const words = find.trim().toLowerCase();
   const shown = projects.filter((p) => !words || `${nameOf(p)} ${p.requirements?.city ?? ''} ${getProjectTypeLabel(p.mode)}`.toLowerCase().includes(words));
@@ -34,6 +37,7 @@ export default function StudioProjects({ projects, deletingId, onOpen, onShare, 
         {shown.map((p) => {
           const stage = stageOf(p);
           const cost = p.boq?.totalCost;
+          const reply = replies.find((q) => q.projectId === p.id);
           return (
             <li key={p.id} className="grid gap-x-5 gap-y-2 px-4 py-4 lg:grid-cols-[minmax(0,1.5fr)_9.5rem_10rem_15.5rem] lg:items-center">
               <div className="min-w-0">
@@ -51,6 +55,7 @@ export default function StudioProjects({ projects, deletingId, onOpen, onShare, 
                 <button className="btn btn-ghost text-red-700" disabled={deletingId === p.id} aria-label={`Delete ${nameOf(p)}`}
                   onClick={() => { if (window.confirm(`Delete "${nameOf(p)}"? This cannot be undone.`)) onDelete(p.id); }}>{deletingId === p.id ? 'Deleting…' : 'Delete'}</button>
               </div>
+              {reply && <ClientReplyNote reply={reply} className="border-t border-studio-line pt-2.5 text-[15px] lg:col-span-4" />}
             </li>
           );
         })}
