@@ -2,6 +2,7 @@
 
 import type { Layout, Room, ProjectRequirements, BOQ, Column, Setbacks, LayoutOpening, RoomInterior, FurnitureItem } from '../types';
 import { planCircuits, circuitDemand, ASSUMED_FOUNDING_DEPTH_M, PARAPET_HEIGHT_MM, ELEC_KINDS, electricalBreakdown, electricalPoints, fixturesFor, fixtureTotals, isNiche, WALL_EXTERNAL_MM, WALL_INTERNAL_MM } from './quantityRules';
+import { sheetVersion, versionDay } from './versions';
 import { PLINTH_BEAM } from './bbsGenerator';
 import { RAIL_MM, WALL_FINISHED_INT_MM, wallInsetMm, COMPOUND_WALL_HEIGHT_MM, COMPOUND_WALL_THICKNESS_MM, FLOOR_TO_FLOOR_MM, PLINTH_HEIGHT_MM, STAIR_HEAD_ROOM_MM, floorLevelMm, gateCentreM, gateWidthM, mainDoorCentreM, ohtPlacement, ohtTanks, rainwaterPipes, roofLevelMm, sumpDays, sumpPlacement, sumpSizeM, waterStorage, neighboursOn, openSpans, stairMouth } from './buildingModel';
 import { VectorContext, type VectorSheet } from './vectorCanvas';
@@ -3056,7 +3057,7 @@ function coverSheet(k: Context): void {
   ];
   let y = table(c, 80, 250, [{ h: 'PROJECT DATA', w: 170 }, { h: '', w: 400 }], proj, 'PROJECT', 22);
   const idx = sheetIndex(g.floors, isOfficeLayout(k.layout));
-  const reg = idx.map(e => [e.no, e.level > 0 && PER_FLOOR.includes(e.type as DrawingType) ? `${e.title} — FIRST FLOOR` : (PER_FLOOR.includes(e.type as DrawingType) && g.floors > 1 ? `${e.title} — GROUND FLOOR` : e.title), `P${k.rev}`]);
+  const reg = idx.map(e => [e.no, e.level > 0 && PER_FLOOR.includes(e.type as DrawingType) ? `${e.title} — FIRST FLOOR` : (PER_FLOOR.includes(e.type as DrawingType) && g.floors > 1 ? `${e.title} — GROUND FLOOR` : e.title), revision(k)]);
   table(c, 720, 140, [{ h: 'DRG NO', w: 80 }, { h: 'TITLE', w: 380 }, { h: 'REV', w: 50 }], reg, `DRAWING REGISTER (${idx.length} SHEETS)`, Math.min(22, Math.floor(1000 / (reg.length + 2))));
   legend(c, 80, y + 40, 'GENERAL NOTES', [
     '1. All dimensions in mm, levels in m. Do not scale; follow written dimensions.',
@@ -4445,6 +4446,7 @@ function header(k: Context): void {
   label(c, `${k.sheetNo}   •   ALL DIMENSIONS IN mm UNLESS NOTED   •   LEVELS IN m`, SHEET_W - MARGIN - 8, 66, 14, 'right', COLORS.dim);
   drawLine(c, 40, 99, SHEET_W - 40, 99, PEN.thin, COLORS.grid);
 }
+const revision = (k: Context) => { const v = sheetStyle()?.version; return v ? sheetVersion(v).rev : `P${k.rev}`; };
 function studioTitleBlock(k: Context): void {
   const c = k.c, x = 1420, y = 1225, W = 620, H = 216, own = sheetStyle()!, logo = sheetLogo();
   drawRect(c, x, y, W, H, { fill: '#fff', stroke: COLORS.wall, weight: PEN.cut });
@@ -4456,17 +4458,20 @@ function studioTitleBlock(k: Context): void {
   label(c, 'DRAFT DESIGN', x + W - 14, y + (own.practice ? 45 : 31), 12, 'right', COLORS.dim, true);
   const t = k.int ? `${k.title} — ${k.int.plan.roomName.toUpperCase()}` : k.level > 0 && PER_FLOOR.includes(k.type) ? `${k.title} — ${floorName(k)}` : k.title;
   label(c, cut(t, 18, W - 28, true), x + 14, y + 80, 18, 'left', COLORS.text, true);
-  label(c, cut(studioProjectName(k.req), 14, W - 28), x + 14, y + 102, 14);
+  const ver = own.version ? sheetVersion(own.version) : null, vw = ver ? textWidth(c, ver.line, 13, true) + 16 : 0;
+  label(c, cut(studioProjectName(k.req), 14, W - 28 - vw), x + 14, y + 102, 14);
+  if (ver) label(c, ver.line, x + W - 14, y + 102, 13, 'right', COLORS.text, true);
   label(c, `${cityToday(k.req.city)}, ${k.req.state}  •  Plot ${round(k.g.plotW)} × ${round(k.g.plotD)} mm, road on the ${k.req.facing.toLowerCase()}${projectRef() ? `  •  ${projectRef()}` : ''}`, x + 14, y + 120, 12, 'left', COLORS.dim);
   const idx = sheetIndex(k.g.floors, isOfficeLayout(k.layout)), pos = idx.findIndex(e => e.no === k.sheetNo);
-  const cells: [string, string][] = [['DRG NO', k.sheetNo], ['REV', `P${k.rev}`], ['SCALE (A3)', scaleText(k)], ['SHEET', pos >= 0 ? `${pos + 1} of ${idx.length}` : '—'], ['DATE', new Date().toLocaleDateString('en-GB')], ['CHECKED', 'Not yet']];
+  const cells: [string, string][] = [['DRG NO', k.sheetNo], ['REV', revision(k)], ['SCALE (A3)', scaleText(k)], ['SHEET', pos >= 0 ? `${pos + 1} of ${idx.length}` : '—'], ['DATE', own.version?.sent ? versionDay(own.version.at) : new Date().toLocaleDateString('en-GB')], ['CHECKED', 'Not yet']];
   cells.forEach(([head, v], i) => {
     const cx = x + (i * W) / 6;
     if (i) drawLine(c, cx, y + 132, cx, y + 174, PEN.thin);
     label(c, head, cx + 9, y + 143, 9, 'left', COLORS.dim, true); label(c, v, cx + 9, y + 160, 14, 'left', COLORS.text, true);
   });
-  label(c, `PRELIMINARY DESIGN. VERIFY WITH A LICENSED PROFESSIONAL BEFORE EXECUTION.${own.logo ? ' DRAWN WITH NEEVV.' : ''}`, x + 14, y + 187, 10, 'left', COLORS.dim);
-  label(c, 'DO NOT SCALE. FOLLOW WRITTEN DIMENSIONS. ARCHITECT AND STRUCTURAL ENGINEER TO REVIEW.', x + 14, y + 203, 10, 'left', COLORS.dim);
+  label(c, `PRELIMINARY DESIGN. VERIFY WITH A LICENSED PROFESSIONAL BEFORE EXECUTION.${own.logo ? ' DRAWN WITH NEEVV.' : ''}`, x + 14, y + (ver?.reason ? 195 : 187), 10, 'left', COLORS.dim);
+  if (ver?.reason) label(c, cut(ver.reason, 10, W - 28, true), x + 14, y + 182, 10, 'left', COLORS.text, true);
+  label(c, 'DO NOT SCALE. FOLLOW WRITTEN DIMENSIONS. ARCHITECT AND STRUCTURAL ENGINEER TO REVIEW.', x + 14, y + (ver?.reason ? 208 : 203), 10, 'left', COLORS.dim);
 }
 function titleBlock(k: Context): void {
   if (sheetStyle()) { studioTitleBlock(k); return; }

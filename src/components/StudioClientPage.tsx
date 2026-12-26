@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { ShareSnapshot } from '@/utils/shareSnapshot';
 import type { ClientReply } from '@/utils/clientReply';
+import { versionDay, versionTime } from '@/utils/versions';
 import { formatCostRange } from '@/utils/projectEstimate';
 import { NOTE_MAX } from '@/utils/clientNote';
 import { PlanSketch } from './PlanSketch';
@@ -13,8 +14,10 @@ const RULE = 'border-b border-studio-ink px-[22px]';
 const MAIN = 'min-h-14 w-full bg-studio-brand px-4 text-lg font-bold text-white disabled:opacity-60';
 const SECOND = 'min-h-[54px] w-full border-[1.5px] border-studio-brand px-4 text-lg font-semibold text-studio-ink disabled:opacity-60';
 
+export interface ClientVersion { no: number; at: string; request: string; changes: string[]; /** the other versions the client can open, the latest first */ others: { no: number; at: string; token: string }[] }
+
 /** What a client sees when their architect sends a plan: the note, the plan, the cost, and a place to answer. */
-export default function StudioClientPage({ token, snapshot: s, reply: first }: { token: string; snapshot: ShareSnapshot & { studio: NonNullable<ShareSnapshot['studio']> }; reply: ClientReply | null }) {
+export default function StudioClientPage({ token, snapshot: s, reply: first, version: v }: { version: ClientVersion; token: string; snapshot: ShareSnapshot & { studio: NonNullable<ShareSnapshot['studio']> }; reply: ClientReply | null }) {
   const { layout, facing, finish, sqft } = s.studio;
   const [floor, setFloor] = useState(layout.floors[0]?.floor ?? 0);
   const [reply, setReply] = useState(first);
@@ -38,6 +41,7 @@ export default function StudioClientPage({ token, snapshot: s, reply: first }: {
     setBusy(false);
   }
   const said = !reply ? `I saw the plan you sent (${s.title}).` : reply.kind === 'yes' ? `About ${s.title}: yes, we like this one.` : `About ${s.title}, we'd like to change something: ${reply.text}`;
+  const newer = v.others[0] && v.others[0].no > v.no ? v.others[0] : null, older = v.others.filter((o) => o.no < v.no);
   const link = 'inline-block min-h-6 font-semibold text-studio-ink underline underline-offset-4';
 
   return (
@@ -48,13 +52,22 @@ export default function StudioClientPage({ token, snapshot: s, reply: first }: {
             {pro.logo ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={pro.logo} alt={pro.businessName} className="h-12 max-w-[200px] object-contain object-left" /> : <b className="text-xl">{pro.businessName}</b>}
           </div>
         )}
+        {newer && <p className={`${RULE} bg-[#e3ebf3] py-4`}><b>A newer version is ready.</b> <a className={link} href={`/s/${newer.token}`}>See version {newer.no}</a></p>}
         <div className={`${RULE} pb-6 pt-[26px]`}>
           <h1 className="studio-title break-words !text-[36px]">{s.title}</h1>
+          <p className="mt-1.5 text-studio-body">Version {v.no}, {versionTime(v.at)}</p>
           {s.note && <>
             <p className="mt-4 whitespace-pre-line break-words">{s.note}</p>
             {pro && <p className="mt-2.5 font-semibold">{pro.personName || pro.businessName}</p>}
           </>}
         </div>
+        {(v.request || v.changes.length > 0) && (
+          <section aria-label="What is new" className={`${RULE} py-5`}>
+            <h2 className="!text-[21px] font-bold">What is new in this version</h2>
+            {v.request && <p className="mt-2 whitespace-pre-line break-words">Made for: “{v.request}”</p>}
+            {v.changes.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{v.changes.map((c) => <li key={c}>{c}</li>)}</ul>}
+          </section>
+        )}
         <section aria-label="Plan" className={`${RULE} pb-[22px] pt-2.5`}>
           {layout.floors.length > 1 && (
             <div role="group" aria-label="Floor" className="flex flex-wrap gap-x-[30px] gap-y-1.5">
@@ -91,7 +104,7 @@ export default function StudioClientPage({ token, snapshot: s, reply: first }: {
               <p className="mt-1 whitespace-pre-line break-words text-studio-body">{reply.kind === 'yes' ? 'You said: Yes, we like this one.' : `You wrote: “${reply.text}”`}</p>
             </div>
           )}
-          {writing ? (<>
+          {newer ? <p>This is an earlier version. To answer, <a className={link} href={`/s/${newer.token}`}>open version {newer.no}</a>.</p> : writing ? (<>
             <label className="font-bold">What would you like to change?
               <textarea ref={box} rows={5} maxLength={NOTE_MAX} value={text} onChange={(e) => { setText(e.target.value); setErr(''); }}
                 className="mt-2 block w-full rounded-none border-[1.5px] border-studio-ink bg-white px-3.5 py-3 text-lg font-normal leading-normal" />
@@ -105,6 +118,9 @@ export default function StudioClientPage({ token, snapshot: s, reply: first }: {
           {err && <p role="alert" className="font-semibold text-[#9E2F22]">{err}</p>}
           {pro?.phone && (
             <p className="mt-1 text-base text-studio-body">Rather talk? <a className={link} href={`https://wa.me/91${pro.phone}?text=${encodeURIComponent(said)}`}>WhatsApp</a> or <a className={link} href={`tel:+91${pro.phone}`}>call {pro.personName || pro.businessName}</a>.</p>
+          )}
+          {older.length > 0 && (
+            <div className="mt-2"><p className="font-bold">Earlier versions</p><ul>{older.map((o) => <li key={o.token} className="mt-1.5"><a className={link} href={`/s/${o.token}`}>See version {o.no}</a>, {versionDay(o.at)}</li>)}</ul></div>
           )}
           <p className="mt-2 text-[15px] text-studio-body">This is an early plan to talk about, not one to build from. Made with neevv studio.</p>
         </section>

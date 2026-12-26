@@ -4,6 +4,9 @@ import { CAD_RULE } from '@/utils/studioWords';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BOQ, Layout, ProjectRequirements } from '../types';
 import { useSheetStyle } from '@/hooks/useSheetStyle';
+import { authFetch } from '@/utils/authFetch';
+import { useAuth } from '@/hooks/useAuth';
+import { designKey, sheetVersion, type SheetVersion, type Version } from '@/utils/versions';
 import { tagToProject } from '@/utils/projectAssetsClient';
 import { formatCostRange } from '@/utils/projectEstimate';
 import { generatePhoneDrawing, generateVectorDrawing, sheetIndex } from '../utils/drawingEngine';
@@ -84,7 +87,20 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
   const show = (i: number) => { setAt(i); setZoom(startZoom(i, whole)); };
   const cropped = !whole && sheet.id !== 'workingPlan';
 
-  const { key: look, practice } = useSheetStyle();
+  // the sheets carry the number and time of the version they belong to; a design that was never sent has none
+  const { user, loading } = useAuth();
+  const signedIn = !!user && !user.isAnonymous;
+  const [last, setLast] = useState<Version | null | undefined>(undefined);
+  useEffect(() => {
+    if (loading) return;
+    if (!signedIn || !projectId) { setLast(null); return; }
+    let here = true;
+    authFetch(`/api/share?projectId=${encodeURIComponent(projectId)}&versions=1`).then((x) => x.json()).then((d) => { if (here) setLast(d.versions?.[0] ?? null); }).catch(() => { if (here) setLast(null); });
+    return () => { here = false; };
+  }, [loading, signedIn, projectId]);
+  const design = useMemo(() => designKey(layout, r), [layout, r]);
+  const version = useMemo<SheetVersion | null | undefined>(() => last && { no: last.no, at: last.at, request: last.request, sent: last.key === design }, [last, design]);
+  const { key: look, practice } = useSheetStyle(version);
   // draw the whole set in the background, one sheet at a time, so the screen stays quick
   const latest = useRef({ drawn, onDrawn }); latest.current = { drawn, onDrawn };
   useEffect(() => {
@@ -119,12 +135,12 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
     return () => clearTimeout(t);
   }, [readable, sheet, layout, r, structure, boq, look, cropped, narrow]);
 
-  const project = studioProjectName(r);
+  const project = studioProjectName(r), tag = version?.sent ? `version ${version.no} ` : 'draft ';
   async function download(kind: 'pdf' | 'dxf') {
     setBusy(kind); setFailed(false);
     try {
       await new Promise((next) => setTimeout(next, 30)); // let the button show that it is working
-      if (kind === 'pdf') await downloadVectorPDF(vectors, `${project} draft drawings`, `${project}, draft drawings`); else downloadCADSet(vectors, `${project} draft`);
+      if (kind === 'pdf') await downloadVectorPDF(vectors, `${project} ${tag}drawings`, `${project}, ${tag}drawings`); else downloadCADSet(vectors, `${project} ${version?.sent ? `version ${version.no}` : 'draft'}`);
     } catch (e) { console.error('Download failed:', e); setFailed(true); }
     setBusy(null);
   }
@@ -136,7 +152,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
   return (
     <div className="flex min-h-full flex-col text-[17px] leading-normal">
       <FrameAction cost={boq ? formatCostRange(boq.totalCost) : undefined} label={busy === 'pdf' ? 'Preparing…' : 'Download draft set'} onClick={() => download('pdf')} disabled={!ready || !!busy} />
-      <ScreenTitle title={`${sheets.length} sheets, ready for your red pen`}><p>They all follow {letter ? `layout ${letter}` : 'the layout you chose'}. Review and complete each one before you issue it.</p></ScreenTitle>
+      <ScreenTitle title={`${sheets.length} sheets, ready for your red pen`}><p>They all follow {letter ? `layout ${letter}` : 'the layout you chose'}. Review and complete each one before you issue it.</p>{version && <p className="mt-1 font-semibold">{version.sent ? `These are the drawings of ${sheetVersion(version).line.replace('Version', 'version')}.` : `${sheetVersion(version).line}.`}</p>}</ScreenTitle>
       {failed && <p role="alert" className="border-b border-studio-ink px-4 py-3 font-semibold text-[#9E2F22] md:px-7">The files could not be made. Please try again.</p>}
       {undrawn.length > 0 && <p role="alert" className="border-b border-studio-ink px-4 py-3 font-semibold text-[#9E2F22] md:px-7">These sheets could not be drawn and are left out of the set: {undrawn.join(', ')}.</p>}
       <div className={`flex flex-1 flex-col ${readable ? 'lg:flex-row' : ''}`}>
