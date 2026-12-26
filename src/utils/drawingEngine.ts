@@ -3990,7 +3990,7 @@ function servicesBase(k: Context): void {
   drawPlanRooms(k, true, true);
 }
 function sym(c: CanvasRenderingContext2D, p: Point, code: string, color: string, shape: 'circle' | 'square' = 'circle', r0 = 12): void {
-  const up = BIG > 1 ? 1.25 : 1, r = Math.max(6, r0 * SYM_SCALE) * up, fs = Math.max(7, (code.length > 1 ? 10 : 12) * SYM_SCALE) * up / BIG;
+  const up = BIG >= 2 ? 1.8 : BIG > 1 ? 1.25 : 1, r = Math.max(6, r0 * SYM_SCALE) * up, fs = Math.max(7, (code.length > 1 ? 10 : 12) * SYM_SCALE) * up / BIG;
   if (shape === 'circle') circle(c, p.x, p.y, r, '#fff', color, 1.6);
   else drawRect(c, p.x - r, p.y - r, 2 * r, 2 * r, { fill: '#fff', stroke: color, weight: 1.6 });
   label(c, code, p.x, p.y + 0.5, fs, 'center', color, true);
@@ -4819,7 +4819,7 @@ function drawItem(k: Context, it: PlacedFurniture, light = false): void {
 function tagItem(k: Context, it: PlacedFurniture, n: number): void {
   const c = k.c, B = box(k, { x: it.x, y: it.y, w: it.w, h: it.d }), t = `${n}`;
   const cands = [{ x: B.x + B.w / 2, y: B.y + B.h / 2 }, { x: B.x + B.w / 2, y: B.y - 12 }, { x: B.x + B.w / 2, y: B.y + B.h + 12 }, { x: B.x - 12, y: B.y + B.h / 2 }, { x: B.x + B.w + 12, y: B.y + B.h / 2 }];
-  soft(18, 18, cands, (x, y) => { circle(c, x, y, 9, '#fff', INT_TAG, 1.2); label(c, t, x, y + 0.5, 10, 'center', INT_TAG, true); });
+  soft(18 * BIG, 18, cands, (x, y) => { circle(c, x, y, 9 * BIG, '#fff', INT_TAG, 1.2); label(c, t, x, y + 0.5, 10, 'center', INT_TAG, true); });
 }
 /** Points shared by the RCP and the electrical sheet. */
 function intPoints(k: Context): { lights: Point[]; fans: Point[]; ac: { b: Bounds; side: Side }[]; sb: Point | null; sockets: { p: Point; kind: 'S' | 'P' | 'TV' | 'D' }[] } {
@@ -4969,7 +4969,7 @@ function intFlooring(k: Context): void {
   c.restore();
   const cl = at(k, cx, cy); c.save(); c.setLineDash([14, 4, 3, 4]); drawLine(c, cl.x, B.y - 20, cl.x, B.y + B.h + 20, PEN.thin, COLORS.green); drawLine(c, B.x - 20, cl.y, B.x + B.w + 20, cl.y, PEN.thin, COLORS.green); c.restore();
   drawRect(c, B.x, B.y, B.w, B.h, { stroke: '#7a5c3a', weight: 2.2 });
-  for (const z of p.doorZones) { const Z = box(k, z); const hz = Z.w >= Z.h; drawRect(c, Z.x, hz ? (Math.abs(Z.y - B.y) < 2 ? B.y - 4 : B.y + B.h - 4) : Z.y, hz ? Z.w : 8, hz ? 8 : Z.h, { fill: '#cfcac0', stroke: '#7a5c3a', weight: PEN.hair }); }
+  for (const z of p.doorZones) { const Z = box(k, z); const hz = Z.w >= Z.h; drawRect(c, sheetStyle() && !hz ? (Math.abs(Z.x - B.x) < 2 ? B.x - 4 : B.x + B.w - 4) : Z.x, hz ? (Math.abs(Z.y - B.y) < 2 ? B.y - 4 : B.y + B.h - 4) : Z.y, hz ? Z.w : 8, hz ? 8 : Z.h, { fill: '#cfcac0', stroke: '#7a5c3a', weight: PEN.hair }); }
   void s;
   dimMm(k, [p.clear.x, p.clear.x + p.clear.w], 'x', B.y + B.h, 300 * k.scale + 24, 'floor width');
   dimMm(k, [p.clear.y, p.clear.y + p.clear.h], 'y', B.x + B.w, 300 * k.scale + 24, 'floor depth');
@@ -4978,7 +4978,7 @@ function intFlooring(k: Context): void {
     ['Material', (fl?.name ?? '—').slice(0, 36)], ['Finish', (fl?.finish ?? '—').slice(0, 36)], ['Module', `${tw} × ${th} mm${m ? '' : ' (typical)'}`],
     ['Floor area (= BOQ)', `${areaSqft.toFixed(1)} sqft`], ['Skirting (= BOQ)', skirt > 0 ? `${perimFt.toFixed(1)} rft, ${skirt} mm` : 'none — walls tiled to floor'],
     ['Wall tiles', band ? (band.full ? 'full height' : `${band.fromMm ? `${band.fromMm}–` : 'to '}${band.toMm} mm`) : 'none'], ['Clear floor', `${round(p.clear.w)} × ${round(p.clear.h)} mm`], ['Wastage allowance', '5–8% (cutting)']], 'FLOORING SCHEDULE', 22);
-  legend(c, 1290, y + 34, 'NOTES', ['Lay from the room centre lines (green); cut pieces ≥ half a module at walls.', 'Granite threshold at every door (grey strip).', `${skirt > 0 ? 'Skirting brown line; ' : ''}3 mm joints, epoxy grout in wet zones.`, ...intNotes(k).slice(0, 1)]);
+  legend(c, 1290, y + 34, 'NOTES', [`Lay from the room centre lines (${sheetStyle() ? 'chain lines' : 'green'}); cut pieces ≥ half a module at walls.`, 'Granite threshold at every door (grey strip).', `${skirt > 0 ? 'Skirting brown line; ' : ''}3 mm joints, epoxy grout in wet zones.`, ...intNotes(k).slice(0, 1)]);
   viewTitle(k, `${p.roomName.toUpperCase()} — FLOORING LAYOUT`, 80, 130);
 }
 /* I-501 four wall elevations, viewed from inside the room */
@@ -5189,7 +5189,7 @@ export function generateVectorDrawing(...args: Parameters<typeof generateProgram
 }
 /** The same drawing with larger lettering, for a phone that shows the drawing without the notes beside it. Never for a file. */
 export function generatePhoneDrawing(...args: Parameters<typeof generateProgrammaticDrawing>): VectorSheet {
-  BIG = ['electrical', 'plumbing', 'tiling_layout'].includes(args[0]) ? 1.5 : args[0] === 'front_elevation' ? 1.1 : 1.4;
+  BIG = ['electrical', 'plumbing', 'tiling_layout'].includes(args[0]) ? 1.5 : args[0] === 'front_elevation' ? 1.1 : args[0].startsWith('int_') ? 2 : 1.4;
   try { return generateVectorDrawing(...args); } finally { BIG = 1; }
 }
 /** Drawing types that have programmatic (non-AI) renderers. */

@@ -5,6 +5,10 @@ import { InteriorDesignData, RoomInterior, Layout } from '../types';
 import MaterialListTable from './MaterialListTable';
 import { interiorMaterialList } from '@/utils/materialList';
 import { downloadBOQExcel } from '@/utils/boqExcel';
+import { useEdition } from '@/hooks/useEdition';
+import { FrameAction } from './StudioFrame';
+import { Tabs } from './StudioFields';
+import { Block, CostItems, Facts, Fold, rupeeRange, rupees } from './StudioTables';
 
 interface Props {
   data: InteriorDesignData;
@@ -12,6 +16,8 @@ interface Props {
   /** with the plan and the clear room sizes, the Materials tab shows the full purchase list */
   layout?: Layout;
   clear?: Record<string, { width: number; depth: number }>;
+  /** neevv studio: the project cost */
+  cost?: string;
 }
 
 const formatCurrency = (v: number): string =>
@@ -547,13 +553,40 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: 'materials', label: '📦 Materials' },
 ];
 
-export default function InteriorCostReport({ data, rooms, layout, clear }: Props) {
+export default function InteriorCostReport({ data, rooms, layout, clear, cost }: Props) {
+  const studio = useEdition() === 'architect';
   const [activeTab, setActiveTab] = useState<TabKey>('summary');
 
   if (!data || !data.boqItems) {
     return (
       <div className="relative p-8 text-center text-gray-500">
         <p>No cost data available yet.</p>
+      </div>
+    );
+  }
+
+  if (studio) {
+    const excel = () => downloadBOQExcel(data.boqItems.map((it) => ({ sno: it.sno, category: it.category, area: it.room, description: it.description, quantity: it.quantity, unit: it.unit, rate: it.rate, amount: it.amount, remark: it.remark })), 'neevv-interior-boq.xlsx', 'Interior BOQ');
+    const word = (k: string) => { const l = CATEGORY_LABELS[k] ?? k; return l.charAt(0) + l.slice(1).toLowerCase(); };
+    const by = (of: (it: (typeof data.boqItems)[number]) => string) => [...new Set(data.boqItems.map(of))].map((name) => { const items = data.boqItems.filter((it) => of(it) === name); return { name, items, sum: items.reduce((s, it) => s + it.amount, 0) }; });
+    const folds = (groups: ReturnType<typeof by>, label: (n: string) => string, room: boolean) => groups.map((g, i) => (
+      <Fold key={g.name} open={i === 0} title={label(g.name)} note={`${g.items.length} ${g.items.length === 1 ? 'item' : 'items'}`} sum={rupees(g.sum)}>
+        <CostItems items={g.items.map((it) => ({ name: it.description, quantity: it.quantity, unit: it.unit, rate: it.rate, amount: it.amount, note: [room ? it.room : '', it.remark ?? ''].filter(Boolean).join('. ') || undefined }))} />
+      </Fold>
+    ));
+    const parts = (Object.entries(data.costBreakdown) as [string, number][]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    return (
+      <div>
+        <FrameAction cost={cost} label="Download Excel" onClick={excel} />
+        <div className="border-b border-studio-ink px-4 py-2 md:px-7"><Tabs label="Ways to see the interior cost" value={activeTab} onPick={setActiveTab} options={[{ value: 'summary', label: 'Summary' }, { value: 'rooms', label: 'By room' }, { value: 'categories', label: 'By trade' }, { value: 'materials', label: 'Materials to buy' }]} /></div>
+        {activeTab === 'summary' && <Block title="Where the money goes" note={`${data.boqItems.length} items over ${data.totalDurationDays} days of work. The total is an estimate, so compare it with local quotes.`}>
+          <Facts rows={[...parts.map(([k, v]) => ({ label: word(k), value: rupees(v), share: v / (data.totalCost || 1) })), { label: 'Interior total', value: rupees(data.totalCost), note: `${rupeeRange(data.totalCost)} as a range`, strong: true }]} />
+        </Block>}
+        {activeTab === 'rooms' && folds(by((it) => it.room), (n) => n, false)}
+        {activeTab === 'categories' && folds(by((it) => it.category), (n) => word(BOQ_CATEGORY_TO_BREAKDOWN[n] ?? n), true)}
+        {activeTab === 'materials' && (layout
+          ? <MaterialListTable lines={interiorMaterialList(rooms, layout, clear)} title="Materials to buy" compareTotal={data.totalCost} compareLabel="interior total" fileName="neevv-interior-materials" />
+          : <MaterialScheduleTab data={data} rooms={rooms} />)}
       </div>
     );
   }

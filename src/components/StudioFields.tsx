@@ -58,3 +58,16 @@ export const FloorPlans = ({ layout, facing, compact }: { layout: Layout; facing
     ))}
   </div>
 );
+
+/** The parts of a screen, in one row that wraps. The open one is underlined in blue. */
+export function Tabs<T extends string | number>({ label, options, value, onPick, className = 'flex' }: { label: string; options: { value: T; label: string }[]; value: T; onPick: (v: T) => void; className?: string }) {
+  return (
+    <div role="group" aria-label={label} className={`flex-wrap gap-x-6 gap-y-0.5 ${className}`}>
+      {options.map((o) => (
+        <button key={String(o.value)} type="button" aria-pressed={o.value === value} onClick={() => onPick(o.value)}
+          className={`min-h-11 text-left text-[17px] ${o.value === value ? 'font-bold text-studio-brand' : 'font-medium hover:text-studio-brand'}`}>
+          <span className={o.value === value ? 'studio-picked' : ''}>{o.label}</span></button>
+      ))}
+    </div>
+  );
+}

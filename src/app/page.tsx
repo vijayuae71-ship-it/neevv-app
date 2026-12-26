@@ -17,8 +17,9 @@ import { LayoutSelector, prepareLayout } from '@/components/LayoutSelector';
 import { IsometricView } from '@/components/IsometricView';
 import { setActiveProjectId } from '@/utils/activeProject';
 import { WorkingDrawings } from '@/components/WorkingDrawings';
+import StudioBOQ from '@/components/StudioBOQ';
 import { BOQReport } from '@/components/BOQReport';
-import { INTERIOR_TABS, type InteriorTab, InteriorDesign } from '@/components/InteriorDesign';
+import { INTERIOR_TABS, STUDIO_INTERIOR_TABS, type InteriorTab, InteriorDesign } from '@/components/InteriorDesign';
 import { VerificationReport } from '@/components/VerificationReport';
 import StudioChecks from '@/components/StudioChecks';
 import ApartmentForm from '@/components/ApartmentForm';
@@ -44,7 +45,7 @@ import { SHOWCASE_FLOORPLAN, SHOWCASE_ELEVATION, SHOWCASE_3DRENDER, SHOWCASE_ELE
 import { analytics } from '@/utils/analytics';
 import type { StructuralDesignResult } from '@/utils/structuralEngine';
 import type { BBSResult } from '@/utils/bbsGenerator';
-import { designProject, studioBOQ } from '@/utils/projectEstimate';
+import { designProject, formatCostRange, studioBOQ } from '@/utils/projectEstimate';
 import { keepPricing } from '@/utils/studioPricing';
 import { editionForHost } from '@/utils/edition';
 import StudioPresent from '@/components/StudioPresent';
@@ -80,6 +81,7 @@ function HomePageInner() {
   const { user, loading: authLoading, signInWithGoogle, signOut } = useAuth();
   const edition = useEdition();
   const studio = edition === 'architect';
+  const interiorTabs = studio ? STUDIO_INTERIOR_TABS : INTERIOR_TABS;
   const stepAreaRef = useRef<HTMLDivElement>(null);
   const [chooseOnLanding, setChooseOnLanding] = useState(false); // "Start a project" in the project list opens the chooser
 
@@ -777,7 +779,7 @@ function HomePageInner() {
 
   /* Back and Next inside Interior go through its tabs one by one. */
   const tabMove = (dir: 1 | -1): NavMove | undefined => {
-    const t = INTERIOR_TABS[INTERIOR_TABS.findIndex(x => x.id === interiorTab) + dir];
+    const t = interiorTabs[interiorTabs.findIndex(x => x.id === interiorTab) + dir];
     return t && { label: t.label, go: () => setInteriorTab(t.id) };
   };
 
@@ -786,7 +788,7 @@ function HomePageInner() {
     const designing = step === 'interior' && !!selectedLayout && !!requirements;
     const roomItems: NavItem[] = [
       { id: 'room', label: 'Room and size', state: designing ? 'done' : 'current' },
-      { id: 'design', label: 'Design your room', state: designing ? 'current' : 'locked', children: INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) },
+      { id: 'design', label: 'Design your room', state: designing ? 'current' : 'locked', children: interiorTabs.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) },
     ];
     const roomSelect = (id: string, childId?: string) => { if (childId) setInteriorTab(childId as InteriorTab); if (id === 'room') setStep('requirements'); };
     if (designing && selectedLayout && requirements) {
@@ -803,7 +805,7 @@ function HomePageInner() {
           <AppNav
             items={roomItems}
             onSelect={roomSelect}
-            here={INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? 'Design'}
+            here={interiorTabs.find(t => t.id === interiorTab)?.label ?? 'Design'}
             context={`Step 2 of 2 • ${roomDesignWidth}×${roomDesignDepth} ft`}
             back={tabMove(-1) ?? { label: 'Room and size', go: () => setStep('requirements') }}
             next={tabMove(1)}
@@ -976,19 +978,19 @@ function HomePageInner() {
       id: x,
       label: officeStepLabels[x].replace(/^\S+\s/, ''),
       state: x === officeStep ? 'current' : i > officeIdx + 1 ? 'locked' : i < officeIdx ? 'done' : 'open',
-      children: x === 'interior' ? INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
+      children: x === 'interior' ? interiorTabs.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
     }));
     const handleOfficeNav = (id: string, childId?: string) => {
       if (childId) setInteriorTab(childId as InteriorTab);
       if (officeSteps.indexOf(id as typeof officeSteps[number]) <= officeIdx + 1) setOfficeStep(id as typeof officeSteps[number]);
     };
-    const officeHere = officeStep === 'interior' ? (INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? 'Interiors') : officeStepLabels[officeStep].replace(/^\S+\s/, '');
+    const officeHere = officeStep === 'interior' ? (interiorTabs.find(t => t.id === interiorTab)?.label ?? 'Interiors') : officeStepLabels[officeStep].replace(/^\S+\s/, '');
     const officeMove = (dir: 1 | -1): NavMove | undefined => {
       if (officeStep === 'interior') { const t = tabMove(dir); if (t) return t; }
       const to = officeSteps[officeIdx + dir];
       // the form has its own button; the steps after Layouts need a chosen layout
       if (!to || officeStep === 'requirements' || (officeIdx + dir > 1 && !selectedLayout)) return undefined;
-      return { label: officeStepLabels[to].replace(/^\S+\s/, ''), go: () => { if (to === 'interior') setInteriorTab(INTERIOR_TABS[dir > 0 ? 0 : INTERIOR_TABS.length - 1].id); setOfficeStep(to); } };
+      return { label: officeStepLabels[to].replace(/^\S+\s/, ''), go: () => { if (to === 'interior') setInteriorTab(interiorTabs[dir > 0 ? 0 : interiorTabs.length - 1].id); setOfficeStep(to); } };
     };
 
     const officeScreen = (
@@ -1094,20 +1096,20 @@ function HomePageInner() {
     group: x.group,
     // studio: only the brief and the layout are ever finished; the other screens are opened as needed
     state: x.id === step ? 'current' : !canNavigate(x.id) ? 'locked' : i < stepIndex && (!studio || i < 2) ? 'done' : 'open',
-    children: x.id === 'interior' ? INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
+    children: x.id === 'interior' ? interiorTabs.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
   }));
   const handleNavSelect = (id: string, childId?: string) => {
     if (childId) setInteriorTab(childId as InteriorTab);
     if (canNavigate(id as AppStep) || id === step) setStep(id as AppStep);
   };
-  const navHere = step === 'interior' ? (INTERIOR_TABS.find(t => t.id === interiorTab)?.label ?? 'Interior') : (steps[stepIndex]?.label ?? '');
+  const navHere = step === 'interior' ? (interiorTabs.find(t => t.id === interiorTab)?.label ?? 'Interior') : (steps[stepIndex]?.label ?? '');
   const navContext = [`Stage ${stageOf(step) + 1} of ${STAGES.length}`, projectLineText].filter(Boolean).join(' • ');
   const stepMove = (dir: 1 | -1): NavMove | undefined => {
     if (step === 'interior') { const t = tabMove(dir); if (t) return t; }
     const to = steps[stepIndex + dir];
     // the brief and the rates have their own button, which also saves what was typed
-    if (!to || !canNavigate(to.id) || step === 'requirements' || (step === 'rates' && dir > 0)) return undefined;
-    return { label: to.label, go: () => { if (to.id === 'interior') setInteriorTab(INTERIOR_TABS[0].id); setStep(to.id); } };
+    if (!to || !canNavigate(to.id) || step === 'requirements' || (step === 'rates' && dir > 0) || (studio && step === 'isometric' && dir > 0)) return undefined;
+    return { label: to.label, go: () => { if (to.id === 'interior') setInteriorTab(interiorTabs[0].id); setStep(to.id); } };
   };
   const chosenAt = selectedLayout ? layouts.findIndex((l) => sameLayout(l, selectedLayout)) : -1;
   const layoutLetter = chosenAt >= 0 ? String.fromCharCode(65 + chosenAt) : undefined;
@@ -1116,7 +1118,7 @@ function HomePageInner() {
 
   const shellItems: NavItem[] = flat ? [
     { id: 'flat', label: 'Flat and rooms', state: flatDesign ? 'done' : 'current' },
-    { id: 'interior', label: 'Design your flat', state: flatDesign ? 'current' : 'open', children: INTERIOR_TABS.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) },
+    { id: 'interior', label: 'Design your flat', state: flatDesign ? 'current' : 'open', children: interiorTabs.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) },
   ] : mode === 'new_build' ? navItems : [];
   const shellSelect = flat ? (id: string, childId?: string) => { if (childId) setInteriorTab(childId as InteriorTab); setStep(id === 'flat' ? 'requirements' : 'interior'); } : handleNavSelect;
   const shellBack = flat ? flatDesign ? (tabMove(-1) ?? { label: 'Flat and rooms', go: () => setStep('requirements') }) : undefined : stepMove(-1);
@@ -1144,7 +1146,7 @@ function HomePageInner() {
                 note={clientNote} onNote={setClientNote} onBusiness={() => { setDashSection('business'); setMode('dashboard'); }} />
             )}
             {step === 'isometric' && selectedLayout && requirements && (
-              <IsometricView layout={selectedLayout} requirements={requirements} structuralResult={structuralResult} />
+              <IsometricView layout={selectedLayout} requirements={requirements} structuralResult={structuralResult} cost={boq ? formatCostRange(boq.totalCost) : undefined} onDrawings={() => setStep('working')} />
             )}
             {studio && step === 'working' && selectedLayout && requirements && (
               <StudioDrawings layout={selectedLayout} letter={layoutLetter} requirements={requirements} boq={boq} structuralResult={structuralResult} bbsResult={bbsResult} drawn={generatedDrawingTypes} onDrawn={handleDrawingGenerated}
@@ -1186,14 +1188,15 @@ function HomePageInner() {
               />
             )}
             {step === 'boq' && boq && selectedLayout && (
-              <BOQReport boq={boq} layout={selectedLayout} steelByDia={(bbsResult as unknown as { summary?: { byDiameter?: { diaMm: number; totalWeightKg: number }[] } } | null)?.summary?.byDiameter} />
+              studio ? <StudioBOQ boq={boq} layout={selectedLayout} steelByDia={(bbsResult as unknown as { summary?: { byDiameter?: { diaMm: number; totalWeightKg: number }[] } } | null)?.summary?.byDiameter} />
+              : <BOQReport boq={boq} layout={selectedLayout} steelByDia={(bbsResult as unknown as { summary?: { byDiameter?: { diaMm: number; totalWeightKg: number }[] } } | null)?.summary?.byDiameter} />
             )}
             {step === 'verification' && selectedLayout && requirements && (
               studio ? <StudioChecks layout={selectedLayout} requirements={requirements} boq={boq} generatedDrawingTypes={generatedDrawingTypes} onValidationResult={handleValidationResult} onDrawings={() => setStep('working')} />
                 : <VerificationReport layout={selectedLayout} requirements={requirements} boq={boq} generatedDrawingTypes={generatedDrawingTypes} onValidationResult={handleValidationResult} />
             )}
             {step === 'interior' && selectedLayout && requirements && (
-              <InteriorDesign layout={selectedLayout} requirements={requirements} tab={interiorTab} onTabChange={setInteriorTab} />
+              <InteriorDesign layout={selectedLayout} requirements={requirements} tab={interiorTab} onTabChange={setInteriorTab} cost={boq ? formatCostRange(boq.totalCost) : undefined} />
             )}
           </>
         )}

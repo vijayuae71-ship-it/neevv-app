@@ -118,8 +118,8 @@ export function finishSheet(sheet: VectorSheet): VectorSheet {
 
 /** The sheet as a picture for the screen: the same drawing that goes into the PDF. */
 /** The part of a sheet that holds the drawing: without border, title strip and, on a plan, the notes at the right. */
-export function drawingArea(sheet: VectorSheet, notesAtRight: boolean): SheetArea {
-  const x1 = notesAtRight ? 1405 : 2075, box = (segs: Seg[]) => {
+export function drawingArea(sheet: VectorSheet, notesAtRight: boolean, x1 = notesAtRight ? 1405 : 2075): SheetArea {
+  const box = (segs: Seg[]) => {
     const pts = segs.flatMap((s) => s.t === 'M' || s.t === 'L' ? [s.p] : s.t === 'C' ? [s.c1, s.c2, s.p] : []);
     return pts.length ? { l: Math.min(...pts.map((p) => p.x)), t: Math.min(...pts.map((p) => p.y)), r: Math.max(...pts.map((p) => p.x)), b: Math.max(...pts.map((p) => p.y)) } : null;
   };

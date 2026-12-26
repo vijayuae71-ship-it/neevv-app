@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useEdition } from '@/hooks/useEdition';
 import { Layout, ProjectRequirements, Room } from '../types';
 import { buildScene } from '../utils/sceneBuilder';
 import { FLOOR_TO_FLOOR_MM, PLINTH_HEIGHT_MM, mainDoorCentreM } from '../utils/buildingModel';
@@ -20,6 +21,7 @@ const floorLevel = (f: number) => PL + f * FH;
 const SKIP = (r: Room) => r.type === 'puja' && /niche/i.test(r.name);
 
 export const WalkThrough: React.FC<Props> = ({ layout, requirements }) => {
+  const studio = useEdition() === 'architect';
   const hostRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef<HTMLDivElement>(null);
@@ -234,7 +236,7 @@ export const WalkThrough: React.FC<Props> = ({ layout, requirements }) => {
   };
 
   return (
-    <div ref={wrapRef} className="relative w-full h-full min-h-[460px] rounded-lg overflow-hidden bg-gray-200 select-none" style={{ touchAction: 'none' }}>
+    <div ref={wrapRef} className={`relative w-full h-full ${studio ? '' : 'min-h-[460px]'} rounded-lg overflow-hidden bg-gray-200 select-none`} style={{ touchAction: 'none' }}>
       <div ref={hostRef} className="absolute inset-0" />
       {!ready && !error && <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-600">Preparing the walk-through…</div>}
       {error && <div className="absolute inset-0 flex items-center justify-center text-sm text-red-700 p-6 text-center">{error}</div>}
@@ -246,7 +248,7 @@ export const WalkThrough: React.FC<Props> = ({ layout, requirements }) => {
         </div>
         <div className="flex-1" />
         <div className="flex gap-1 pointer-events-auto">
-          <button onClick={toggleGyro} className={`btn btn-xs ${gyroOn ? 'btn-primary' : 'bg-white/90'}`} title="Look around by turning your phone"><Compass size={12} /> {gyroOn ? 'Phone look on' : 'Turn phone to look'}</button>
+          <button onClick={toggleGyro} className={`btn btn-xs ${gyroOn ? 'btn-primary' : 'bg-white/90'}`} title="Look around by turning your phone"><Compass size={12} /> {gyroOn ? 'Phone look on' : studio ? 'Turn phone' : 'Turn phone to look'}</button>
           <button onClick={fullscreen} className="btn btn-xs bg-white/90" title="Full screen"><Maximize size={12} /></button>
         </div>
       </div>
@@ -260,14 +262,20 @@ export const WalkThrough: React.FC<Props> = ({ layout, requirements }) => {
       )}
 
       {/* go to a room */}
-      <div className="absolute top-10 left-2 right-2 flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+      {studio ? (
+        <select aria-label="Go to a room" value="" onChange={(e) => { const [f, id] = e.target.value.split('|'); const r = rooms.find((x) => x.floor === Number(f))?.rooms.find((x) => x.id === id); if (r) { jump.current(r, Number(f)); setHint(false); } }}
+          className="absolute left-2 top-16 h-11 max-w-[70%] border border-studio-ink bg-sand px-2 text-[16px] font-semibold text-studio-ink">
+          <option value="">Go to a room</option>
+          {rooms.map((fl) => <optgroup key={fl.floor} label={fl.label}>{fl.rooms.map((r) => <option key={r.id} value={`${fl.floor}|${r.id}`}>{r.name.replace(/\s*\(.*?\)\s*/g, '')}</option>)}</optgroup>)}
+        </select>
+      ) : <div className="absolute top-10 left-2 right-2 flex flex-wrap gap-1 max-h-24 overflow-y-auto">
         {rooms.map(fl => fl.rooms.map(r => (
           <button key={r.id} onClick={() => { jump.current(r, fl.floor); setHint(false); }}
             className="btn btn-xs bg-white/85 border-0 normal-case font-normal">
             <DoorOpen size={11} />{r.name.replace(/\s*\(.*?\)\s*/g, '')}{rooms.length > 1 ? ` (${fl.floor === 0 ? 'GF' : `F${fl.floor}`})` : ''}
           </button>
         )))}
-      </div>
+      </div>}
 
       {/* stairs */}
       {here.stair && (
@@ -282,7 +290,7 @@ export const WalkThrough: React.FC<Props> = ({ layout, requirements }) => {
         <div ref={knobRef} className="w-12 h-12 rounded-full bg-white/90 shadow-lg pointer-events-none" />
       </div>
 
-      {hint && ready && (
+      {hint && ready && !studio && (
         <div className="absolute left-1/2 bottom-6 -translate-x-1/2 bg-black/65 text-white text-xs rounded-lg px-3 py-2 text-center pointer-events-none max-w-[70%]">
           Use the circle to walk (push to the edge to run) and drag the screen to look around.<br className="hidden sm:block" />
           <span className="hidden sm:inline"> On a computer: W A S D or arrow keys, Shift to run.</span> Tap a room name to jump there.

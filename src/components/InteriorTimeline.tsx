@@ -2,6 +2,8 @@
 
 import React, { useMemo } from 'react';
 import { InteriorExecutionPhase } from '../types';
+import { useEdition } from '@/hooks/useEdition';
+import { Block } from './StudioTables';
 
 interface Props {
   phases: InteriorExecutionPhase[];
@@ -67,6 +69,7 @@ function computeCriticalPath(phases: InteriorExecutionPhase[]): Set<string> {
 }
 
 export default function InteriorTimeline({ phases, totalDays }: Props) {
+  const studio = useEdition() === 'architect';
   const PX_PER_DAY = 12;
   const LABEL_W = 200;
   const COST_W = 150;
@@ -104,6 +107,27 @@ export default function InteriorTimeline({ phases, totalDays }: Props) {
       </div>
     );
   }
+
+  if (studio) return (
+    <Block title={`${safeTotalDays} days in all`} note="Work marked in blue sets the finish date. If it is late, everything is late.">
+      <ol className="max-w-[900px]">
+        {phases.map((p) => {
+          const first = p.startDay, last = p.startDay + p.durationDays - 1, // the first day is day 1
+             key = criticalSet.has(p.id);
+          return (
+            <li key={p.id} className="border-t border-studio-line py-2.5">
+              <div className="flex items-baseline justify-between gap-5">
+                <span className="min-w-0"><b className={`font-semibold ${key ? 'text-studio-brand' : ''}`}>{p.phase}</b><span className="block text-[15px] text-studio-body">{p.trade}, {last > first ? `days ${first} to ${last}` : `day ${first}`}</span></span>
+                <span className="shrink-0 tabular-nums">₹{formatINR(p.estimatedCost)}</span>
+              </div>
+              <div aria-hidden className="relative mt-2 h-[3px] bg-studio-line"><div className={`absolute h-full ${key ? 'bg-studio-brand' : 'bg-studio-ink'}`} style={{ left: `${((p.startDay - 1) / safeTotalDays) * 100}%`, width: `${Math.max(1, (p.durationDays / safeTotalDays) * 100)}%` }} /></div>
+            </li>
+          );
+        })}
+        <li className="flex justify-between border-t border-studio-ink py-2.5 font-bold tabular-nums"><span>Total</span><span>₹{formatINR(phases.reduce((s, p) => s + p.estimatedCost, 0))}</span></li>
+      </ol>
+    </Block>
+  );
 
   return (
     <div className="relative">
