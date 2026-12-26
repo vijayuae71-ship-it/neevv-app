@@ -2,7 +2,8 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import { supportedBedrooms, MAX_BEDROOMS } from '../utils/layoutGenerator';
-import { ProjectRequirements, FloorProgram, Facing, ParkingType, BudgetRange, ArchitecturalStyle, CustomRateSheet } from '../types';
+import { ProjectRequirements, FloorProgram, Facing, ParkingType, BudgetRange, ArchitecturalStyle } from '../types';
+import { keepPricing } from '../utils/studioPricing';
 import StudioLivePlan, { useLivePlan } from './StudioLivePlan';
 import { MapPin, Ruler, Home, Compass, Car, Star, IndianRupee, Palette, ArrowLeft, ArrowRight } from 'lucide-react';
 import { BUILDING_TYPES, COUNTRIES, DESIGN_STYLES, REGIONS, type BuildingType, type DesignStyleId, type Region } from '../utils/designStyles';
@@ -15,7 +16,6 @@ import { Choices, FINISH, LineField, LineSelect, ScreenTitle } from './StudioFie
 interface Props {
   onSubmit: (req: ProjectRequirements) => void;
   initialValues?: ProjectRequirements | null;
-  customRates?: CustomRateSheet | null;
 }
 
 const STATES = [
@@ -48,7 +48,7 @@ const SOILS = ['Hard Rock', 'Medium/Stiff Soil', 'Soft Soil', 'Marine Clay', 'Bl
 const SETBACK_DEFAULTS = { front: 1.5, rear: 1.5, left: 1.0, right: 1.0 };
 const MIN_W = 30, MIN_D = 40;
 
-export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, customRates }) => {
+export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) => {
   const edition = useEdition();
   const studio = edition === 'architect';
   const [projectName, setProjectName] = useState(initialValues?.projectName ?? '');
@@ -132,7 +132,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues, cust
   };
   const handleSubmit = () => { if (!briefInvalid) onSubmit(buildRequirements()); };
   // neevv studio: the plan and cost follow the brief as it is typed
-  const live = useLivePlan(studio && !briefInvalid ? buildRequirements() : null, customRates);
+  const live = useLivePlan(studio && !briefInvalid ? keepPricing(buildRequirements(), initialValues) : null);
 
 
   const plotAreaSqFt = plotW * plotD;

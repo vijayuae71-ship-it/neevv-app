@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import type { CustomRateSheet, Layout, ProjectRequirements } from '../types';
+import type { Layout, ProjectRequirements } from '../types';
 import { estimateLayoutCost, formatCostRange } from '../utils/projectEstimate';
 import { layoutFacts, sameLayout, upperFloorLine } from '../utils/layoutFacts';
 import type { PlannerSummary } from './LayoutSelector';
@@ -13,7 +13,6 @@ interface Props {
   layouts: Layout[];
   chosen: Layout | null;
   requirements: ProjectRequirements;
-  customRates?: CustomRateSheet | null;
   planner?: PlannerSummary | null;
   onChoose: (layout: Layout) => void;
   onPresent: () => void;
@@ -22,8 +21,8 @@ interface Props {
 }
 
 /** The layouts side by side. The client points at one; the architect marks it and moves on to Present. */
-export default function StudioCompare({ layouts, chosen, requirements: r, customRates, planner, onChoose, onPresent, onApplyAlternative, onEditBrief }: Props) {
-  const costs = useMemo(() => layouts.map((l) => estimateLayoutCost(l, r, customRates)), [layouts, r, customRates]);
+export default function StudioCompare({ layouts, chosen, requirements: r, planner, onChoose, onPresent, onApplyAlternative, onEditBrief }: Props) {
+  const costs = useMemo(() => layouts.map((l) => estimateLayoutCost(l, r)), [layouts, r]);
   const facts = useMemo(() => layoutFacts(layouts, costs, r.vastuCompliance), [layouts, costs, r.vastuCompliance]);
   const upper = useMemo(() => upperFloorLine(layouts, r, planner?.verdict), [layouts, r, planner]);
   const at = chosen ? layouts.findIndex((l) => sameLayout(l, chosen)) : -1;

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useDeferredValue, useMemo } from 'react';
-import type { CustomRateSheet, Layout, ProjectRequirements } from '@/types';
+import type { Layout, ProjectRequirements } from '@/types';
 import { generateLayoutsDetailed } from '@/utils/layoutGenerator';
 import { estimateLayoutCost } from '@/utils/projectEstimate';
 import { FloorPlans } from './StudioFields';
@@ -10,7 +10,7 @@ export type LivePlan = { layouts: Layout[]; costs: (number | null)[]; verdict: s
 const NONE: LivePlan = { layouts: [], costs: [], verdict: '', reasons: [], cost: null };
 
 /** Plans the brief while it is being filled in. The planner runs in the browser in a few milliseconds. */
-export function useLivePlan(req: ProjectRequirements | null, customRates?: CustomRateSheet | null): LivePlan {
+export function useLivePlan(req: ProjectRequirements | null): LivePlan {
   // The name does not change the plan, so typing it does not plan again.
   const key = useDeferredValue(req ? JSON.stringify({ ...req, projectName: undefined }) : '');
   return useMemo(() => {
@@ -18,12 +18,12 @@ export function useLivePlan(req: ProjectRequirements | null, customRates?: Custo
     try {
       const r = JSON.parse(key) as ProjectRequirements;
       const { result, layouts } = generateLayoutsDetailed(r);
-      const costs = layouts.map((l) => estimateLayoutCost(l, r, customRates));
+      const costs = layouts.map((l) => estimateLayoutCost(l, r));
       return { layouts, costs, verdict: result.verdict, reasons: result.reasons, cost: costs[0] ?? null };
     } catch {
       return NONE;
     }
-  }, [key, customRates]);
+  }, [key]);
 }
 
 /** The first plan that fits the brief, drawn again as the client answers. */

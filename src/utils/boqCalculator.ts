@@ -1,12 +1,16 @@
-import type { BOQ, BOQLineItem, DoorScheduleItem, WindowScheduleItem, Layout, MaterialRate, CustomRateSheet, BudgetRange } from '../types';
+import type { BOQ, BOQLineItem, DoorScheduleItem, WindowScheduleItem, Layout, MaterialRate, CustomRateSheet, BudgetRange, StudioPricing } from '../types';
 import { computeTakeoff, type Takeoff } from './quantityTakeoff';
 import { COMPOUND_WALL_HEIGHT_MM, gateWidthM, waterStorage } from './buildingModel';
 import { cityRateFactor, specFactor } from './marketRates';
+import { areaPct, growthFactor, typedRate } from './studioPricing';
 import { DESIGN_STYLES, roofGeom } from './designStyles';
 import { planCircuits, circuitDemand, electricalPoints as electricalPointsFor, plumbingPoints as plumbingPointsFor, electricalTotals, fixtureTotals, isNiche, ASSUMED_FOUNDING_DEPTH_M, PARAPET_HEIGHT_MM, WALL_EXTERNAL_MM, WALL_INTERNAL_MM } from './quantityRules';
 
 /** Pricing context: city and specification level. Custom rates entered by the customer always win. */
-export interface BOQContext { city?: string; budget?: BudgetRange; bathTileHeightM?: number; designStyle?: string }
+export interface BOQContext {
+  /** neevv studio only: price year, area and the architect's own rates (see studioPricing.ts) */
+  pricing?: StudioPricing;
+  city?: string; budget?: BudgetRange; bathTileHeightM?: number; designStyle?: string }
 
 const SQM_TO_SQFT = 10.764;
 
@@ -46,7 +50,7 @@ export interface BBSResultLike {
 export interface BOQResult extends BOQ {
   quantityBasis: QuantityBasis;
   takeoff?: Takeoff;
-  pricing?: { cityLabel: string; cityFactor: number; specLabel: string; specFactor: number; contingencyPct: number; buildingCost: number; siteAndServicesCost: number; buildingCostPerSqFt: number };
+  pricing?: { cityLabel: string; cityFactor: number; specLabel: string; specFactor: number; contingencyPct: number; buildingCost: number; siteAndServicesCost: number; buildingCostPerSqFt: number; priceYear?: number; growth?: number };
   structuralDetails: {
     source: QuantityBasis;
     actualColumnCount?: number;
@@ -202,7 +206,10 @@ export function calculateBOQ(
   const beamDepthM = beamDepths.length ? Math.max(...beamDepths) / 1000 : 0.45;
   const colSizeM = structuralResult?.columns?.[0] ? Math.max(structuralResult.columns[0].widthMm, structuralResult.columns[0].depthMm) / 1000 : 0.3;
   const takeoff = computeTakeoff(layout, { floorHeightM: wallHeight, beamDepthM, columnCount: actualColumnCount ?? 0, columnSizeM: colSizeM, bathTileHeightM: ctx?.bathTileHeightM });
-  const city = cityRateFactor(ctx?.city);
+  const own = ctx?.pricing; // neevv studio
+  const cityBase = cityRateFactor(ctx?.city);
+  const city = own ? { ...cityBase, factor: 1 + areaPct(own, ctx?.city) / 100 } : cityBase;
+  const growth = own ? growthFactor(own) : 1;
   const spec = specFactor(ctx?.budget);
 
   // ────── MASONRY (net of openings and columns) ──────
@@ -296,8 +303,8 @@ export function calculateBOQ(
       : city.factor;
   const add = (desc: string, qty: number, unit: string, rate: number, cat: BOQLineItem['category'], remark?: string) => {
     if (!(qty > 0)) return;
-    const custom = resolveRate(-1, desc, rateSource);
-    const resolvedRate = custom >= 0 ? custom : Math.round(rate * catFactor(cat));
+    const custom = own ? typedRate(own, desc) ?? -1 : resolveRate(-1, desc, rateSource);
+    const resolvedRate = custom >= 0 ? custom : Math.round(rate * catFactor(cat) * growth);
     sno++;
     lineItems.push({ sno, description: desc, quantity: +qty.toFixed(2), unit, rate: resolvedRate, amount: +(qty * resolvedRate).toFixed(0), category: cat, remark });
   };
@@ -495,7 +502,7 @@ export function calculateBOQ(
     totalCost: Math.round(totalCost * 1.03), // 3% contingency
     costPerSqFt: Math.round((totalCost * 1.03) / totalBuiltUpSqFt),
     takeoff,
-    pricing: (() => { const SITE = /^(Soil Testing|Solar Water Heater|Overhead Water Tank|Underground Sump|Rain Water|Septic|Structural Review)/; const site = lineItems.filter(li => siteWorksItems.includes(li.sno) || SITE.test(li.description)).reduce((s2, li) => s2 + li.amount, 0); const building = totalCost - site; return { cityLabel: city.label, cityFactor: city.factor, specLabel: spec.label, specFactor: spec.factor, contingencyPct: 3, buildingCost: Math.round(building * 1.03), siteAndServicesCost: Math.round(site * 1.03), buildingCostPerSqFt: Math.round(building * 1.03 / totalBuiltUpSqFt) }; })(),
+    pricing: (() => { const SITE = /^(Soil Testing|Solar Water Heater|Overhead Water Tank|Underground Sump|Rain Water|Septic|Structural Review)/; const site = lineItems.filter(li => siteWorksItems.includes(li.sno) || SITE.test(li.description)).reduce((s2, li) => s2 + li.amount, 0); const building = totalCost - site; return { cityLabel: city.label, cityFactor: city.factor, specLabel: spec.label, specFactor: spec.factor, contingencyPct: 3, buildingCost: Math.round(building * 1.03), siteAndServicesCost: Math.round(site * 1.03), buildingCostPerSqFt: Math.round(building * 1.03 / totalBuiltUpSqFt), ...(own ? { priceYear: own.year, growth } : {}) }; })(),
     concreteBreakdown: {
       foundation: foundationConcrete,
       columns: columnConcrete,

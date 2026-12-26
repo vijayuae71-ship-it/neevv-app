@@ -33,6 +33,7 @@ import { OfficeRequirementForm } from '@/components/OfficeRequirementForm';
 import { computeOfficeLayout } from '@/utils/computeOfficeLayout';
 import { OfficeBOQReport } from '@/components/OfficeBOQReport';
 import { RateSheet } from '@/components/RateSheet';
+import StudioRates from '@/components/StudioRates';
 import { LandingPage } from '@/components/LandingPage';
 import WelcomeBanner from '@/components/WelcomeBanner';
 import type { VerificationReport as VerificationResult } from '@/utils/verificationEngine';
@@ -43,7 +44,9 @@ import { SHOWCASE_FLOORPLAN, SHOWCASE_ELEVATION, SHOWCASE_3DRENDER, SHOWCASE_ELE
 import { analytics } from '@/utils/analytics';
 import type { StructuralDesignResult } from '@/utils/structuralEngine';
 import type { BBSResult } from '@/utils/bbsGenerator';
-import { designProject } from '@/utils/projectEstimate';
+import { designProject, studioBOQ } from '@/utils/projectEstimate';
+import { keepPricing } from '@/utils/studioPricing';
+import { editionForHost } from '@/utils/edition';
 import StudioPresent from '@/components/StudioPresent';
 import { StudioLogo } from '@/components/StudioLogo';
 
@@ -64,6 +67,9 @@ function DesignStatusBadge({ status }: { status: DesignStatus }) {
 }
 
 /** Asks "Who are you?" before the site shows, then shows the site. */
+/** Read from the address, for code that runs before the edition is known. */
+const inStudio = () => editionForHost(window.location.host, window.location.search) === 'architect';
+
 export default function HomePage() {
   const gate = useRoleGate();
   if (gate.status !== 'ready') return <RoleGate gate={gate} />;
@@ -251,7 +257,7 @@ function HomePageInner() {
             const br = engineResult?.bbsResult ?? undefined;
             if (sr) {
               const materialRates = data.customRates?.materials ?? [];
-              const b = calculateBOQ(data.selectedLayout, materialRates, data.requirements.floors?.length || 1, sr, br, { city: data.requirements.city, budget: data.requirements.budget, designStyle: data.requirements.designStyle });
+              const b = inStudio() ? studioBOQ(data.selectedLayout, data.requirements, sr, br) : calculateBOQ(data.selectedLayout, materialRates, data.requirements.floors?.length || 1, sr, br, { city: data.requirements.city, budget: data.requirements.budget, designStyle: data.requirements.designStyle });
               setBOQ(b);
             }
           }
@@ -329,8 +335,9 @@ function HomePageInner() {
     }
   };
 
-  const handleRequirements = (req: ProjectRequirements) => {
+  const handleRequirements = (brief: ProjectRequirements) => {
     setValidationPassed(false);
+    const req = studio ? keepPricing(brief, requirements) : brief;
     setRequirements(req);
     const { result, layouts: generated } = generateLayoutsDetailed(req);
     setPlannerSummary({ status: result.status, verdict: result.verdict, reasons: result.reasons, alternatives: result.alternatives as PlannerSummary['alternatives'] });
@@ -379,7 +386,7 @@ function HomePageInner() {
       const materialRates = customRates?.materials ?? [];
       const sr = engineResult?.structuralResult ?? null;
       const br = engineResult?.bbsResult ?? undefined;
-      const b = sr ? calculateBOQ(layout, materialRates, req.floors.length, sr, br, { city: req.city, budget: req.budget, designStyle: req.designStyle }) : calculateBOQ(layout, req.floors.length, customRates);
+      const b = studio ? studioBOQ(layout, req, sr, br) : sr ? calculateBOQ(layout, materialRates, req.floors.length, sr, br, { city: req.city, budget: req.budget, designStyle: req.designStyle }) : calculateBOQ(layout, req.floors.length, customRates);
       setBOQ(b);
     }
     analytics.layoutSelected(layout.id);
@@ -444,7 +451,7 @@ function HomePageInner() {
     const materialRates = customRates?.materials ?? [];
     const sr = engineResult?.structuralResult ?? null;
     const br = engineResult?.bbsResult ?? undefined;
-    const b = sr ? calculateBOQ(layout, materialRates, req.floors.length, sr, br, { city: req.city, budget: req.budget, designStyle: req.designStyle }) : calculateBOQ(layout, req.floors.length, customRates);
+    const b = studio ? studioBOQ(layout, req, sr, br) : sr ? calculateBOQ(layout, materialRates, req.floors.length, sr, br, { city: req.city, budget: req.budget, designStyle: req.designStyle }) : calculateBOQ(layout, req.floors.length, customRates);
     setBOQ(b);
     setMotherLayoutLocked(true);
     setMode('new_build');
@@ -488,7 +495,7 @@ function HomePageInner() {
       const req = officeAsProject(officeRequirements);
       const engineResult = runStructuralDesign(layout, req);
       const sr = engineResult?.structuralResult ?? null;
-      setBOQ(sr ? calculateBOQ(layout, customRates?.materials ?? [], req.floors.length, sr, engineResult?.bbsResult ?? undefined, { city: req.city, budget: req.budget, designStyle: req.designStyle }) : calculateBOQ(layout, req.floors.length, customRates));
+      setBOQ(studio ? studioBOQ(layout, req, sr, engineResult?.bbsResult) : sr ? calculateBOQ(layout, customRates?.materials ?? [], req.floors.length, sr, engineResult?.bbsResult ?? undefined, { city: req.city, budget: req.budget, designStyle: req.designStyle }) : calculateBOQ(layout, req.floors.length, customRates));
     }
     setOfficeStep('drawings');
   };
@@ -725,7 +732,7 @@ function HomePageInner() {
             }
             if (project.requirements) {
               const materialRates = customRates?.materials ?? [];
-              const b = sr
+              const b = studio ? studioBOQ(project.selectedLayout, project.requirements, sr, br) : sr
                 ? calculateBOQ(project.selectedLayout, materialRates, project.requirements.floors?.length || 1, sr, br, { city: project.requirements.city, budget: project.requirements.budget, designStyle: project.requirements.designStyle })
                 : calculateBOQ(project.selectedLayout, project.requirements.floors?.length || 1, customRates);
               setBOQ(b);
@@ -1120,11 +1127,11 @@ function HomePageInner() {
         {/* NEW BUILD MODE */}
         {mode === 'new_build' && (
           <>
-            {step === 'requirements' && <RequirementForm onSubmit={handleRequirements} initialValues={requirements} customRates={customRates} />}
+            {step === 'requirements' && <RequirementForm onSubmit={handleRequirements} initialValues={requirements} />}
             {step === 'layouts' && requirements && (
               <div>
                 {studio && layouts.every((l) => l.plannerVersion) ? (
-                  <StudioCompare layouts={layouts} chosen={motherLayoutLocked ? selectedLayout : null} requirements={requirements} customRates={customRates} planner={plannerSummary}
+                  <StudioCompare layouts={layouts} chosen={motherLayoutLocked ? selectedLayout : null} requirements={requirements} planner={plannerSummary}
                     onChoose={(l) => handleLayoutSelect(prepareLayout(l))} onPresent={() => setStep('present')} onApplyAlternative={handleApplyAlternative} onEditBrief={() => setStep('requirements')} />
                 ) : (
                 <LayoutSelector layouts={layouts} onSelect={handleLayoutSelect} vastuEnabled={requirements.vastuCompliance} requirements={requirements} layoutLocked={motherLayoutLocked} planner={plannerSummary} onApplyAlternative={handleApplyAlternative} onEditRequirements={() => setStep('requirements')} />
@@ -1146,7 +1153,11 @@ function HomePageInner() {
             {!studio && step === 'working' && selectedLayout && requirements && (
               <WorkingDrawings layout={selectedLayout} requirements={requirements} boq={boq} onDrawingGenerated={handleDrawingGenerated} structuralResult={structuralResult} bbsResult={bbsResult} statusBadge={statusBadge} onLookChange={(seed) => setSelectedLayout((l) => (l ? { ...l, designSeed: seed } : l))} />
             )}
-            {step === 'rates' && selectedLayout && requirements && (
+            {studio && step === 'rates' && selectedLayout && requirements && (
+              <StudioRates requirements={requirements} price={(r) => studioBOQ(selectedLayout, r, structuralResult, bbsResult)} onBOQ={() => setStep('boq')}
+                onSave={(pricing) => { const r = { ...requirements, pricing }; setValidationPassed(false); setRequirements(r); setBOQ(studioBOQ(selectedLayout, r, structuralResult, bbsResult)); }} />
+            )}
+            {!studio && step === 'rates' && selectedLayout && requirements && (
               <RateSheet
                 onSave={(rates: any) => {
                   setValidationPassed(false);

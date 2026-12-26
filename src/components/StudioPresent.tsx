@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { AppStep, BOQ, Layout, ProjectRequirements } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { authFetch } from '@/utils/authFetch';
+import { projectPricing } from '@/utils/studioPricing';
 import { costParts, formatCostRange } from '@/utils/projectEstimate';
 import { downloadBuildingBOQ } from '@/utils/boqExcel';
 import { inWords } from '@/utils/layoutFacts';
@@ -98,7 +99,7 @@ export default function StudioPresent({ layout, requirements: r, boq, projectId,
           <dl className="tabular-nums">
             {costParts(boq).map(({ label, percent }) => <div key={label} className="flex justify-between gap-3 border-t border-studio-line py-2"><dt>{label}</dt><dd className="font-bold">{percent}%</dd></div>)}
           </dl>
-          <p className="mb-6 mt-3.5 text-[15px] text-studio-body">A range of 10% either side, from current market prices.</p>
+          <p className="mb-6 mt-3.5 text-[15px] text-studio-body">At {projectPricing(r).year} prices, give or take 10%. GST is extra.</p>
           <div className="mt-auto flex flex-wrap gap-2.5">
             <button type="button" className={second} onClick={() => downloadBuildingBOQ(boq)}>BOQ in Excel</button>
             <button type="button" className={second} onClick={() => onOpen('rates')}>Change rates</button>

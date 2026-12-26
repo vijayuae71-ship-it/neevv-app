@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { ARCHITECT_COPY } from '@/utils/edition';
 import { CONTACT } from '@/utils/brand';
+import { DEFAULT_PRICING } from '@/utils/studioPricing';
 import { costParts, estimateLayoutBOQ, formatCostRange } from '@/utils/projectEstimate';
 import { inWords, layoutFacts } from '@/utils/layoutFacts';
 import { meetingTurns, plotLine } from '@/utils/meetingDemo';
@@ -17,7 +18,7 @@ const NOTES = [
   'Layout, details and materials stay your call.',
   'You confirm local bylaws and approvals.',
   'You choose what is signed and issued.',
-  'Material and labour rates are yours to change. Ours are indicative market prices.',
+  `Every rate is yours to change. Ours are estimates at ${DEFAULT_PRICING.year} prices.`,
   CAD_RULE,
 ];
 const QUESTIONS = [
@@ -60,7 +61,7 @@ function Meeting() {
         {fact('Built-up', `${layout.builtUpAreaSqFt.toLocaleString('en-IN')} sq ft`, 'md:border-r')}
         {fact('Vastu', `${layout.vastuScore}%`, 'max-md:col-span-2 max-md:border-t lg:border-r')}
         <div className={`${PAD} col-span-full flex flex-wrap items-end justify-between gap-x-6 gap-y-0.5 border-t border-studio-ink py-3 lg:col-span-1 lg:border-t-0`}>
-          <div><span className="text-sm text-studio-body">Estimated cost, Bengaluru rates</span><br /><b className="whitespace-nowrap text-[clamp(27px,2.7vw,36px)] leading-[1.15] tracking-[-0.03em] tabular-nums">{formatCostRange(cost)}</b></div>
+          <div><span className="text-sm text-studio-body">Estimated cost, Bengaluru, {DEFAULT_PRICING.year} prices</span><br /><b className="whitespace-nowrap text-[clamp(27px,2.7vw,36px)] leading-[1.15] tracking-[-0.03em] tabular-nums">{formatCostRange(cost)}</b></div>
           <span className="text-[15px] font-semibold text-[#7A4A0C]">{at === 0 ? FINISH[req.budget] : Math.abs(change) < 0.1 ? 'About the same as before' : `About ₹${Math.abs(change).toFixed(1)} lakh ${change > 0 ? 'more' : 'less'}`}</span>
         </div>
       </div>

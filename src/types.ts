@@ -62,6 +62,17 @@ export interface ProjectRequirements {
   designStyle?: string;
   /** Country whose building rules, units, currency and rates apply. Only 'IN' is supported today. */
   country?: 'IN' | 'AE' | 'UK' | 'US';
+  /** neevv studio: price year, yearly growth, area and the architect's own rates. Never used on neevv.in. */
+  pricing?: StudioPricing;
+}
+
+export interface StudioPricing {
+  year: number;
+  growthPct: number;
+  /** percent above or below the base rates; null = the figure for the project's city */
+  areaPct: number | null;
+  /** the architect's own rates, used exactly as typed. A list, because a saved list is replaced whole. */
+  rates: { item: string; rate: number }[];
 }
 
 export interface Room {
