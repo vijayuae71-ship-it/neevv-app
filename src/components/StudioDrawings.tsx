@@ -3,14 +3,14 @@
 import { CAD_RULE } from '@/utils/studioWords';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BOQ, Layout, ProjectRequirements } from '../types';
-import { authFetch } from '@/utils/authFetch';
-import { useAuth } from '@/hooks/useAuth';
+import { useSheetStyle } from '@/hooks/useSheetStyle';
 import { tagToProject } from '@/utils/projectAssetsClient';
 import { formatCostRange } from '@/utils/projectEstimate';
-import { generateProgrammaticDrawing, generateVectorDrawing, sheetIndex } from '../utils/drawingEngine';
+import { generateVectorDrawing, sheetIndex } from '../utils/drawingEngine';
 import { downloadCADSet, downloadVectorPDF } from '../utils/drawingSetExport';
 import type { DesignSeed } from '../utils/drawingPrompts';
 import type { VectorSheet } from '../utils/vectorCanvas';
+import { paintSheet } from '../utils/sheetStyle';
 import { planFloor } from '../utils/planSketch';
 import ElevationLookPicker from './ElevationLookPicker';
 import { PlanSketch } from './PlanSketch';
@@ -69,9 +69,11 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
   const readable = sheet.id === 'workingPlan' && !full;
   const show = (i: number) => { setAt(i); setZoom(100); };
 
+  const { key: look, practice } = useSheetStyle();
   // draw the whole set in the background, one sheet at a time, so the screen stays quick
   const latest = useRef({ drawn, onDrawn }); latest.current = { drawn, onDrawn };
   useEffect(() => {
+    if (!look) return;
     let live = true; const done: VectorSheet[] = [], missing: string[] = [];
     setVectors([]); setUndrawn([]);
     (async () => {
@@ -85,7 +87,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
       for (const s of sheets) if (!missing.includes(s.no) && !latest.current.drawn.includes(s.key)) latest.current.onDrawn(s.key);
     })();
     return () => { live = false; };
-  }, [sheets, layout, r, structure, boq]);
+  }, [sheets, layout, r, structure, boq, look]);
   const ready = vectors.length > 0;
   useEffect(() => {
     if (!projectId || !ready) return;
@@ -94,23 +96,13 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
 
   // the sheet on show, as a picture
   useEffect(() => {
-    if (readable) return;
+    if (readable || !look) return;
     setPicture(null);
     const t = setTimeout(() => {
-      try { setPicture({ of: sheet.key, uri: generateProgrammaticDrawing(sheet.type, layout, r, structure, boq, sheet.floor) || '' }); } catch { setPicture({ of: sheet.key, uri: '' }); }
+      try { setPicture({ of: sheet.key, uri: paintSheet(generateVectorDrawing(sheet.type, layout, r, structure, boq, sheet.floor), window.innerWidth >= 1000 ? 2 : 1).toDataURL('image/png') }); } catch { setPicture({ of: sheet.key, uri: '' }); }
     }, 20);
     return () => clearTimeout(t);
-  }, [readable, sheet, layout, r, structure, boq]);
-
-  const { user } = useAuth();
-  const signedIn = !!user && !user.isAnonymous;
-  const [practice, setPractice] = useState('');
-  useEffect(() => {
-    if (!signedIn) { setPractice(''); return; }
-    let here = true;
-    authFetch('/api/pro-profile').then((x) => x.json()).then((d) => { if (here) setPractice(d.pro?.businessName ?? ''); }).catch(() => undefined);
-    return () => { here = false; };
-  }, [signedIn]);
+  }, [readable, sheet, layout, r, structure, boq, look]);
 
   const project = r.projectName || `${r.plotWidthFt} × ${r.plotDepthFt} ft home`;
   async function download(kind: 'pdf' | 'dxf') {

@@ -7,6 +7,7 @@ import { generateProgrammaticDrawing, interiorOptions, sheetNumber } from '@/uti
 import Room3D from './Room3D';
 import InteriorEditPanel from './InteriorEditPanel';
 import { Pencil } from 'lucide-react';
+import { useSheetStyle } from '@/hooks/useSheetStyle';
 import { interiorSheets, downloadVectorPDF, downloadCADSet } from '@/utils/drawingSetExport';
 
 /**
@@ -32,6 +33,7 @@ const InteriorDrawings: React.FC<Props> = ({ layout, rooms, requirements, onRoom
   const [choice, setChoice] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const { key: look } = useSheetStyle();
   const interior = rooms.find(r => r.roomId === roomId);
   const room = allRooms.find(r => r.id === roomId);
 
@@ -45,7 +47,7 @@ const InteriorDrawings: React.FC<Props> = ({ layout, rooms, requirements, onRoom
       return { uri: generateProgrammaticDrawing(type, layout, requirements, undefined, null, 'GF', { roomId: rid, interior: rooms.find(r => r.roomId === rid), option: opt }), error: null };
     } catch (e: any) { return { uri: '', error: e?.message || 'Could not draw this sheet' }; }
   };
-  const current = useMemo(() => (roomId && sheet !== '3d' ? render(sheet) : { uri: '', error: null }), [roomId, sheet, option, layout, requirements, rooms]); // eslint-disable-line react-hooks/exhaustive-deps
+  const current = useMemo(() => (look && roomId && sheet !== '3d' ? render(sheet) : { uri: '', error: null }), [roomId, sheet, option, layout, requirements, rooms, look]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fileName = (type: string) => `neevv-${sheetNumber(type, 0)}-${(room?.name || 'room').replace(/\W+/g, '-')}.png`;
   const download = (uri: string, name: string) => { const a = document.createElement('a'); a.href = uri; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };

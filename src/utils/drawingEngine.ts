@@ -9,6 +9,7 @@ import { getDefaultFurniture, mapRoomTypeToFinish } from './interiorTemplates';
 import { wallTileBand, floorModule, skirtingMm } from './interiorSpecs';
 import { styleFor, roofGeom, roofProfile } from './designStyles';
 import { projectRef } from './activeProject';
+import { sheetStyle, sheetLogo, finishSheet, paintSheet, strokeLines, isWall, hidden } from './sheetStyle';
 import { computeTakeoff, bathWallTileSqM, kitchenCounterRmt, KITCHEN_DADO_HEIGHT_M, type Takeoff } from './quantityTakeoff';
 
 /**
@@ -102,6 +103,33 @@ interface Context {
   /** interior sheets: the room's placement and the customer's selection */
   int?: { plan: InteriorPlan; interior?: RoomInterior };
 }
+/* ── neevv studio sheets ── plans are turned so that the road is at the bottom, as on the Layouts screen.
+ * The drawing code does not change: the canvas is turned under it, and words and side blocks are turned back. */
+const PLAN_AREA: Bounds = { x: 50, y: 106, w: 1350, h: 1262 };
+const TURNED: DrawingType[] = ['excavation', 'column_layout', 'beam_slab', 'electrical', 'plumbing', 'tiling_layout', 'brickwork_detail', 'working_plan', 'site_plan', 'terrace_plan', 'office_furniture', 'hvac', 'fire_safety'];
+interface View { cx: number; cy: number; mirror: boolean }
+let VIEW: View | null = null;
+function turn(c: CanvasRenderingContext2D, v: View): void { c.translate(v.cx, v.cy); if (v.mirror) c.scale(-1, 1); else c.rotate(Math.PI); c.translate(-v.cx, -v.cy); }
+function withView(c: CanvasRenderingContext2D, v: View, draw: () => void): void {
+  const old = VIEW; c.save(); turn(c, v); VIEW = v;
+  try { draw(); } finally { VIEW = old; c.restore(); }
+}
+/** Draw in page coordinates from inside a turned view (turning twice brings the page back). */
+function onPage(c: CanvasRenderingContext2D, draw: () => void): void {
+  const v = VIEW; if (!v) { draw(); return; }
+  c.save(); turn(c, v); VIEW = null;
+  try { draw(); } finally { VIEW = v; c.restore(); }
+}
+const toPage = (p: Point): Point => VIEW ? { x: 2 * VIEW.cx - p.x, y: VIEW.mirror ? p.y : 2 * VIEW.cy - p.y } : p;
+/** Something with its own top and bottom (two lines of text, a tag) at a point of a turned view. */
+function upright(c: CanvasRenderingContext2D, p: Point, draw: (x: number, y: number) => void): void { const q = toPage(p); onPage(c, () => draw(q.x, q.y)); }
+const turned = (): boolean => !!VIEW && !VIEW.mirror;
+const planArea = (own: Bounds): Bounds => sheetStyle() ? PLAN_AREA : own;
+/** A side of the house by its compass point: "left" and "right" depend on where you stand. */
+function compass(k: Context, side: 'front' | 'rear' | 'left' | 'right'): string {
+  const all = ['North', 'East', 'South', 'West'];
+  return all[(all.indexOf(k.req.facing) + { front: 0, right: 1, rear: 2, left: 3 }[side]) % 4];
+}
 const finite = (n: unknown, fallback: number): number => typeof n === 'number' && Number.isFinite(n) ? n : fallback;
 const positive = (n: unknown, fallback: number): number => { const x = finite(n, fallback); return x > 0 ? x : fallback; };
 const text = (v: unknown, fallback = ''): string => typeof v === 'string' && v.trim() ? v : fallback;
@@ -156,6 +184,12 @@ export function drawDoubleLineWall(c: CanvasRenderingContext2D, x1: number, y1: 
 function label(c: CanvasRenderingContext2D, value: string, x: number, y: number, size = 17,
   align: CanvasTextAlign = 'left', color = COLORS.text, bold = false): void {
   c.save(); c.fillStyle = color; c.font = `${bold ? '700 ' : ''}${size}px Arial, sans-serif`;
+  if (VIEW) {
+    c.translate(x, y); x = 0; y = 0;
+    const m = c.getTransform(), across = Math.abs(m.a) > Math.abs(m.b);
+    if (VIEW.mirror) c.scale(across ? -1 : 1, across ? 1 : -1); else c.rotate(Math.PI);
+    if (!VIEW.mirror || across) align = align === 'left' ? 'right' : align === 'right' ? 'left' : align;
+  }
   c.textAlign = align; c.textBaseline = 'middle'; c.fillText(value, x, y);
   if (AUDIT && value.trim()) {
     const w = c.measureText(value).width, x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
@@ -172,12 +206,14 @@ function label(c: CanvasRenderingContext2D, value: string, x: number, y: number,
  * (dimension text, symbols, schedules, earlier soft labels). Fixed items never move. */
 interface SoftLabel { w: number; h: number; cands: Point[]; draw: (x: number, y: number) => void; optional?: boolean }
 let SOFT: SoftLabel[] | null = null;
+const c0 = () => VECTOR_TARGET as unknown as CanvasRenderingContext2D;
 function textWidth(c: CanvasRenderingContext2D, t: string, size: number, bold = false): number {
   c.save(); c.font = `${bold ? '700 ' : ''}${size}px Arial, sans-serif`; const w = c.measureText(t).width; c.restore(); return w;
 }
 /** optional: the label is left off (it is named in the sheet's schedule) when no clear spot exists. */
 function soft(w: number, h: number, cands: Point[], draw: (x: number, y: number) => void, optional = false): void {
-  if (!SOFT) { draw(cands[0].x, cands[0].y); return; }
+  if (!SOFT) { upright(c0(), cands[0], draw); return; }
+  if (VIEW) cands = cands.map(toPage);
   // Labels placed later keep the export tags (legend / room) that were in force when they were queued.
   const v = VECTOR_TARGET as unknown as { legendDepth?: number; roomDepth?: number } | null;
   const tags = { legend: v?.legendDepth ?? 0, rooms: v?.roomDepth ?? 0 };
@@ -197,14 +233,26 @@ function resolveSoft(): void {
     const ox = Math.min(b.x1, o.x1) - Math.max(b.x0, o.x0), oy = Math.min(b.y1, o.y1) - Math.max(b.y0, o.y0);
     return sum + (ox > 0.5 && oy > 0.5 ? ox * oy : 0);
   }, 0);
+  // studio: a word also keeps clear of lines, of walls above all
+  const lines = sheetStyle() && VECTOR_TARGET ? VECTOR_TARGET.items.flatMap(i => i.kind === 'stroke' && !i.legend && i.width > 0.35 ? strokeLines(i.segs).map(pts => ({ pts, cost: isWall(i) ? 60 : 3 })) : []) : [];
+  const crossed = (p: Point, w: number, h: number) => lines.reduce((sum, l) => {
+    const o = { cx: p.x, cy: p.y, cos: 1, sin: 0, hw: w / 2, hh: h / 2, r: 0 };
+    for (let i = 1; i < l.pts.length; i++) {
+      const a = l.pts[i - 1], b = l.pts[i];
+      if (Math.max(a.x, b.x) < p.x - o.hw || Math.min(a.x, b.x) > p.x + o.hw || Math.max(a.y, b.y) < p.y - o.hh || Math.min(a.y, b.y) > p.y + o.hh) continue;
+      const t = hidden(a, b, o); if (t) sum += l.cost * (t[1] - t[0]) * Math.hypot(b.x - a.x, b.y - a.y);
+    }
+    return sum;
+  }, 0);
   for (const q of queue) {
-    let best = q.cands[0], bestScore = Infinity;
+    let best = q.cands[0], bestScore = Infinity, bestClash = Infinity;
     for (const p of q.cands) {
-      const sc = overlap({ x0: p.x - q.w / 2, y0: p.y - q.h / 2, x1: p.x + q.w / 2, y1: p.y + q.h / 2 });
-      if (sc < bestScore - 1e-6) { best = p; bestScore = sc; }
+      const clash = overlap({ x0: p.x - q.w / 2, y0: p.y - q.h / 2, x1: p.x + q.w / 2, y1: p.y + q.h / 2 });
+      const sc = clash * (lines.length ? 40 : 1) + (lines.length ? crossed(p, q.w, q.h) : 0);
+      if (sc < bestScore - 1e-6) { best = p; bestScore = sc; bestClash = clash; }
       if (sc === 0) break;
     }
-    if (bestScore > 0 && q.optional) continue;
+    if (bestClash > 0 && q.optional) continue;
     q.draw(best.x, best.y);
     boxes.push({ x0: best.x - q.w / 2, y0: best.y - q.h / 2, x1: best.x + q.w / 2, y1: best.y + q.h / 2 });
   }
@@ -293,7 +341,7 @@ export function drawDimensionChain(c: CanvasRenderingContext2D, points: number[]
     const center = (p[i] + p[i - 1]) / 2, seg = p[i] - p[i - 1];
     const size = seg < textWidth(c, dim, 14) + 4 ? 11 : 14, w = textWidth(c, dim, size);
     const flip: boolean = center - w / 2 < lastEnd + 3 && !lastFlipped;
-    const across = flip ? (horizontal ? coord + 12 : coord + 12) : (horizontal ? coord - 13 : coord - 12);
+    const v = turned() ? -1 : 1, across = flip ? coord + 12 * v : coord - (horizontal ? 13 : 12) * v;
     if (horizontal) label(c, dim, center, across, size, 'center', COLORS.dim);
     else { c.save(); c.translate(across, center); c.rotate(-Math.PI / 2); label(c, dim, 0, 0, size, 'center', COLORS.dim); c.restore(); }
     lastFlipped = flip; lastEnd = flip ? lastEnd : center + w / 2;
@@ -342,12 +390,14 @@ function gridLetter(i: number): string {
   while (n > 0) { n--; result = String.fromCharCode(65 + n % 26) + result; n = Math.floor(n / 26); }
   return result;
 }
+/** Letters run from the left of the sheet, also when the plan is turned. */
+const gridName = (i: number, n: number) => gridLetter(turned() ? n - 1 - i : i);
 export function drawGridLabels(c: CanvasRenderingContext2D, xPositions: number[], yPositions: number[],
   originX: number, originY: number): void {
   xPositions.forEach((x, i) => {
     drawLine(c, x, originY - 5, x, originY + 34, 1, COLORS.grid);
     circle(c, x, originY - 28, 17, '#fff', COLORS.grid);
-    label(c, gridLetter(i), x, originY - 28, 14, 'center');
+    label(c, gridName(i, xPositions.length), x, originY - 28, 14, 'center');
   });
   yPositions.forEach((y, i) => {
     drawLine(c, originX - 5, y, originX + 34, y, 1, COLORS.grid);
@@ -381,11 +431,17 @@ function ring(c: CanvasRenderingContext2D, r: Bounds, color = COLORS.grid): void
 function note(c: CanvasRenderingContext2D, textValue: string, x: number, y: number,
   toX: number, toY: number, size = 15): void {
   label(c, textValue, x, y, size);
+  if (sheetStyle()) { // the leader leaves from the end of the words nearest its target, never through them
+    const w = textWidth(c, textValue, size), up = toY < y ? -1 : 1;
+    const from = toX < x + 34 ? { x: x - 6, y } : toX > x + w ? { x: x + w + 6, y } : { x: toX, y: y + up * (size * 0.42 + 5) };
+    arrow(c, from.x, from.y, toX, toY, COLORS.dim, 7); return;
+  }
   arrow(c, x + Math.min(140, textValue.length * size * 0.4), y + 4, toX, toY, COLORS.dim, 7);
 }
 function legend(c: CanvasRenderingContext2D, x: number, y: number, title: string, entries: string[]): void {
   // Tag what this block draws so the CAD export puts it on the NV-LEGEND layer (no effect on the drawing).
   const rec = c as unknown as { legendDepth?: number };
+  if (VIEW) { onPage(c, () => legend(c, x, y, title, entries)); return; }
   if (typeof rec.legendDepth === 'number') rec.legendDepth++;
   try {
     label(c, title, x, y, 19, 'left', COLORS.green, true);
@@ -550,9 +606,9 @@ function drawPlot(k: Context): void {
   if (k.g.setbacks.rear > 0) drawDimensionChain(c, [b.y + b.h, p.y + p.h], p.x, -38, 'vertical', s);
   drawDimensionChain(c, [p.x, p.x + p.w], p.y, -67, 'horizontal', s);
   drawDimensionChain(c, [p.y, p.y + p.h], p.x, -74, 'vertical', s);
-  drawNorthArrow(c, p.x + p.w + 120, p.y + p.h - 70, k.req.facing);
+  if (!VIEW) drawNorthArrow(c, p.x + p.w + 120, p.y + p.h - 70, k.req.facing);
 }
-function grid(k: Context): void {
+function grid(k: Context, clear = 0): void {
   const c = k.c, b = k.g.building;
   for (const x of k.g.gridX) {
     const top = at(k, x, b.y - 400), bottom = at(k, x, b.y + b.h + 400);
@@ -564,13 +620,13 @@ function grid(k: Context): void {
   }
   const anchor = at(k, b.x, b.y);
   drawGridLabels(c, k.g.gridX.map(x => at(k, x, 0).x),
-    k.g.gridY.map(y => at(k, 0, y).y), anchor.x - 10, anchor.y - 10);
+    k.g.gridY.map(y => at(k, 0, y).y), anchor.x - 10 - clear, anchor.y - 10 - clear);
 }
-function gridDimensions(k: Context): void {
+function gridDimensions(k: Context, clear = 0): void {
   const b = box(k, k.g.building);
-  drawDimensionChain(k.c, k.g.gridX.map(x => at(k, x, 0).x), b.y + b.h, 48, 'horizontal', k.scale);
-  drawDimensionChain(k.c, k.g.gridY.map(y => at(k, 0, y).y), b.x + b.w, 48, 'vertical', k.scale);
-  drawDimensionChain(k.c, [b.x, b.x + b.w], b.y + b.h, 88, 'horizontal', k.scale);
+  drawDimensionChain(k.c, k.g.gridX.map(x => at(k, x, 0).x), b.y + b.h, (clear ? 26 : 48) + clear, 'horizontal', k.scale);
+  drawDimensionChain(k.c, k.g.gridY.map(y => at(k, 0, y).y), b.x + b.w, 48 + clear, 'vertical', k.scale);
+  drawDimensionChain(k.c, [b.x, b.x + b.w], b.y + b.h, (clear ? 60 : 88) + clear, 'horizontal', k.scale);
 }
 function footingSpec(k: Context, index: number): { w: number; d: number; depth: number; pcc: number } {
   const entries = structuralRows(k, 'foundations'); const f = entries[index] ?? entries[0] ?? {};
@@ -768,7 +824,7 @@ function openingTag(k: Context, o: OpeningPlacement): void {
   const [c0, c1] = openingBand(o), h = o.axis === 'horizontal', mid = (o.a + o.b) / 2;
   let across: number;
   if (o.source.type === 'door') { const roomMid = h ? o.room.y + o.room.d / 2 : o.room.x + o.room.w / 2; across = roomMid > (c0 + c1) / 2 ? c1 + 330 : c0 - 330; }
-  else if (o.face !== 'internal') across = INWARD[o.face] > 0 ? c0 - 330 : c1 + 330;
+  else if (o.face !== 'internal') { const d = sheetStyle() ? 21 / k.scale : 330; across = INWARD[o.face] > 0 ? c0 - d : c1 + d; }
   else across = c1 + 260;
   const along = o.source.type === 'door' ? mid + (o.b - o.a) * 0.18 : mid;
   const p = h ? at(k, along, across) : at(k, across, along);
@@ -783,6 +839,7 @@ function openingTag(k: Context, o: OpeningPlacement): void {
   const cands: Point[] = [p];
   for (const t of [18, -18, 34, -34]) cands.push({ x: p.x + along1.x * t, y: p.y + along1.y * t });
   for (const t of [20, -20]) for (const u of [0, 18, -18]) cands.push({ x: p.x + acrossDir.x * t + along1.x * u, y: p.y + acrossDir.y * t + along1.y * u });
+  if (sheetStyle()) for (const t of [30, -30, 44, -44, 60, -60]) for (const u of [0, 24, -24, 44, -44]) cands.push({ x: p.x + acrossDir.x * t + along1.x * u, y: p.y + acrossDir.y * t + along1.y * u });
   soft(32, 18, cands, draw);
 }
 /** Room label fitted inside the clear rectangle: NAME / clear size / area (/ FFL). Never crosses a wall. */
@@ -851,10 +908,10 @@ function dimMm(k: Context, pts: number[], axis: 'x' | 'y', fixedPx: number, offs
     if (i === 0) return;
     const d = v - p[i - 1]; parts.push(d);
     const mid = P((v + p[i - 1]) / 2, line), span = axis === 'x' ? at(k, v, 0).x - at(k, p[i - 1], 0).x : at(k, 0, v).y - at(k, 0, p[i - 1]).y;
-    const size = 11, txt = `${d}`;
+    const size = 11, txt = `${d}`, v2 = turned() ? -1 : 1;
     const off = span < txt.length * 6.5 + 4 ? (i % 2 ? -1 : 1) * 12 : 0; // stagger very short parts
-    if (axis === 'x') label(c, txt, mid.x, mid.y - 8 + (off < 0 ? -10 : 0), size, 'center', COLORS.text);
-    else { c.save(); c.translate(mid.x - 8 + (off < 0 ? -10 : 0), mid.y); c.rotate(-Math.PI / 2); label(c, txt, 0, 0, size, 'center', COLORS.text); c.restore(); }
+    if (axis === 'x') label(c, txt, mid.x, mid.y - v2 * (8 + (off < 0 ? 10 : 0)), size, 'center', COLORS.text);
+    else { c.save(); c.translate(mid.x - v2 * (8 + (off < 0 ? 10 : 0)), mid.y); c.rotate(-Math.PI / 2); label(c, txt, 0, 0, size, 'center', COLORS.text); c.restore(); }
   });
   if (AUDIT) {
     const sum = parts.reduce((s, v) => s + v, 0), total = p[p.length - 1] - p[0];
@@ -871,7 +928,7 @@ function gridBubbles(k: Context, outPx: number, sides: ('top' | 'bottom' | 'left
   k.g.gridX.forEach((_, i) => {
     const px = pxs[i], extra = sx[i] ? 2 * R + 4 : 0;
     dashed(c, { x: px, y: B.y - outPx - extra + R }, { x: px, y: B.y + B.h + (sides.includes('bottom') ? outPx + extra - R : 0) }, COLORS.grid, PEN.hair, [16, 4, 3, 4]);
-    for (const sd of sides.filter(s2 => s2 === 'top' || s2 === 'bottom')) { const py = sd === 'top' ? B.y - outPx - extra : B.y + B.h + outPx + extra; circle(c, px, py, R, '#fff', COLORS.wall, PEN.thin); label(c, gridLetter(i), px, py, 13, 'center', COLORS.text, true); }
+    for (const sd of sides.filter(s2 => s2 === 'top' || s2 === 'bottom')) { const py = sd === 'top' ? B.y - outPx - extra : B.y + B.h + outPx + extra; circle(c, px, py, R, '#fff', COLORS.wall, PEN.thin); label(c, gridName(i, pxs.length), px, py, 13, 'center', COLORS.text, true); }
   });
   const pys = k.g.gridY.map(y => at(k, 0, y).y), sy = stagger(pys);
   k.g.gridY.forEach((_, i) => {
@@ -889,22 +946,20 @@ function sectionMarker(k: Context, cutY: number, id = '1', ref = sheetNumber('se
   for (const p of [a, e]) {
     circle(c, p.x, p.y, 18, '#fff', COLORS.wall, PEN.medium);
     drawLine(c, p.x - 18, p.y, p.x + 18, p.y, PEN.thin);
-    label(c, id, p.x, p.y - 8, 12, 'center', COLORS.text, true);
-    label(c, ref, p.x, p.y + 8, 9, 'center', COLORS.text);
+    upright(c, p, (x, y) => { label(c, id, x, y - 8, 12, 'center', COLORS.text, true); label(c, ref, x, y + 8, 9, 'center', COLORS.text); });
     // looking towards the rear
     c.save(); c.fillStyle = COLORS.wall; c.beginPath(); c.moveTo(p.x - 9, p.y + 18); c.lineTo(p.x + 9, p.y + 18); c.lineTo(p.x, p.y + 32); c.fill(); c.restore();
   }
 }
 /** Vertical section marker (section 2–2, looking towards the right-hand side so the road is on the section's left). */
-function sectionMarkerV(k: Context, cutX: number, id: string, ref: string, outPx?: number): void {
+function sectionMarkerV(k: Context, cutX: number, id: string, ref: string, outPx?: number, rearPx = outPx): void {
   const c = k.c, b = k.g.building, off = outPx ?? 900 * k.scale;
-  const a = { x: at(k, cutX, b.y).x, y: at(k, cutX, b.y).y - off }, e = { x: a.x, y: at(k, cutX, b.y + b.h).y + off };
+  const a = { x: at(k, cutX, b.y).x, y: at(k, cutX, b.y).y - off }, e = { x: a.x, y: at(k, cutX, b.y + b.h).y + (rearPx ?? off) };
   c.save(); c.setLineDash([22, 5, 4, 5]); drawLine(c, a.x, a.y + 18, e.x, e.y - 18, PEN.medium, COLORS.wall); c.restore();
   for (const p of [a, e]) {
     circle(c, p.x, p.y, 18, '#fff', COLORS.wall, PEN.medium);
     drawLine(c, p.x - 18, p.y, p.x + 18, p.y, PEN.thin);
-    label(c, id, p.x, p.y - 8, 12, 'center', COLORS.text, true);
-    label(c, ref, p.x, p.y + 8, 9, 'center', COLORS.text);
+    upright(c, p, (x, y) => { label(c, id, x, y - 8, 12, 'center', COLORS.text, true); label(c, ref, x, y + 8, 9, 'center', COLORS.text); });
     c.save(); c.fillStyle = COLORS.wall; c.beginPath(); c.moveTo(p.x + 18, p.y - 9); c.lineTo(p.x + 18, p.y + 9); c.lineTo(p.x + 32, p.y); c.fill(); c.restore();
   }
 }
@@ -953,10 +1008,22 @@ function scaleText(k: Context): string {
   const u = [...new Set(k.views)];
   return u.length === 0 ? 'NTS' : u.length === 1 ? `1:${u[0]}` : 'AS SHOWN';
 }
+/** Studio plans: north, title and scale in one strip under the plan. */
+function planStrip(k: Context, title: string, den?: number): void {
+  const c = k.c, y = 1404, x = 92, R = 19, a = { North: Math.PI / 2, South: -Math.PI / 2, East: 0, West: Math.PI }[k.req.facing as string] ?? Math.PI / 2;
+  circle(c, x, y, R, '#fff', COLORS.wall, PEN.thin);
+  arrow(c, x - Math.cos(a) * 15, y - Math.sin(a) * 15, x + Math.cos(a) * 15, y + Math.sin(a) * 15, COLORS.green, 12);
+  label(c, 'N', x + Math.cos(a) * 30, y + Math.sin(a) * 30, 15, 'center', COLORS.green, true);
+  label(c, title, 150, y - 14, 19, 'left', COLORS.text, true);
+  const w = textWidth(c, title, 19, true);
+  drawLine(c, 150, y + 1, 150 + w, y + 1, PEN.medium);
+  if (den) { label(c, `SCALE 1:${den}`, 150, y + 18, 14, 'left', COLORS.dim); drawScaleBar(c, 820, y - 16, k.scale); }
+}
 function viewTitle(k: Context, title: string, x: number, y: number): void {
   const den = k.views[k.views.length - 1];
+  if (VIEW) { const plan = turned(); onPage(k.c, () => plan ? planStrip(k, title, den) : viewTitle(k, title, x, y)); return; }
   label(k.c, title, x, y, 17, 'left', COLORS.text, true);
-  const w = title.length * 9.5;
+  const w = sheetStyle() ? textWidth(k.c, title, 17, true) : title.length * 9.5;
   drawLine(k.c, x, y + 13, x + w, y + 13, PEN.medium); drawLine(k.c, x, y + 17, x + w, y + 17, PEN.hair);
   if (den) label(k.c, `SCALE 1:${den}`, x, y + 32, 12, 'left', COLORS.dim);
 }
@@ -1017,7 +1084,7 @@ function stairPlanSymbol(k: Context, r: ModelRoom): void {
 }
 /** Plan sheet frame: largest preferred scale that leaves room for the dimension tiers (more on the front/left). */
 function planFrame(k: Context): void {
-  const b = k.g.building, T = 236, L = 236, R = 140, Bm = 140, X0 = 60, Y0 = 106, W = 1340, Hh = 1150;
+  const b = k.g.building, T = sheetStyle() ? 218 : 236, L = 236, R = 140, Bm = sheetStyle() ? 172 : 140, X0 = 60, Y0 = 106, { w: W, h: Hh } = planArea({ x: 0, y: 0, w: 1340, h: 1150 });
   const den = STD_SCALES.find(d => b.w * PX_PER_PAPER_MM / d + L + R <= W && b.h * PX_PER_PAPER_MM / d + T + Bm <= Hh) ?? 500;
   const s2 = PX_PER_PAPER_MM / den;
   const sx = (W - (b.w * s2 + L + R)) / 2, sy = (Hh - (b.h * s2 + T + Bm)) / 2;
@@ -1025,6 +1092,7 @@ function planFrame(k: Context): void {
   k.scale = s2; k.views.push(den);
 }
 function northAndScale(k: Context, x: number, y: number): void {
+  if (VIEW) return; // in the strip under the plan
   drawNorthArrow(k.c, x + 40, y, k.req.facing);
   drawScaleBar(k.c, x + 110, y - 6, k.scale);
 }
@@ -1037,7 +1105,7 @@ function workingPlan(k: Context): void {
   for (const o of ops) planOpening(c, k, o);
   drawColumns(k);
   const ffl = k.level === 0 ? 'FFL +0.450' : `FFL +${(0.45 + 3 * k.level).toFixed(3)}`;
-  for (const r of selected(k)) { if (r.source.type === 'staircase') { stairPlanSymbol(k, r); continue; } roomLabel(k, r, { area: true, ffl }); }
+  for (const r of selected(k)) { if (r.source.type === 'staircase') { stairPlanSymbol(k, r); continue; } roomLabel(k, r, { area: true, ffl: sheetStyle() && r.w * r.d < 2.5e6 ? undefined : ffl }); }
   for (const o of ops) openingTag(k, o);
   const out = planDimensions(k, true);
   // grid-to-grid string beyond the overall, then bubbles
@@ -1046,9 +1114,11 @@ function workingPlan(k: Context): void {
   dimMm(k, k.g.gridY, 'y', B.x, -(out + 34), `grid 1–${k.g.gridY.length}`);
   gridBubbles(k, out + 66, ['top', 'left']);
   sectionMarker(k, sectionCutY(k), '1', sheetNumber('section_aa', 0), out + 40);
-  sectionMarkerV(k, sectionCutX(k), '2', sheetNumber('section_bb', 0), out + 112);  // beyond the grid bubbles
-  { const t = 'FRONT / ROAD SIDE', w = textWidth(c, t, 12, true), cx = at(k, sectionCutX(k), 0).x;
-    soft(w, 14, [0.5, 0.2, 0.8].map(f => ({ x: B.x + B.w * f, y: B.y - out - 100 })).filter(p => Math.abs(p.x - cx) > w / 2 + 24).concat([{ x: B.x + B.w / 2, y: B.y - out - 100 }]), (x, y) => label(c, t, x, y, 12, 'center', COLORS.dim, true)); }
+  const cx2 = sectionCutX(k), clear = k.g.gridX.every(x => Math.abs(x - cx2) * k.scale > 38);
+  if (sheetStyle()) sectionMarkerV(k, cx2, '2', sheetNumber('section_bb', 0), out + (clear ? 66 : 98), out + 28); // in the bubble row where there is room
+  else sectionMarkerV(k, cx2, '2', sheetNumber('section_bb', 0), out + 112);  // beyond the grid bubbles
+  { const away = sheetStyle() ? 66 : 100, t = 'FRONT / ROAD SIDE', w = textWidth(c, t, 12, true), cx = at(k, sectionCutX(k), 0).x;
+    soft(w, 14, (sheetStyle() ? [0.5, 0.25, 0.75, 0.35, 0.65, 0.12, 0.88] : [0.5, 0.2, 0.8]).map(f => ({ x: B.x + B.w * f, y: B.y - out - away })).filter(p => Math.abs(p.x - cx) > w / 2 + 24).concat([{ x: B.x + B.w / 2, y: B.y - out - away }]), (x, y) => label(c, t, x, y, 12, 'center', COLORS.dim, true)); }
   viewTitle(k, `${floorName(k)} WORKING PLAN`, 80, 140);
   // room area schedule
   const rooms = selected(k).filter(r => !isNiche(r.source));
@@ -1145,9 +1215,18 @@ function foundationBasis(k: Context, width = 58): string[] {
   return [...wrap(sval(sys, 'reason', 'Isolated pads under each column.')), ...(sval(sys, 'soilNote', '') ? wrap('CAUTION: ' + sval(sys, 'soilNote', '')) : [])];
 }
 
+/** The building with its pads and their working space: the plot itself is on the site plan. */
+function foundationBounds(k: Context): Bounds {
+  const b = k.g.building, all = [b, ...padsMm(k).map(p => ({ x: p.x - 300, y: p.y - 300, w: p.w + 600, h: p.d + 600 }))];
+  const x = Math.min(...all.map(p => p.x)), y = Math.min(...all.map(p => p.y));
+  return { x, y, w: Math.max(...all.map(p => p.x + p.w)) - x, h: Math.max(...all.map(p => p.y + p.h)) - y };
+}
+/** How far the pads stand out beyond the building, in sheet pixels (0 on the homeowner's sheets, which show the plot). */
+function padClear(k: Context): number { const b = k.g.building, f = foundationBounds(k); return sheetStyle() ? Math.max(1, b.x - f.x, b.y - f.y, f.x + f.w - b.x - b.w, f.y + f.h - b.y - b.h) * k.scale : 0; }
 function excavation(k: Context): void {
-  setFrame(k, k.g.footprint, { x: 115, y: 130, w: 1400, h: 1000 }, 90);
-  drawPlot(k); grid(k);
+  if (sheetStyle()) setFrame(k, foundationBounds(k), { ...PLAN_AREA, h: PLAN_AREA.h - 34 }, 84); else { setFrame(k, k.g.footprint, { x: 115, y: 130, w: 1400, h: 1000 }, 90); drawPlot(k); }
+  const clear = padClear(k);
+  if (!clear) grid(k);
   const c = k.c;
   const trenches: Bounds[] = [];
   const pads = padsMm(k), raft = foundationType(k) === 'raft';
@@ -1176,19 +1255,21 @@ function excavation(k: Context): void {
     }
     dashed(c, p, q, '#956f4f', 0.7, [12, 3, 2, 3]);
   }
-  gridDimensions(k);
+  if (clear) grid(k, clear);
+  gridDimensions(k, clear);
   const example = raft ? undefined : trenches[0];
   if (example) {
     const p = box(k, example);
     drawDimensionChain(c, [p.x, p.x + p.w], p.y, -18, 'horizontal', k.scale);
     drawDimensionChain(c, [p.y, p.y + p.h], p.x, -18, 'vertical', k.scale);
   }
-  const bm = at(k, k.g.footprint.x, k.g.footprint.y + k.g.footprint.h);
-  circle(c, bm.x, bm.y, 7, COLORS.green, COLORS.green);
-  { const t = 'BM ±0.000 (VERIFY SURVEY DATUM)', w = textWidth(c, t, 14); soft(w, 16, ringCands(bm.x + 13 + w / 2, bm.y + 24, 0.6 * w, 22, 2), (x, y) => label(c, t, x, y, 14, 'center')); }
+  const bm = at(k, k.g.footprint.x, k.g.footprint.y + k.g.footprint.h), sx0 = sheetStyle() ? 1420 : 1600;
+  if (!sheetStyle()) circle(c, bm.x, bm.y, 7, COLORS.green, COLORS.green);
+  if (!sheetStyle()) { const t = 'BM ±0.000 (VERIFY SURVEY DATUM)', w = textWidth(c, t, 14); soft(w, 16, ringCands(bm.x + 13 + w / 2, bm.y + 24, 0.6 * w, 22, 2), (x, y) => label(c, t, x, y, 14, 'center')); }
   const p0 = pads.find(p => p.type === (raft ? 'raft' : 'isolated')) ?? pads[0];
   const f = { w: p0?.w ?? 1200, d: p0?.d ?? 1200, depth: p0?.depth ?? 450, pcc: p0?.pcc ?? 150 };
-  legend(c, 1600, 250, 'EXCAVATION NOTES', [
+  legend(c, sx0, sheetStyle() ? 150 : 250, 'EXCAVATION NOTES', [
+    ...(sheetStyle() ? [`Set out from the plot: see ${sheetNumber('site_plan', 0)}. Site bench mark ±0.000 to be verified.`] : []),
     `Foundation: ${foundationName(foundationType(k)).toLowerCase()} (${pads.length}).`,
     raft ? `Raft pit: ${round(f.w + 600)} × ${round(f.d + 600)} mm` : `Typical pad ${p0?.mark ?? 'F1'}: ${round(f.w)} × ${round(f.d)} mm`,
     `Working space: 300 mm each side`,
@@ -1198,9 +1279,10 @@ function excavation(k: Context): void {
     'Founding level / shoring subject to geotechnical report.',
     ...(sval(foundationSys(k), 'soilNote', '') ? ['SOIL: see caution on ' + sheetNumber('column_layout', 0) + '.'] : []),
   ]);
+  onPage(c, () => {
   // Typical trench cross-section below the note panel. Both footing and
   // working-space dimensions are the very same values shown in the plan.
-  const sx = 1680, sy = 760, cs = Math.min(0.21, 265 / Math.max(f.w + 600, 1400));
+  const sx = sheetStyle() ? 1500 : 1680, sy = sheetStyle() ? 680 : 760, cs = Math.min(0.21, 265 / Math.max(f.w + 600, 1400));
   const pitW = (f.w + 600) * cs, footingW = f.w * cs;
   const groundY = sy - 105;
   drawLine(c, sx - 45, groundY, sx + pitW + 45, groundY, 1.2);
@@ -1216,7 +1298,8 @@ function excavation(k: Context): void {
   label(c, 'TYPICAL EXCAVATION SECTION', sx, groundY - 51, 16,
     'left', COLORS.green, true);
   label(c, 'PIT DEPTH SUBJECT TO SBC / SOIL PROFILE', sx - 25, groundY + 309, 13);
-  drawScaleBar(c, 180, 1160, k.scale);
+  });
+  if (VIEW) viewTitle(k, 'EXCAVATION PLAN', 0, 0); else drawScaleBar(c, 180, 1160, k.scale);
 }
 
 /* 2. Foundation / column layout. */
@@ -1259,13 +1342,15 @@ function foundationSchedule(k: Context, x: number, y: number): void {
     y + 61 + shown.length * 23, 12, 'left', COLORS.dim);
 }
 function columnLayout(k: Context): void {
-  setFrame(k, k.g.footprint, { x: 90, y: 140, w: 1180, h: 960 }, 95);
-  drawPlot(k); grid(k);
+  if (sheetStyle()) setFrame(k, foundationBounds(k), { ...PLAN_AREA, h: PLAN_AREA.h - 34 }, 84); else { setFrame(k, k.g.footprint, { x: 90, y: 140, w: 1180, h: 960 }, 95); drawPlot(k); }
+  const clear = padClear(k);
+  if (!clear) grid(k);
   const c = k.c, pads = padsMm(k), t = foundationType(k);
   for (const seg of gridSegments(k.g)) {
     const a = at(k, seg.a.x, seg.a.y), b = at(k, seg.b.x, seg.b.y);
     drawDoubleLineWall(c, a.x, a.y, b.x, b.y, Math.max(3, 230 * k.scale), 1.3);
   }
+  if (clear) grid(k, clear);
   for (const pad of pads) {
     const f = box(k, { x: pad.x, y: pad.y, w: pad.w, h: pad.d });
     if (pad.type === 'raft') drawRect(c, f.x, f.y, f.w, f.h, { fill: 'rgba(200,205,200,0.18)', stroke: COLORS.wall, weight: 1.6, dash: [10, 5] });
@@ -1280,7 +1365,7 @@ function columnLayout(k: Context): void {
     if (col.mark) { const w = textWidth(c, col.mark, 10); soft(w, 12, ringCands(p.x + 10 + w / 2, p.y + 12, 14, 12, 2), (x, y) => label(c, col.mark!, x, y, 10, 'center', COLORS.dim)); }
   }
   // the plot boundary and its dimension strings sit outside the building here: the marker goes beyond them
-  gridDimensions(k); sectionMarker(k, sectionCutY(k), '1', sheetNumber('section_aa', 0), (k.g.building.x - k.g.footprint.x) * k.scale + 130);
+  gridDimensions(k, clear); sectionMarker(k, sectionCutY(k), '1', sheetNumber('section_aa', 0), sheetStyle() ? clear + 100 : (k.g.building.x - k.g.footprint.x) * k.scale + 130);
   // schedule: one row per distinct pad (identical isolated pads grouped)
   const groups = new Map<string, PadMm[]>();
   for (const p of pads) { const key = p.type === 'isolated' ? `${round(p.w)}|${round(p.d)}|${round(p.depth)}|${p.bar}|${p.sp}` : p.mark; groups.set(key, [...(groups.get(key) ?? []), p]); }
@@ -1292,8 +1377,8 @@ function columnLayout(k: Context): void {
     `${round(p.w)}×${round(p.d)}×${round(p.depth)}`,
     `Ø${p.bar}@${p.sp} ${p.topMesh ? 'T&B' : 'B'}`,
     `${ps.length}`]; });
-  const y = table(c, 1300, 140, [{ h: 'MARK', w: 70 }, { h: 'TYPE', w: 72 }, { h: 'COLUMNS', w: 150 }, { h: 'L×B×D mm', w: 120 }, { h: 'MESH', w: 92 }, { h: 'NOS', w: 40 }], rowsOut, 'FOUNDATION SCHEDULE');
-  legend(c, 1300, y + 36, foundationName(t), [
+  const y = table(c, sheetStyle() ? 1420 : 1300, 140, [{ h: 'MARK', w: 70 }, { h: 'TYPE', w: 72 }, { h: 'COLUMNS', w: 150 }, { h: 'L×B×D mm', w: 120 }, { h: 'MESH', w: 92 }, { h: 'NOS', w: 40 }], rowsOut, 'FOUNDATION SCHEDULE');
+  legend(c, sheetStyle() ? 1420 : 1300, y + 36, foundationName(t), [
     ...foundationBasis(k, 62),
     `PCC ${round(pads[0]?.pcc ?? 150)} mm under ${t === 'raft' ? 'the raft' : 'all pads'}; cover 50 mm.`,
     `Founding ${fmtLvl(-ASSUMED_FOUNDING_DEPTH_M * 1000)} (ASSUMED — soil test).`,
@@ -1421,7 +1506,7 @@ function beamScheduleRows(k: Context): string[][] {
   ]);
 }
 function beamSlab(k: Context): void {
-  setFrame(k, k.g.building, { x: 80, y: 140, w: 1170, h: 960 }, 95);
+  setFrame(k, k.g.building, planArea({ x: 80, y: 140, w: 1170, h: 960 }), 95);
   const c = k.c;
   drawPlanRooms(k, true, false, false); // structural plan: slab marks only, room names are on the A-sheets
   grid(k);
@@ -1467,11 +1552,11 @@ function beamSlab(k: Context): void {
   }
   gridDimensions(k); drawSectionMark(k);
   const rows = beamScheduleRows(k);
-  let y = table(c, 1290, 140, [{ h: 'MARK', w: 58 }, { h: 'b × D', w: 74 }, { h: 'BOTTOM', w: 70 }, { h: 'TOP CONT.', w: 76 }, { h: 'EXTRA TOP', w: 76 }, { h: 'STIRRUPS', w: 108 }, { h: 'NOS', w: 40 }],
+  let y = table(c, sheetStyle() ? 1420 : 1290, 140, [{ h: 'MARK', w: 58 }, { h: 'b × D', w: 74 }, { h: 'BOTTOM', w: 70 }, { h: 'TOP CONT.', w: 76 }, { h: 'EXTRA TOP', w: 76 }, { h: 'STIRRUPS', w: 108 }, { h: 'NOS', w: 40 }],
     rows.length ? rows : [['—', 'Beams designed by engineer', '', '', '', '', '']], 'BEAM SCHEDULE');
   const slabs = structuralRows(k, 'slabs'), thk = slabs.map(s => nval(s, 'thicknessMm', 150));
   const slab = firstSlab(k);
-  legend(c, 1290, y + 36, 'NOTES', [
+  legend(c, sheetStyle() ? 1420 : 1290, y + 36, 'NOTES', [
     `Marks: ${k.g.floors > 1 ? 'FB = first-floor slab beam, ' : ''}RB = roof beam${k.g.floors > 1 ? '; label FBn/RBn at one position' : ''}.`,
     'EXTRA TOP: over each support, 0.3L into each span + Ld.',
     'Stirrups: near-support spacing over L/4 each end / mid-span.',
@@ -1553,7 +1638,7 @@ function columnDetail(k: Context): void {
   drawDimensionChain(c, [bx0, bx0 + ext, bx0 + L - ext, bx0 + L], by0, -30, 'horizontal', s);
   drawDimensionChain(c, [bx0, bx0 + L / 4, bx0 + L * 3 / 4, bx0 + L], by0 + H, 34, 'horizontal', s);
   drawDimensionChain(c, [by0, by0 + H], bx0 + L + colW, 24, 'vertical', s);
-  label(c, 'EXTRA TOP 0.3L', bx0 + ext / 2, by0 - 66, 10, 'center', '#1f5f99', true);
+  label(c, 'EXTRA TOP 0.3L', bx0 + ext / 2 + (sheetStyle() ? 60 : 0), by0 - 66, 10, 'center', '#1f5f99', true);
   label(c, 'STIRRUP ZONES L/4 – L/2 – L/4', bx0 + L / 2, by0 + H + 66, 10, 'center', COLORS.dim, true);
   // cross-sections at 1:10: at support (top = hangers + extra) and at mid-span (top = hangers)
   const bars = (t: string) => { const m = /^(\d+)-(\d+)mm$/.exec(t); return m ? { n: Number(m[1]), d: Number(m[2]) } : null; };
@@ -1704,6 +1789,7 @@ function intervalCuts(rooms: ModelRoom[], building: Bounds): number[] {
   return unique([building.x, ...rooms.flatMap(r => [r.x, r.x + r.w]), building.x + building.w]);
 }
 function levelMark(c: CanvasRenderingContext2D, x: number, y: number, textValue: string): void {
+  if (VIEW) { onPage(c, () => levelMark(c, x, y, textValue)); return; }
   // ▽ level symbol on the line, value written above the line (never struck through)
   drawLine(c, x - 34, y, x + 200, y, PEN.hair, COLORS.dim);
   c.save(); c.fillStyle = COLORS.wall; c.beginPath(); c.moveTo(x - 8, y); c.lineTo(x - 16, y - 12); c.lineTo(x, y - 12); c.closePath(); c.fill(); c.restore();
@@ -1726,7 +1812,7 @@ function sectionAA(k: Context): void {
   const st0 = stairRooms[0], pitched = isPitched(k);
   const roofZ = PL + floors * H, mumtyZ = roofZ + STAIR_HEAD_ROOM_MM;
   const top = Math.max(st0 && !pitched ? mumtyZ + 150 : 0, roofZ + roofRiseMm(k)) + 400, bottom = -FD - found.pcc - 500;
-  setFrame(k, { x: b.x - 600, y: bottom, w: b.w + 1200, h: top - bottom }, { x: 110, y: 120, w: 1220, h: 1120 }, 60);
+  setFrame(k, { x: b.x - 600, y: bottom, w: b.w + 1200, h: top - bottom }, sheetStyle() ? { x: 90, y: 106, w: 1170, h: 1334 } : { x: 110, y: 120, w: 1220, h: 1120 }, sheetStyle() ? 45 : 60);
   const project = (x: number, z: number): Point => at(k, x, top - z + bottom);
   const s = k.scale, wallE = WALL_EXTERNAL_MM * s;
   const left = project(b.x, 0).x, right = project(b.x + b.w, 0).x, ngl = project(b.x, 0).y, botY = project(0, bottom).y;
@@ -1760,7 +1846,7 @@ function sectionAA(k: Context): void {
   const plinthY = project(0, PL).y;
   hatchBox(c, { x: left, y: plinthY, w: right - left, h: Math.max(3, positive(firstBeam(k).depthMm, 400) * s * 0.75) }, COLORS.concrete, 45, 10, PEN.medium);
   drawLine(c, left, plinthY - 2, right, plinthY - 2, PEN.medium, COLORS.green);
-  label(c, 'DPC', left - 12, plinthY - 8, 11, 'right', COLORS.green, true);
+  onPage(c, () => label(c, 'DPC', left - 12, plinthY - 8, 11, 'right', COLORS.green, true));
   const beamD = positive(firstBeam(k).depthMm, 400);
   for (let story = 0; story < floors; story++) {
     const baseZ = PL + story * H, topZ = baseZ + H, slab = storyThickness(k, story);
@@ -1831,11 +1917,11 @@ function sectionAA(k: Context): void {
     levelMark(c, right + 70, my - 150 * s, `TOP OF HEAD ROOM ${fmtLvl(mumtyZ + 150)}`);
   }
   levelMark(c, right + 70, ngl, 'NGL ±0.000');
-  levelMark(c, right + 70, project(0, -FD).y, `FOUNDING LEVEL ${fmtLvl(-FD)} (ASSUMED — VERIFY BY SOIL REPORT)`);
+  levelMark(c, right + 70, project(0, -FD).y, sheetStyle() ? `FOUNDING ${fmtLvl(-FD)} (ASSUMED)` : `FOUNDING LEVEL ${fmtLvl(-FD)} (ASSUMED — VERIFY BY SOIL REPORT)`);
   // vertical dimension string on the left, horizontal string below ground
   const vz = [-FD, 0, ...Array.from({ length: floors + 1 }, (_, i) => PL + i * H), ...(pitched ? [] : [roofZ + PARAPET_HEIGHT_MM])];
   const ys = vz.map(z => project(0, z).y);
-  drawDimensionChain(c, ys, left - 40, -50, 'vertical', s);
+  onPage(c, () => drawDimensionChain(c, ys, left - 40, -50, 'vertical', s));
   const outer = unique([b.x, ...sectionRooms(k, 0, cutY).flatMap(r => [r.x, r.x + r.w]), b.x + b.w]);
   dimMm(k, outer, 'x', botY - 40, -0.0001, 'section widths');
   viewTitle(k, 'SECTION 1–1 (THROUGH STAIR)', 130, 150);
@@ -1857,7 +1943,7 @@ function sectionBB(k: Context): void {
   const roofZ = PL + floors * H, pitched = isPitched(k);
   const stTop = pitched ? undefined : (k.g.rooms[floors - 1] ?? []).find(r => r.source.type === 'staircase' && cutX >= r.x && cutX <= r.x + r.w);
   const top = Math.max(stTop ? roofZ + STAIR_HEAD_ROOM_MM + 150 : 0, roofZ + roofRiseMm(k)) + 400, bottom = -FD - 150 - 500;
-  setFrame(k, { x: b.y - 600, y: bottom, w: b.h + 1200, h: top - bottom }, { x: 110, y: 120, w: 1220, h: 1120 }, 60);
+  setFrame(k, { x: b.y - 600, y: bottom, w: b.h + 1200, h: top - bottom }, sheetStyle() ? { x: 90, y: 106, w: 1170, h: 1334 } : { x: 110, y: 120, w: 1220, h: 1120 }, sheetStyle() ? 45 : 60);
   const project = (u: number, z: number): Point => at(k, u, top - z + bottom);
   const s = k.scale, wallE = WALL_EXTERNAL_MM * s;
   const left = project(b.y, 0).x, right = project(b.y + b.h, 0).x, ngl = project(0, 0).y, botY = project(0, bottom).y;
@@ -1875,7 +1961,7 @@ function sectionBB(k: Context): void {
   const plinthY = project(0, PL).y, beamD = positive(firstBeam(k).depthMm, 400);
   hatchBox(c, { x: left, y: plinthY, w: right - left, h: Math.max(3, 300 * s) }, COLORS.concrete, 45, 10, PEN.medium);
   drawLine(c, left, plinthY - 2, right, plinthY - 2, PEN.medium, COLORS.green);
-  label(c, 'DPC', left - 12, plinthY - 8, 11, 'right', COLORS.green, true);
+  onPage(c, () => label(c, 'DPC', left - 12, plinthY - 8, 11, 'right', COLORS.green, true));
   for (let story = 0; story < floors; story++) {
     const baseZ = PL + story * H, slab = storyThickness(k, story);
     const baseY = project(0, baseZ).y, roofY = project(0, baseZ + H).y, wallTop = roofY + slab * s;
@@ -1927,7 +2013,7 @@ function sectionBB(k: Context): void {
   label(c, 'ROAD SIDE', left, botY + 66, 11, 'left', COLORS.dim, true); label(c, 'REAR', right, botY + 66, 11, 'right', COLORS.dim, true);
   viewTitle(k, 'SECTION 2–2 (FRONT TO REAR)', 130, 150);
   legend(c, 1660, 330, 'SECTION NOTES', [
-    `Cut shown on ${sheetNumber('working_plan', 0)}${k.g.floors > 1 ? '/' + sheetNumber('working_plan', 1) : ''}; looking right.`,
+    `Cut shown on ${sheetNumber('working_plan', 0)}${k.g.floors > 1 ? '/' + sheetNumber('working_plan', 1) : ''}${sheetStyle() ? ', seen as arrows point' : '; looking right'}.`,
     `Floor-to-floor ${H}; plinth ${PL}; parapet ${PARAPET_HEIGHT_MM} mm.`,
     `Foundation: ${foundationName(foundationType(k)).toLowerCase()}.`,
     'Lintels 150 mm over every opening cut.',
@@ -1938,7 +2024,7 @@ function sectionBB(k: Context): void {
 /* G-001: Cover sheet — project data, drawing register, general notes, codes and abbreviations. */
 function coverSheet(k: Context): void {
   const c = k.c, L = k.layout, g = k.g, req = k.req;
-  label(c, `PROPOSED ${g.floors > 1 ? 'G+1' : 'GROUND FLOOR'} RESIDENCE`, 80, 150, 30, 'left', COLORS.text, true);
+  label(c, `PROPOSED ${g.floors > 1 ? 'G+1' : 'GROUND FLOOR'} ${sheetStyle() && isOfficeLayout(k.layout) ? 'OFFICE' : 'RESIDENCE'}`, 80, 150, 30, 'left', COLORS.text, true);
   label(c, `${req.city}, ${req.state}  •  Plot ${req.plotWidthFt} × ${req.plotDepthFt} ft  •  Road facing ${req.facing}`, 80, 186, 16, 'left', COLORS.dim);
   { let nm = L.name ?? ''; while (nm.length > 8 && textWidth(c, nm, 14) > 600) nm = nm.slice(0, -2).trimEnd() + '…'; label(c, nm.replace(/……$/, '…'), 80, 212, 14, 'left', COLORS.dim); }
   const beds = L.floors.flatMap(f => f.rooms).filter(r => r.type === 'bedroom' || r.type === 'master_bedroom').length;
@@ -1994,6 +2080,9 @@ function wetAreas(k: Context): void {
     k.views.push(den); k.level = (f > 0 ? 1 : 0) as Level;
     k.frame = { x: bx.x + (bx.w - geo.w * s) / 2, y: bx.y + 40, s, width: geo.x, height: geo.y }; k.scale = s;
     const clip = box(k, geo);
+    const setOut: number[] = [];
+    let svc = 'rear' as Side, tEnd = 0 as 0 | 1;
+    const drawView = () => {
     c.save(); c.beginPath(); c.rect(clip.x, clip.y, clip.w, clip.h); c.clip();
     drawPlanWalls(k, 'solid');
     for (const o of k.g.openings.filter(v => v.floor === k.level && (v.room === r || Math.abs(v.fixed - r.x) < 5 || Math.abs(v.fixed - r.x - r.w) < 5 || Math.abs(v.fixed - r.y) < 5 || Math.abs(v.fixed - r.y - r.d) < 5))) planOpening(c, k, o);
@@ -2004,8 +2093,6 @@ function wetAreas(k: Context): void {
       const q0 = hz ? { x: pt.x - w / 2, y: side === 'front' ? pt.y : pt.y - d, w, h: d } : { x: side === 'left' ? pt.x : pt.x - d, y: pt.y - w / 2, w: d, h: w };
       draw(box(k, q0));
     };
-    const setOut: number[] = [];
-    let svc: Side = 'rear', tEnd: 0 | 1 = 0;
     const officeWCs = r.source.type === 'toilet' ? Number(/\((\d+) WC/.exec(r.source.name)?.[1] ?? 0) : 0;
     if (officeWCs > 0) {
       // office toilet block: WC cubicles on the service wall, wash counter opposite
@@ -2030,7 +2117,8 @@ function wetAreas(k: Context): void {
       const wallPt = (mm: number) => onSide(r, svc, tAt(mm), svc === 'front' || svc === 'left' ? 115 : 115);
       const sh = onSide(r, svc, tAt(450), 450), shB = box(k, { x: sh.x - 450, y: sh.y - 450, w: 900, h: 900 });
       c.save(); c.setLineDash([6, 4]); drawRect(c, shB.x, shB.y, shB.w, shB.h, { stroke: SVC.water, weight: 1.2 }); c.restore();
-      label(c, 'SHOWER 900×900', shB.x + shB.w / 2, shB.y + shB.h / 2 + 16, 10, 'center', SVC.water, true);
+      if (sheetStyle()) upright(c, { x: shB.x + shB.w / 2, y: shB.y + shB.h / 2 }, (x, y) => { label(c, 'SHOWER', x, y + 20, 9, 'center', SVC.water, true); label(c, '900×900', x, y + 32, 9, 'center', SVC.water); });
+      else label(c, 'SHOWER 900×900', shB.x + shB.w / 2, shB.y + shB.h / 2 + 16, 10, 'center', SVC.water, true);
       const ft = P(onSide(r, svc, tAt(450), 950).x, onSide(r, svc, tAt(450), 950).y); circle(c, ft.x, ft.y, Math.max(4, 50 * s), '#fff', SVC.drain, 1.4); label(c, 'FT', ft.x + 12, ft.y, 9, 'left', SVC.drain, true);
       fx(wallPt(1250), 380, 600, q => { drawRect(c, q.x, q.y, q.w, q.h, { stroke: COLORS.wall, weight: 1.2, fill: '#fff' }); c.save(); c.beginPath(); c.ellipse(q.x + q.w / 2, q.y + q.h / 2, q.w / 2 - 3, q.h / 2 - 3, 0, 0, Math.PI * 2); c.strokeStyle = COLORS.wall; c.lineWidth = 1; c.stroke(); c.restore(); label(c, 'EWC', q.x + q.w / 2, q.y + q.h / 2, 10, 'center', COLORS.text, true); }, svc);
       const hf = P(onSide(r, svc, tAt(1650), 130).x, onSide(r, svc, tAt(1650), 130).y); circle(c, hf.x, hf.y, 4, SVC.water, SVC.water); label(c, 'HF', hf.x + 8, hf.y, 9, 'left', SVC.water);
@@ -2054,9 +2142,11 @@ function wetAreas(k: Context): void {
     const cr = clearRect(k, r);
     dimMm(k, [cr.x, cr.x + cr.w], 'x', box(k, cr).y + box(k, cr).h, 0.0001 + 28, 'clear');
     dimMm(k, [cr.y, cr.y + cr.h], 'y', box(k, cr).x + box(k, cr).w, 0.0001 + 28, 'clear');
+    };
+    if (sheetStyle()) withView(c, { cx: clip.x + clip.w / 2, cy: clip.y + clip.h / 2, mirror: false }, drawView); else drawView();
     label(c, `${r.source.name.toUpperCase()} — ${f === 0 ? 'GF' : 'FF'}`, bx.x, bx.y, 15, 'left', COLORS.green, true);
     label(c, `ENLARGED PLAN  SCALE 1:${den}`, bx.x, bx.y + 18, 11, 'left', COLORS.dim);
-    if (setOut.length) label(c, `Set-out from ${tEnd === 0 ? 'the start' : 'the end'} of the ${svc} wall: SH ${setOut[0]}, WC ${setOut[1]}, HF ${setOut[2]}${setOut[3] ? `, WB ${setOut[3]}` : ''} mm (centres)`, bx.x, bx.y + bx.h - 6, 10, 'left', COLORS.dim);
+    if (setOut.length) label(c, `${sheetStyle() ? 'Set-out from the shower end of the fixture wall' : `Set-out from ${tEnd === 0 ? 'the start' : 'the end'} of the ${svc} wall`}: SH ${setOut[0]}, WC ${setOut[1]}, HF ${setOut[2]}${setOut[3] ? `, WB ${setOut[3]}` : ''} mm (centres)`, bx.x, bx.y + bx.h - 6, 10, 'left', COLORS.dim);
   });
   k.level = keepLevel;
   // toilet service-wall elevation at 1:25
@@ -2325,7 +2415,7 @@ function elevationView(k: Context, side: ElevSide, target: Bounds, title: string
       }
       const m = marks.get(o);
       const tagY = archRise > 0 ? y + 12 : o.source.type === 'door' ? y - 12 : project(0, z + sill + h + 250).y - 12;
-      if (m) label(c, m, x + w / 2, tagY, 11, 'center', COLORS.text, true);
+      if (m) label(c, m, x + w / 2, sheetStyle() && tagY - 6 < topY + slab * s ? y + ht + 13 : tagY, 11, 'center', COLORS.text, true);
     }
   }
   // stair head room and overhead tank(s) above the terrace (same as the section and the 3D model)
@@ -2363,7 +2453,7 @@ function elevationView(k: Context, side: ElevSide, target: Bounds, title: string
 }
 function frontElevation(k: Context): void {
   const c = k.c, b = k.g.building;
-  elevationView(k, 'front', { x: 135, y: 130, w: 1540, h: 960 }, 'FRONT ELEVATION (AS SEEN FROM THE ROAD)');
+  elevationView(k, 'front', sheetStyle() ? { x: 80, y: 124, w: 1300, h: 1290 } : { x: 135, y: 130, w: 1540, h: 960 }, 'FRONT ELEVATION (AS SEEN FROM THE ROAD)');
   legend(c, 1715, 285, 'ELEVATION KEY', [
     `Building width ${round(b.w)} mm`,
     `Front setback ${round(k.g.setbacks.front)} mm`,
@@ -2401,11 +2491,11 @@ function sideElevations(k: Context): void {
   let x = 70;
   const views: [ElevSide, string, number][] = [['left', 'LEFT SIDE ELEVATION', b.h], ['rear', 'REAR ELEVATION', b.w], ['right', 'RIGHT SIDE ELEVATION', b.h]];
   views.forEach(([side, title, len], i) => {
-    elevationView(k, side, { x, y: top, w: len * s0 + 600, h }, title, den, i === views.length - 1);
+    elevationView(k, side, { x, y: top, w: len * s0 + 600, h }, sheetStyle() ? `${compass(k, side).toUpperCase()} ELEVATION${side === 'rear' ? ' (REAR)' : ''}` : title, den, i === views.length - 1);
     x += (len + GAP) * s0;
   });
   legend(c, 90, 1070, 'ELEVATION NOTES', [
-    'Each view is drawn as seen from outside that side; left/right as seen from the road.',
+    sheetStyle() ? 'Each view is drawn as seen from outside that side.' : 'Each view is drawn as seen from outside that side; left/right as seen from the road.',
     `Plinth +${PLINTH_HEIGHT_MM}; storeys ${FLOOR_TO_FLOOR_MM}; ${roofNote(k)}.`,
     isPitched(k) ? 'Stair head room and OHT inside the roof void (loft); access hatch from the stair.' : `Stair head room ${STAIR_HEAD_ROOM_MM} mm above terrace; OHT on its roof (capacity as BOQ / ${sheetNumber('water_tank', 0)}).`,
     `Opening marks as per ${sheetNumber('door_window_schedule', 0)}; chajja 450 mm over windows. Front elevation: ${sheetNumber('front_elevation', 0)}.`,
@@ -2417,12 +2507,12 @@ function sideElevations(k: Context): void {
 function sitePlan(k: Context): void {
   const c = k.c, g = k.g, b = g.building, fp = g.footprint, L = k.layout;
   // Largest preferred scale at which road + plot fit the drawing area (road strip above, clear of the dimension strings).
-  const GAP = 82, TOP = 110, AVAIL_H = DRAW_BOTTOM - TOP - 10, AVAIL_W = 1180;
+  const area = planArea({ x: 70, y: 110, w: 1180, h: DRAW_BOTTOM - 120 }), GAP = 82, TOP = area.y, AVAIL_H = area.h, AVAIL_W = area.w;
   const roadPx = (sc: number) => Math.max(50, 1500 * sc);
   const den = STD_SCALES.find(d => { const sc = PX_PER_PAPER_MM / d; return fp.h * sc + GAP + roadPx(sc) + 20 <= AVAIL_H && fp.w * sc + 260 <= AVAIL_W; }) ?? 500;
   const s = PX_PER_PAPER_MM / den, roadH = roadPx(s);
   const slack = AVAIL_H - (fp.h * s + GAP + roadH + 20);
-  k.frame = { x: 70 + (AVAIL_W - fp.w * s) / 2 + 40, y: TOP + roadH + GAP + slack / 2, s, width: fp.x, height: fp.y };
+  k.frame = { x: area.x + (AVAIL_W - fp.w * s) / 2 + (sheetStyle() ? 0 : 40), y: TOP + roadH + GAP + slack / 2, s, width: fp.x, height: fp.y };
   k.scale = s; k.views.push(den);
   const P0 = box(k, fp);
   const road = { x: P0.x - 140, y: P0.y - GAP - roadH, w: P0.w + 280, h: roadH };
@@ -2461,14 +2551,16 @@ function sitePlan(k: Context): void {
   const B = box(k, b);
   drawRect(c, B.x, B.y, B.w, B.h, { fill: '#f4f4f2', stroke: COLORS.wall, weight: PEN.cut });
   for (const r of (g.rooms[0] ?? []).filter(rr => !isNiche(rr.source))) { const R = box(k, { x: r.x, y: r.y, w: r.w, h: r.d }); drawRect(c, R.x, R.y, R.w, R.h, { stroke: COLORS.grid, weight: 0.6 }); if (R.w > 60 && R.h > 30) label(c, r.source.name.replace(/\s*\(.*?\)\s*/g, '').toUpperCase().slice(0, 16), R.x + R.w / 2, R.y + R.h / 2, 10, 'center', COLORS.dim); }
-  label(c, `PROPOSED ${g.floors > 1 ? 'G+1' : 'GROUND'} RESIDENCE`, B.x + B.w / 2, B.y + B.h + 18, 13, 'center', COLORS.text, true);
-  label(c, `FFL +${(PLINTH_HEIGHT_MM / 1000).toFixed(3)}  •  ${round(b.w)} × ${round(b.h)} mm`, B.x + B.w / 2, B.y + B.h + 36, 11, 'center', COLORS.dim);
+  upright(c, { x: B.x + B.w / 2, y: B.y + B.h + 27 }, (x, y) => {
+    label(c, `PROPOSED ${g.floors > 1 ? 'G+1' : 'GROUND'} ${sheetStyle() && isOfficeLayout(k.layout) ? 'OFFICE' : 'RESIDENCE'}`, x, y - 9, 13, 'center', COLORS.text, true);
+    label(c, `FFL +${(PLINTH_HEIGHT_MM / 1000).toFixed(3)}  •  ${round(b.w)} × ${round(b.h)} mm`, x, y + 9, 11, 'center', COLORS.dim);
+  });
   const md = mainDoorCentreM(L);
   if (md !== undefined) { const e = at(k, md * 1000, b.y); arrow(c, e.x, e.y - 46, e.x, e.y - 4, COLORS.green); { const w = textWidth(c, 'ENTRY', 11, true); soft(w, 13, [{ x: e.x + 8 + w / 2, y: e.y - 40 }, { x: e.x - 8 - w / 2, y: e.y - 40 }, { x: e.x + 8 + w / 2, y: e.y - 18 }, { x: e.x - 8 - w / 2, y: e.y - 18 }], (x, y) => label(c, 'ENTRY', x, y, 11, 'center', COLORS.green, true)); } }
   // services: sump, RWPs, inspection chambers to the road
   const sp = sumpPlacement(L), sm = box(k, { x: sp.cx * 1000 - sp.l * 500, y: sp.cy * 1000 - sp.w * 500, w: sp.l * 1000, h: sp.w * 1000 });
   drawRect(c, sm.x, sm.y, sm.w, sm.h, { fill: '#e8f3f8', stroke: '#4b9eb3', weight: 1.5 });
-  label(c, `UG SUMP ${waterStorage(L).sumpL} L`, sm.x + sm.w / 2, sm.y - 10, 11, 'center', '#2e7d8f', true);
+  label(c, `UG SUMP ${waterStorage(L).sumpL} L`, sm.x + sm.w / 2, sheetStyle() ? sm.y + sm.h / 2 : sm.y - 10, 11, 'center', '#2e7d8f', true);
   for (const r of rainwaterPipes(L)) { const p = at(k, r.x * 1000, r.y * 1000); circle(c, p.x, p.y, 6, '#fff', '#4b9eb3', 1.4); }
   const mh = at(k, b.x + b.w + 600, b.y - Math.max(600, g.setbacks.front * 0.6));
   drawRect(c, mh.x - 12, mh.y - 9, 24, 18, { fill: '#fff', stroke: '#8e5a2b', weight: 1.6 });
@@ -2480,7 +2572,7 @@ function sitePlan(k: Context): void {
   // area statement (same numbers as the planner, validation and BOQ)
   const plotSqm = (g.plotW * g.plotD) / 1e6, gfSqm = (b.w * b.h) / 1e6;
   const bua = finite(L.totalBuiltUpSqM, gfSqm * g.floors), fsiCap = finite(L.fsiValue, 1);
-  const rs = L.requiredSetbacks;
+  const rs = L.requiredSetbacks, side = (v: 'left' | 'right') => sheetStyle() ? compass(k, v).toLowerCase() : v;
   const rowsOut: string[][] = [
     ['Plot area', `${plotSqm.toFixed(2)} m²`, `${Math.round(plotSqm * 10.7639)} sqft`],
     ['Ground coverage', `${gfSqm.toFixed(2)} m²`, `${((gfSqm / plotSqm) * 100).toFixed(1)} %`],
@@ -2489,8 +2581,8 @@ function sitePlan(k: Context): void {
     ['Floors', g.floors > 1 ? 'G+1' : 'Ground', `height ${(roofLevelMm(g.floors) + PARAPET_HEIGHT_MM) / 1000} m to coping`],
     ['Setback front (req./prov.)', `${rs ? rs.front : '—'} / ${(g.setbacks.front / 1000).toFixed(2)} m`, ''],
     ['Setback rear (req./prov.)', `${rs ? rs.rear : '—'} / ${(g.setbacks.rear / 1000).toFixed(2)} m`, ''],
-    ['Setback left (req./prov.)', `${rs ? rs.left : '—'} / ${(g.setbacks.left / 1000).toFixed(2)} m`, ''],
-    ['Setback right (req./prov.)', `${rs ? rs.right : '—'} / ${(g.setbacks.right / 1000).toFixed(2)} m`, ''],
+    [`Setback ${side('left')} (req./prov.)`, `${rs ? rs.left : '—'} / ${(g.setbacks.left / 1000).toFixed(2)} m`, ''],
+    [`Setback ${side('right')} (req./prov.)`, `${rs ? rs.right : '—'} / ${(g.setbacks.right / 1000).toFixed(2)} m`, ''],
   ];
   const y = table(c, 1420, 150, [{ h: 'ITEM', w: 220 }, { h: 'VALUE', w: 150 }, { h: 'NOTE', w: 160 }], rowsOut, 'AREA STATEMENT');
   legend(c, 1420, y + 40, 'SITE NOTES', [
@@ -2518,8 +2610,10 @@ function terracePlan(k: Context): void {
   if (st) {
     const S = box(k, { x: st.x, y: st.y, w: st.w, h: st.d });
     hatchBox(c, S, '#eceae4', 45, 10, PEN.cut);
-    label(c, 'STAIR HEAD ROOM', S.x + S.w / 2, S.y + 18, 12, 'center', COLORS.text, true);
-    label(c, `ROOF +${((roofLevelMm(g.floors) + STAIR_HEAD_ROOM_MM + 150) / 1000).toFixed(3)}`, S.x + S.w / 2, S.y + 34, 10, 'center', COLORS.dim);
+    upright(c, { x: S.x + S.w / 2, y: S.y + 26 }, (x, y) => {
+      label(c, 'STAIR HEAD ROOM', x, y - 8, 12, 'center', COLORS.text, true);
+      label(c, `ROOF +${((roofLevelMm(g.floors) + STAIR_HEAD_ROOM_MM + 150) / 1000).toFixed(3)}`, x, y + 8, 10, 'center', COLORS.dim);
+    });
     const door = box(k, { x: st.x + st.w / 2 - 450, y: st.y - 60, w: 900, h: 120 });
     drawRect(c, door.x, door.y, door.w, door.h, { fill: '#fff', stroke: COLORS.wall, weight: 1 });
     label(c, 'DOOR 900', door.x + door.w / 2, door.y - 10, 10, 'center', COLORS.dim);
@@ -2688,15 +2782,16 @@ function waterTank(k: Context): void {
     drawDimensionChain(c, [r.y, r.y + r.h], r.x, -58, 'vertical', 0.2);
     drawLine(c, r.x + thick, r.y + 100, r.x + r.w - thick, r.y + 100, 1, '#4b9eb3');
     label(c, 'FREEBOARD', r.x + r.w / 2, r.y + 70, 15, 'center');
+    const dn = sheetStyle() && !underground ? 150 : 0;
     label(c, underground ? 'WATERPROOF EXTERNAL TANKING' : 'OVERFLOW / VENT / FLOAT VALVE',
-      r.x + r.w / 2, r.y + r.h + 100, 15, 'center');
+      r.x + r.w / 2, r.y + r.h + dn + 100, 15, 'center');
     label(c, `WALL ${round(thick / 0.2)} mm; BASE ${round(base / 0.2)} mm; ROOF ${round(thick / 0.2)} mm`,
-      r.x + r.w / 2, r.y + r.h + 130, 14, 'center');
+      r.x + r.w / 2, r.y + r.h + dn + 130, 14, 'center');
     label(c, 'SCHEMATIC MAT Ø12 @ 150 c/c BOTH FACES — ENGINEER TO VERIFY',
-      r.x + r.w / 2, r.y + r.h + 157, 12, 'center');
+      r.x + r.w / 2, r.y + r.h + dn + 157, 12, 'center');
   }
   const ws = waterStorage(k.layout), ss = sumpSizeM(ws.sumpL), tk = ohtTanks(ws.ohtL);
-  legend(c, 155, 1110, 'DESIGN BASIS (SAME AS BOQ, SITE PLAN AND TERRACE PLAN)', [
+  legend(c, 155, sheetStyle() ? 1150 : 1110, 'DESIGN BASIS (SAME AS BOQ, SITE PLAN AND TERRACE PLAN)', [
     `Occupancy ~${ws.persons} persons @ 135 lpcd. UG sump ${ws.sumpL} L (1.5 days): internal ${ss.l.toFixed(2)} × ${ss.w.toFixed(2)} m, water depth ${ss.waterDepth} m + 300 mm freeboard.`,
     `Overhead storage ${ws.ohtL} L (1 day): ${tk.count} × ${tk.eachL} L loft tank(s) Ø${Math.round(tk.diaM * 1000)} mm on a 300 mm stand${ohtPlacement(k.layout)[0]?.onHeadRoom ? ' over the stair head room' : ' on the terrace'} (${sheetNumber('terrace_plan', 0)}).`,
     'RCC section shown is typical; support reactions, seismic anchorage and potable-water hygiene need project-specific design.',
@@ -2716,10 +2811,11 @@ function waterproofing(k: Context): void {
     { h: 9, fill: '#d9ded2', name: 'PRIMER / BOND COAT' },
     { h: 110, fill: COLORS.concrete, name: `RCC SLAB ${round(storyThickness(k, k.g.floors - 1))} mm` },
   ];
-  let y = roofY;
+  let y = roofY, nameY = 0;
   for (const layer of layers) {
     drawRect(c, roofX, y, roofW, layer.h, { fill: layer.fill, stroke: COLORS.wall, weight: 1 });
-    label(c, layer.name, roofX + roofW + 20, y + layer.h / 2, 14);
+    nameY = sheetStyle() ? Math.max(nameY + 21, y + layer.h / 2) : y + layer.h / 2;
+    label(c, layer.name, roofX + roofW + 20, nameY, 14);
     if (layer.fill === COLORS.concrete) drawHatch(c, roofX, y, roofW, layer.h, 45, 13);
     y += layer.h;
   }
@@ -2843,9 +2939,13 @@ function svcRooms(k: Context): ModelRoom[] { return selected(k).filter(r => !isN
  * (sump, inspection chambers, manhole) at 1:100 — the full plot is on the site plan. Returns whether the plot is framed. */
 function svcFrame(k: Context, withPlot = false): boolean {
   const b = k.g.building, m = 450; // tight margin so small houses reach 1:50
-  const target = { x: 80, y: 120, w: 1300, h: 1060 }, pad = 40;
+  const target = planArea({ x: 80, y: 120, w: 1300, h: 1060 }), pad = 40;
   let plot = false;
-  if (withPlot) {
+  if (withPlot && sheetStyle()) {
+    // the house, the front open space down to the road and a strip for the drains
+    const fp = k.g.footprint, M = 900, F = 3000, x = Math.max(fp.x, b.x - M), y = Math.max(fp.y, b.y - F);
+    setFrame(k, { x, y, w: Math.min(fp.x + fp.w, b.x + b.w + M) - x, h: Math.min(fp.y + fp.h, b.y + b.h + M) - y }, target, pad);
+  } else if (withPlot) {
     const fp = k.g.footprint, sAt100 = PX_PER_PAPER_MM / 100;
     plot = fp.w * sAt100 <= target.w - 2 * pad && fp.h * sAt100 <= target.h - 2 * pad;
     const M = 3000, site = { x: Math.max(fp.x, b.x - M), y: Math.max(fp.y, b.y - M), w: 0, h: 0 };
@@ -2905,6 +3005,7 @@ function ortho(c: CanvasRenderingContext2D, a: Point, b: Point, color: string, w
   c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, a.y); c.lineTo(b.x, b.y); c.stroke(); c.restore();
 }
 function table(c: CanvasRenderingContext2D, x: number, y: number, cols: { h: string; w: number }[], rows: string[][], title: string, rowH = 22): number {
+  if (VIEW) { let end = y; onPage(c, () => { end = table(c, x, y, cols, rows, title, rowH); }); return end; }
   label(c, title, x, y, 17, 'left', COLORS.green, true);
   let yy = y + 18; let xx = x;
   const totalW = cols.reduce((s, col) => s + col.w, 0);
@@ -3065,7 +3166,7 @@ function electrical(k: Context): void {
 /* 14. Plumbing & drainage layout. */
 function plumbing(k: Context): void {
   const c = k.c; const plotShown = svcFrame(k, k.level === 0); if (plotShown) drawPlot(k); servicesBase(k);
-  if (k.level === 0 && !plotShown) label(c, `Site services shown within 3 m of the building; full plot on ${sheetNumber('site_plan', 0)}.`, 100, 1190, 12, 'left', COLORS.dim);
+  if (k.level === 0 && !plotShown && !VIEW) label(c, `Site services shown within 3 m of the building; full plot on ${sheetNumber('site_plan', 0)}.`, 100, 1190, 12, 'left', COLORS.dim);
   const rooms = svcRooms(k);
   const b = k.g.building;
   const stairRoom = rooms.find(r => r.source.type === 'staircase');
@@ -3174,7 +3275,9 @@ function plumbing(k: Context): void {
     '- - - waste/soil SWR 75/110 mm, fall ≥ 1:40 (waste), 1:60 (soil)',
     k.level === 0 ? 'Upper-floor stacks drop to the ICs shown here.' : 'SVP ↓ stacks drop to ground-floor inspection chambers.',
     'Sizes preliminary; plumber to confirm levels on site.',
+    ...(VIEW && k.level === 0 ? [`Whole plot: see ${sheetNumber('site_plan', 0)}.`] : []),
   ]);
+  if (VIEW) viewTitle(k, `${floorName(k)} PLUMBING LAYOUT`, 0, 0);
 }
 
 /* 15. Floor & wall tiling layout. */
@@ -3240,7 +3343,7 @@ function tiling(k: Context): void {
     'Start tiling from room centre lines; cut tiles ≥ half size at walls.',
     'Floor areas are net room areas from the locked plan.',
   ]);
-  label(c, `${floorName(k)} TILING LAYOUT`, 100, 140, 16, 'left', COLORS.dim);
+  if (VIEW) viewTitle(k, `${floorName(k)} TILING LAYOUT`, 0, 0); else label(c, `${floorName(k)} TILING LAYOUT`, 100, 140, 16, 'left', COLORS.dim);
 }
 
 /* 16. Brickwork / masonry layout. */
@@ -3302,7 +3405,31 @@ function header(k: Context): void {
   label(c, `${k.sheetNo}   •   ALL DIMENSIONS IN mm UNLESS NOTED   •   LEVELS IN m`, SHEET_W - MARGIN - 8, 66, 14, 'right', COLORS.dim);
   drawLine(c, 40, 99, SHEET_W - 40, 99, PEN.thin, COLORS.grid);
 }
+function studioTitleBlock(k: Context): void {
+  const c = k.c, x = 1420, y = 1225, W = 620, H = 216, own = sheetStyle()!, logo = sheetLogo();
+  drawRect(c, x, y, W, H, { fill: '#fff', stroke: COLORS.wall, weight: PEN.cut });
+  for (const yy of [62, 132, 174]) drawLine(c, x, y + yy, x + W, y + yy, PEN.thin);
+  const h = Math.min(42, 190 / logo.ratio), w = h * logo.ratio;
+  VECTOR_TARGET?.items.push({ kind: 'image', href: logo.href, x: x + 14, y: y + 31 - h / 2, w, h, alt: own.practice || 'neevv' });
+  const cut = (t: string, size: number, max: number, bold = false) => { while (t.length > 4 && textWidth(c, t, size, bold) > max) t = t.replace(/…$/, '').slice(0, -1).trimEnd() + '…'; return t; };
+  if (own.practice) label(c, cut(own.practice, 17, W - w - 50, true), x + W - 14, y + 23, 17, 'right', COLORS.text, true);
+  label(c, 'DRAFT DESIGN', x + W - 14, y + (own.practice ? 45 : 31), 12, 'right', COLORS.dim, true);
+  const t = k.int ? `${k.title} — ${k.int.plan.roomName.toUpperCase()}` : k.level > 0 && PER_FLOOR.includes(k.type) ? `${k.title} — ${floorName(k)}` : k.title;
+  label(c, cut(t, 18, W - 28, true), x + 14, y + 80, 18, 'left', COLORS.text, true);
+  label(c, cut(k.req.projectName || `${k.req.plotWidthFt} × ${k.req.plotDepthFt} ft home`, 14, W - 28), x + 14, y + 102, 14);
+  label(c, `${k.req.city}, ${k.req.state}  •  Plot ${round(k.g.plotW)} × ${round(k.g.plotD)} mm, road on the ${k.req.facing.toLowerCase()}${projectRef() ? `  •  ${projectRef()}` : ''}`, x + 14, y + 120, 12, 'left', COLORS.dim);
+  const idx = sheetIndex(k.g.floors, isOfficeLayout(k.layout)), pos = idx.findIndex(e => e.no === k.sheetNo);
+  const cells: [string, string][] = [['DRG NO', k.sheetNo], ['REV', `P${k.rev}`], ['SCALE (A3)', scaleText(k)], ['SHEET', pos >= 0 ? `${pos + 1} of ${idx.length}` : '—'], ['DATE', new Date().toLocaleDateString('en-GB')], ['CHECKED', 'Not yet']];
+  cells.forEach(([head, v], i) => {
+    const cx = x + (i * W) / 6;
+    if (i) drawLine(c, cx, y + 132, cx, y + 174, PEN.thin);
+    label(c, head, cx + 9, y + 143, 9, 'left', COLORS.dim, true); label(c, v, cx + 9, y + 160, 14, 'left', COLORS.text, true);
+  });
+  label(c, `PRELIMINARY DESIGN. VERIFY WITH A LICENSED PROFESSIONAL BEFORE EXECUTION.${own.logo ? ' DRAWN WITH NEEVV.' : ''}`, x + 14, y + 187, 10, 'left', COLORS.dim);
+  label(c, 'DO NOT SCALE. FOLLOW WRITTEN DIMENSIONS. ARCHITECT AND STRUCTURAL ENGINEER TO REVIEW.', x + 14, y + 203, 10, 'left', COLORS.dim);
+}
 function titleBlock(k: Context): void {
+  if (sheetStyle()) { studioTitleBlock(k); return; }
   const c = k.c, W = 900, H = 200, x = SHEET_W - MARGIN - W, y = SHEET_H - TITLE_H - 20;
   drawRect(c, x, y, W, H, { fill: '#fff', stroke: COLORS.wall, weight: PEN.cut });
   const hl = (yy: number, x0 = x, x1 = x + W) => drawLine(c, x0, y + yy, x1, y + yy, PEN.thin, COLORS.wall);
@@ -4058,7 +4185,8 @@ export function generateVectorDrawing(...args: Parameters<typeof generateProgram
   VECTOR_TARGET = v;
   try { generateProgrammaticDrawing(...args); } finally { VECTOR_TARGET = null; }
   const type = args[0], floor = args[5], ff = floor === 'FF' ? 1 : 0;
-  return v.sheet({ title: titleFor[type as DrawingType], sheetNo: sheetNumber(type, ff) });
+  const sheet = v.sheet({ title: titleFor[type as DrawingType], sheetNo: sheetNumber(type, ff) });
+  return sheetStyle() ? finishSheet(sheet) : sheet;
 }
 /** Drawing types that have programmatic (non-AI) renderers. */
 export const PROGRAMMATIC_TYPES = [
@@ -4078,6 +4206,7 @@ export function generateProgrammaticDrawing(
   interiorOpts?: { roomId: string; interior?: RoomInterior; option?: number },
 ): string {
   if (typeof document === 'undefined') throw new Error('Canvas drawing requires a browser document.');
+  if (sheetStyle() && !VECTOR_TARGET) return paintSheet(generateVectorDrawing(drawingType, layout, requirements, structuralResult, boq, floor, interiorOpts)).toDataURL('image/png');
   SYM_SCALE = 1;
   const canvas = VECTOR_TARGET ? null : document.createElement('canvas'); if (canvas) { canvas.width = SHEET_W; canvas.height = SHEET_H; }
   const c = VECTOR_TARGET ? (VECTOR_TARGET as unknown as CanvasRenderingContext2D) : canvas!.getContext('2d');
@@ -4105,8 +4234,8 @@ export function generateProgrammaticDrawing(
   try {
   c.fillStyle = '#fff'; c.fillRect(0, 0, SHEET_W, SHEET_H);
   header(k);
-  c.save(); c.beginPath(); c.rect(45, 105, SHEET_W - 90, DRAW_BOTTOM - 105); c.clip();
-  switch (drawing) {
+  c.save(); c.beginPath(); c.rect(45, 105, SHEET_W - 90, (sheetStyle() ? 1441 : DRAW_BOTTOM) - 105); c.clip();
+  const draw = () => { switch (drawing) {
     case 'excavation': excavation(k); break;
     case 'column_layout': columnLayout(k); break;
     case 'footing_detail': footingDetail(k); break;
@@ -4141,7 +4270,11 @@ export function generateProgrammaticDrawing(
     case 'int_flooring': intFlooring(k); break;
     case 'int_elevations': intElevations(k); break;
     case 'int_woodwork': intWoodwork(k); break;
-  }
+  } };
+  if (sheetStyle() && TURNED.includes(drawing)) withView(c, { cx: PLAN_AREA.x + PLAN_AREA.w / 2, cy: PLAN_AREA.y + PLAN_AREA.h / 2, mirror: false }, draw);
+  // section 1-1 looks from the road to the rear, so it is seen the other way round from the plan's own x
+  else if (sheetStyle() && drawing === 'section_aa') withView(c, { cx: 675, cy: 0, mirror: true }, draw);
+  else draw();
   resolveSoft();
   c.restore();
   titleBlock(k);
@@ -4161,5 +4294,5 @@ export function generateProgrammaticDrawing(
   a.checks.push({ item: 'No overlapping text', status: clashes.length ? 'WARNING' : 'PASS', detail: clashes.length ? `${clashes.length}: ${clashes.slice(0, 6).join('; ')}` : `${L.length} labels clear` });
   DRAFTING_AUDIT[`${drawing}-${level === 0 ? 'GF' : 'FF'}`] = a.checks;
   return canvas ? canvas.toDataURL('image/png') : '';
-  } finally { AUDIT = null; SOFT = null; }
+  } finally { AUDIT = null; SOFT = null; VIEW = null; }
 }

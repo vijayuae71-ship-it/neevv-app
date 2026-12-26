@@ -1,4 +1,5 @@
 import type { VectorSheet, Seg, Pt, DrawItem, TextItem } from './vectorCanvas';
+import { loadImage } from './sheetStyle';
 
 /* ───────────────────────── shared ───────────────────────── */
 const PX_PER_MM = 5; // sheet pixels per paper-mm (A3 = 2100 × 1485 px)
@@ -69,6 +70,15 @@ async function deflate(data: Uint8Array): Promise<Uint8Array | null> {
   return new Uint8Array(await new Response(cs.readable).arrayBuffer());
 }
 
+/** A picture as plain colour and transparency bytes, which every PDF reader shows. */
+async function pixels(href: string): Promise<{ w: number; h: number; rgb: Uint8Array; a: Uint8Array }> {
+  const img = await loadImage(href), w = img.naturalWidth, h = img.naturalHeight, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const c = cv.getContext('2d')!; c.drawImage(img, 0, 0);
+  const d = c.getImageData(0, 0, w, h).data, rgb = new Uint8Array(w * h * 3), a = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) { rgb.set(d.subarray(i * 4, i * 4 + 3), i * 3); a[i] = d[i * 4 + 3]; }
+  return { w, h, rgb, a };
+}
+
 /** Vector PDF: one A3 landscape page per sheet, true lines and Helvetica text. */
 export async function sheetsToPDF(sheets: VectorSheet[], title = 'neevv drawings'): Promise<Uint8Array> {
   const enc = new TextEncoder();
@@ -82,10 +92,21 @@ export async function sheetsToPDF(sheets: VectorSheet[], title = 'neevv drawings
   const gsDefs: { name: string; a: number }[] = [];
   const gsName = (a: number) => { const k = Math.round(a * 100) / 100; if (!alphas.has(k)) { const nm = `GS${alphas.size + 1}`; alphas.set(k, nm); gsDefs.push({ name: nm, a: k }); } return alphas.get(k)!; };
   const contents: { sheet: VectorSheet; ops: string }[] = [];
+  const pictures = new Map<string, { name: string; id: number }>();
+  for (const href of new Set(sheets.flatMap((sh) => sh.items.flatMap((i) => (i.kind === 'image' ? [i.href] : []))))) {
+    const p = await pixels(href);
+    const put = async (data: Uint8Array, space: string, extra = '') => {
+      const z = await deflate(data), body = z ?? data, head = enc.encode(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /${space} /BitsPerComponent 8 ${extra}${z ? '/Filter /FlateDecode ' : ''}/Length ${body.length} >>\nstream\n`), tail = enc.encode('\nendstream');
+      const o = new Uint8Array(head.length + body.length + tail.length); o.set(head); o.set(body, head.length); o.set(tail, head.length + body.length); return add(o);
+    };
+    const mask = await put(p.a, 'DeviceGray');
+    pictures.set(href, { name: `Im${pictures.size + 1}`, id: await put(p.rgb, 'DeviceRGB', `/SMask ${mask} 0 R `) });
+  }
   for (const sh of sheets) {
     const s = 841.89 / sh.height, H = sh.height;
     const o: string[] = [`${n2(s)} 0 0 ${n2(-s)} 0 ${n2(H * s)} cm`, '1 j']; // sheet pixels, y down
     for (const it of sh.items) {
+      if (it.kind === 'image') { o.push('q', `${n2(it.w)} 0 0 ${n2(-it.h)} ${n2(it.x)} ${n2(it.y + it.h)} cm`, `/${pictures.get(it.href)!.name} Do`, 'Q'); continue; }
       const col = rgb(it.color); if (!col) continue;
       o.push('q');
       for (const c of it.clips) o.push(pathOps(c), 'W n');
@@ -102,6 +123,7 @@ export async function sheetsToPDF(sheets: VectorSheet[], title = 'neevv drawings
     contents.push({ sheet: sh, ops: o.join('\n') });
   }
   const gsDict = gsDefs.length ? `/ExtGState << ${gsDefs.map((g) => `/${g.name} << /CA ${g.a} /ca ${g.a} >>`).join(' ')} >>` : '';
+  const imDict = pictures.size ? `/XObject << ${[...pictures.values()].map((p) => `/${p.name} ${p.id} 0 R`).join(' ')} >>` : '';
   for (const { sheet, ops } of contents) {
     const raw = enc.encode(ops), z = await deflate(raw);
     const body = z ?? raw;
@@ -109,7 +131,7 @@ export async function sheetsToPDF(sheets: VectorSheet[], title = 'neevv drawings
     const stream = new Uint8Array(head.length + body.length + tail.length); stream.set(head); stream.set(body, head.length); stream.set(tail, head.length + body.length);
     const cid = add(stream);
     const w = 1190.55 * (sheet.width / sheet.height) / (420 / 297);
-    pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n2(w)} 841.89] /Contents ${cid} 0 R /Resources << /Font << /F1 ${font1} 0 R /F2 ${font2} 0 R >> ${gsDict} >> >>`));
+    pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n2(w)} 841.89] /Contents ${cid} 0 R /Resources << /Font << /F1 ${font1} 0 R /F2 ${font2} 0 R >> ${gsDict}${imDict} >> >>`));
   }
   objs[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((i) => `${i} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
   const info = add(`<< /Title ${pdfString(title)} /Producer (neevv drawing engine) /Creator (neevv) >>`);
@@ -219,6 +241,7 @@ export function sheetToDXF(sh: VectorSheet): string {
   const e: string[] = [];
   const g = (code: number, v: string | number) => e.push(String(code), String(v));
   for (const it of sh.items) {
+    if (it.kind === 'image') { g(0, 'TEXT'); g(8, 'NV-TEXT'); g(62, 7); g(10, X(it.x)); g(20, Y(it.y + it.h * 0.75)); g(30, 0); g(40, 4); g(1, dxfText(it.alt)); g(7, 'NV-BOLD'); continue; }
     const col = rgb(it.color); if (!col) continue;
     const clipPolys = it.clips.map((c) => flatten(c).flatMap((f) => f.pts)).filter((p) => p.length > 2);
     if (it.kind === 'text') {

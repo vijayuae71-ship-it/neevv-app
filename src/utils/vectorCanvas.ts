@@ -29,7 +29,9 @@ export interface TextItem {
   /** true when drawn as a room label (exported on NV-ROOMS) */
   rooms?: boolean;
 }
-export type VItem = DrawItem | TextItem;
+/** a logo; DXF, which holds no pictures, gets `alt` as text */
+export interface ImageItem { kind: 'image'; href: string; x: number; y: number; w: number; h: number; alt: string }
+export type VItem = DrawItem | TextItem | ImageItem;
 export interface VectorSheet { width: number; height: number; items: VItem[]; title?: string; sheetNo?: string }
 
 type M = [number, number, number, number, number, number]; // a b c d e f
