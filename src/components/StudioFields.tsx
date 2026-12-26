@@ -1,4 +1,6 @@
 import React from 'react';
+import type { Layout } from '../types';
+import { PlanSketch } from './PlanSketch';
 
 /** The heading of a neevv studio project screen. */
 export const ScreenTitle = ({ title, children }: { title: string; children?: React.ReactNode }) => (
@@ -38,3 +40,15 @@ export function LineField({ label, wide, children, ...input }: { label: string; 
 export function LineSelect({ label, wide, options, ...select }: { label: string; wide?: boolean; options: { value: string; label: string }[] } & React.SelectHTMLAttributes<HTMLSelectElement>) {
   return <label className={`flex min-w-0 flex-col justify-end text-[15px] leading-snug text-studio-body ${wide ? 'col-span-2' : ''}`}>{label}<select {...select} className={`${LINE} px-0`}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>;
 }
+
+/** Every floor of a layout, side by side. */
+export const FloorPlans = ({ layout, facing, compact }: { layout: Layout; facing: string; compact?: boolean }) => (
+  <div className="flex flex-wrap gap-x-5 gap-y-4">
+    {layout.floors.map((f, i) => (
+      <div key={f.floor ?? i} className="min-w-0" style={{ flex: `1 1 ${compact ? 140 : 270}px` }}>
+        <p className="mb-1.5 text-[15px] font-semibold">{f.floorLabel.charAt(0) + f.floorLabel.slice(1).toLowerCase()}</p>
+        <PlanSketch layout={layout} facing={facing} floorIndex={i} compact={compact} bare />
+      </div>
+    ))}
+  </div>
+);

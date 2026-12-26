@@ -6,9 +6,11 @@ import { STEPS, STUDIO_STEPS, STAGES, stageOf } from '@/components/StepIndicator
 import { RoleGate, useRoleGate } from '@/components/RoleQuestion';
 import { useEdition } from '@/hooks/useEdition';
 import AppNav, { type NavItem, type NavMove } from '@/components/AppNav';
-import StudioFrame, { FrameAction, type MenuLink } from '@/components/StudioFrame';
+import StudioFrame, { type MenuLink } from '@/components/StudioFrame';
+import StudioCompare from '@/components/StudioCompare';
+import { sameLayout } from '@/utils/layoutFacts';
 import { RequirementForm } from '@/components/RequirementForm';
-import { LayoutSelector } from '@/components/LayoutSelector';
+import { LayoutSelector, prepareLayout } from '@/components/LayoutSelector';
 
 import { IsometricView } from '@/components/IsometricView';
 import { setActiveProjectId } from '@/utils/activeProject';
@@ -373,7 +375,9 @@ function HomePageInner() {
       setBOQ(b);
     }
     analytics.layoutSelected(layout.id);
-    setStep(studio ? 'present' : 'isometric');
+    // studio: the choice is marked on the same screen; drawings made for another layout no longer count
+    if (!studio) { setStep('isometric'); return; }
+    if (selectedLayout && !sameLayout(selectedLayout, layout)) { setGeneratedDrawingTypes([]); setDrawingsGenerated(0); }
   };
 
   const handleApplyAlternative = (brief: Record<string, unknown>) => {
@@ -687,6 +691,14 @@ function HomePageInner() {
               setValidationPassed(false);
               setCloudProjectId(project.id);
               if (project.requirements) setRequirements(project.requirements);
+              if (studio && (project.mode || 'new_build') === 'new_build' && project.requirements) {
+                // bring back this project's own options, so Layouts never shows another project's plans
+                const { result, layouts: options } = generateLayoutsDetailed(project.requirements);
+                const saved = project.selectedLayout;
+                setLayouts(!saved || options.some((l) => sameLayout(l, saved)) ? options : [saved]);
+                setPlannerSummary({ status: result.status, verdict: result.verdict, reasons: result.reasons, alternatives: result.alternatives as PlannerSummary['alternatives'] });
+                if (!saved) { setSelectedLayout(null); setBOQ(null); setMotherLayoutLocked(false); }
+              }
               // Track whether we recomputed BOQ from a freshly re-run structural design
               // below — if so, that number (consistent with the new structural/BBS
               // result) must win over the stale `project.boq` that was saved before,
@@ -1058,7 +1070,12 @@ function HomePageInner() {
             {step === 'requirements' && <RequirementForm onSubmit={handleRequirements} initialValues={requirements} customRates={customRates} />}
             {step === 'layouts' && requirements && (
               <div>
-                <LayoutSelector studio={studio} customRates={customRates} layouts={layouts} onSelect={handleLayoutSelect} vastuEnabled={requirements.vastuCompliance} requirements={requirements} layoutLocked={motherLayoutLocked} planner={plannerSummary} onApplyAlternative={handleApplyAlternative} onEditRequirements={() => setStep('requirements')} />
+                {studio && layouts.every((l) => l.plannerVersion) ? (
+                  <StudioCompare layouts={layouts} chosen={motherLayoutLocked ? selectedLayout : null} requirements={requirements} customRates={customRates} planner={plannerSummary}
+                    onChoose={(l) => handleLayoutSelect(prepareLayout(l))} onPresent={() => setStep('present')} onApplyAlternative={handleApplyAlternative} onEditBrief={() => setStep('requirements')} />
+                ) : (
+                <LayoutSelector layouts={layouts} onSelect={handleLayoutSelect} vastuEnabled={requirements.vastuCompliance} requirements={requirements} layoutLocked={motherLayoutLocked} planner={plannerSummary} onApplyAlternative={handleApplyAlternative} onEditRequirements={() => setStep('requirements')} />
+                )}
               </div>
             )}
 

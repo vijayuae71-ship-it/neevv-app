@@ -4,7 +4,7 @@ import React, { useDeferredValue, useMemo } from 'react';
 import type { CustomRateSheet, Layout, ProjectRequirements } from '@/types';
 import { generateLayoutsDetailed } from '@/utils/layoutGenerator';
 import { estimateLayoutCost } from '@/utils/projectEstimate';
-import { PlanSketch } from './PlanSketch';
+import { FloorPlans } from './StudioFields';
 
 export type LivePlan = { layouts: Layout[]; costs: (number | null)[]; verdict: string; reasons: string[]; cost: number | null };
 const NONE: LivePlan = { layouts: [], costs: [], verdict: '', reasons: [], cost: null };
@@ -41,7 +41,7 @@ export default function StudioLivePlan({ live, facing, vastu }: { live: LivePlan
   const floors = layout.floors.length;
   return (
     <section aria-label="Live plan" className="min-w-0 flex-1 px-4 py-6 md:px-7 lg:sticky lg:top-0 lg:self-start">
-      <PlanSketch layout={layout} facing={facing} />
+      <FloorPlans layout={layout} facing={facing} />
       <p className="mt-5 border-t border-studio-line pt-4" aria-live="polite">{layout.builtUpAreaSqFt.toLocaleString('en-IN')} sq ft built-up on {floors === 1 ? 'one floor' : floors === 2 ? 'two floors' : `${floors} floors`}.{vastu && ` Vastu ${layout.vastuScore}%.`}</p>
     </section>
   );
