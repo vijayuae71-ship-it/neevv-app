@@ -6,7 +6,7 @@
  * front (road) wall. Levels in metres above natural ground level (NGL ±0.000).
  */
 import type { Layout, LayoutOpening, Room } from '../types';
-import { isNiche, PARAPET_HEIGHT_MM } from './quantityRules';
+import { isNiche, PARAPET_HEIGHT_MM, WALL_EXTERNAL_MM } from './quantityRules';
 
 /** Finished floor of the ground floor above NGL. */
 export const PLINTH_HEIGHT_MM = 450;
@@ -18,6 +18,10 @@ export const STAIR_HEAD_ROOM_MM = 2700;
 export const COMPOUND_WALL_HEIGHT_MM = 1500;
 export const COMPOUND_WALL_THICKNESS_MM = 150;
 export { PARAPET_HEIGHT_MM };
+/** An inner wall as finished: brick with plaster on both faces. */
+export const WALL_FINISHED_INT_MM = 150;
+/** Balcony railing or parapet. */
+export const RAIL_MM = 100;
 
 /** Floor finish level of storey `floor` above NGL (mm). */
 export const floorLevelMm = (floor: number) => PLINTH_HEIGHT_MM + floor * FLOOR_TO_FLOOR_MM;
@@ -240,4 +244,22 @@ export function wallPieces(layout: Pick<Layout, 'floors'>, floor: number): WallP
   for (const y of ys) for (let i = 1; i < xs.length; i++) piece('x', y, xs[i - 1], xs[i]);
   for (const x of xs) for (let i = 1; i < ys.length; i++) piece('y', x, ys[i - 1], ys[i]);
   return out;
+}
+
+/** How far the finished wall comes into a room on one side, mm. onEdge: that side is an outside face of the building. */
+export function wallInsetMm(room: Room, rooms: Room[], face: Face, onEdge: boolean): number {
+  if (onEdge) return room.type === 'balcony' ? RAIL_MM : WALL_EXTERNAL_MM;
+  const len = face === 'front' || face === 'rear' ? room.width : room.depth;
+  const open = openSpans(room, rooms, face), sum = (l: [number, number][]) => l.reduce((s, [a, b]) => s + b - a, 0);
+  if (sum(open) >= len - 0.01) return 0;
+  const deck = neighboursOn(room, rooms, face).filter((n) => (n.room.type === 'balcony') !== (room.type === 'balcony') && !open.some(([u, v]) => n.a < v - 0.001 && n.b > u + 0.001));
+  return (sum(deck.map((n) => [n.a, n.b])) >= len - 0.01 ? WALL_EXTERNAL_MM : WALL_FINISHED_INT_MM) / 2;
+}
+
+/** Clear size of a room inside its finished walls, mm: the size printed on the drawings, and the one shown everywhere else. */
+export function clearSizeMm(room: Room, rooms: Room[], widthM: number, depthM: number): { w: number; d: number } {
+  const e = 0.04;
+  const inset = (face: Face) => wallInsetMm(room, rooms, face,
+    face === 'left' ? Math.abs(room.x) < e : face === 'right' ? Math.abs(room.x + room.width - widthM) < e : face === 'front' ? Math.abs(room.y) < e : Math.abs(room.y + room.depth - depthM) < e);
+  return { w: Math.max(0, Math.round(room.width * 1000 - inset('left') - inset('right'))), d: Math.max(0, Math.round(room.depth * 1000 - inset('front') - inset('rear'))) };
 }

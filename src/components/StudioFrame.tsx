@@ -27,6 +27,8 @@ export function FrameAction({ cost, note, label, onClick, disabled }: { cost?: s
 
 interface Props {
   title: string;
+  /** what the list of steps is called; "Project steps" unless said otherwise */
+  menu?: string;
   items: NavItem[];
   onSelect: (id: string, childId?: string) => void;
   back?: NavMove;
@@ -39,14 +41,14 @@ interface Props {
   children: React.ReactNode;
 }
 
-function Steps({ items, onSelect, hint, links, after }: Pick<Props, 'items' | 'onSelect' | 'hint' | 'links'> & { after?: () => void }) {
+function Steps({ menu, items, onSelect, hint, links, after }: Pick<Props, 'menu' | 'items' | 'onSelect' | 'hint' | 'links'> & { after?: () => void }) {
   const groups: { name?: string; items: NavItem[] }[] = [];
   for (const it of items) {
     const last = groups[groups.length - 1];
     if (last && last.name === it.group) last.items.push(it); else groups.push({ name: it.group, items: [it] });
   }
   return (
-    <nav aria-label="Project steps" className="flex flex-col gap-5 text-base">
+    <nav aria-label={menu} className="flex flex-col gap-5 text-base">
       {groups.map((g, i) => (
         <div key={g.name ?? i}>
           {g.name && <p className="mb-1 text-sm text-studio-body">{g.name}</p>}
@@ -86,7 +88,7 @@ const Move = ({ move, word }: { move?: NavMove; word: string }) => move
   ? <button type="button" onClick={move.go} aria-label={`${word}: ${move.label}`} title={move.label} className="min-h-11 shrink-0 px-1.5 text-[15px] font-semibold underline underline-offset-4 hover:text-studio-brand">{word}</button> : null;
 
 /** The page every neevv studio project screen sits on: one drawing-sheet frame, with the top bar and the project steps. */
-export default function StudioFrame({ title, items, onSelect, back, next, hint, links, onHome, children }: Props) {
+export default function StudioFrame({ title, menu = 'Project steps', items, onSelect, back, next, hint, links, onHome, children }: Props) {
   const [open, setOpen] = useState(false);
   const [top, setTop] = useState<HTMLElement | null>(null);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
@@ -96,7 +98,7 @@ export default function StudioFrame({ title, items, onSelect, back, next, hint, 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
-  const steps = { items, onSelect, hint, links };
+  const steps = { menu, items, onSelect, hint, links };
   return (
     <SlotContext.Provider value={{ top, foot }}>
       <div className="studio-frame flex h-dvh flex-col bg-sand text-studio-ink md:p-[18px]">
@@ -106,7 +108,7 @@ export default function StudioFrame({ title, items, onSelect, back, next, hint, 
             <span className="hidden min-w-0 truncate font-semibold md:block">{title}</span>
             <div className="ml-auto flex shrink-0 items-center gap-1 md:gap-3">
               <Move move={back} word="Back" /><Move move={next} word="Next" />
-              <button type="button" onClick={() => setOpen(true)} aria-label="Open the project steps" aria-expanded={open} className="-mr-2 flex h-11 w-11 items-center justify-center md:hidden"><Menu size={22} aria-hidden /></button>
+              <button type="button" onClick={() => setOpen(true)} aria-label={`Open the ${menu.toLowerCase()}`} aria-expanded={open} className="-mr-2 flex h-11 w-11 items-center justify-center md:hidden"><Menu size={22} aria-hidden /></button>
             </div>
             <div ref={setTop} className="hidden shrink-0 items-center gap-5 empty:!hidden md:flex" />
           </header>
@@ -118,12 +120,12 @@ export default function StudioFrame({ title, items, onSelect, back, next, hint, 
         </div>
       </div>
       {open && (
-        <div className="fixed inset-0 z-[60] md:hidden" role="dialog" aria-modal="true" aria-label="Project steps">
+        <div className="fixed inset-0 z-[60] md:hidden" role="dialog" aria-modal="true" aria-label={menu}>
           <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
           <div className="absolute right-0 top-0 flex h-full w-72 max-w-[85%] flex-col border-l border-studio-ink bg-sand">
             <div className="flex items-center justify-between gap-3 border-b border-studio-ink py-1.5 pl-5 pr-2">
               <span className="truncate font-semibold">{title}</span>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Close the project steps" className="flex h-11 w-11 shrink-0 items-center justify-center"><X size={20} aria-hidden /></button>
+              <button type="button" onClick={() => setOpen(false)} aria-label={`Close the ${menu.toLowerCase()}`} className="flex h-11 w-11 shrink-0 items-center justify-center"><X size={20} aria-hidden /></button>
             </div>
             <div className="flex-1 overflow-y-auto p-5"><Steps {...steps} after={() => setOpen(false)} /></div>
           </div>

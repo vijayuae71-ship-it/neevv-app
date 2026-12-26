@@ -79,7 +79,7 @@ function OneHouse() {
   if (!first || !ways[0]?.boq) return null;
   const { req, layout } = first, a = ways[0].boq;
   const brief = [['Plot', `${req.plotWidthFt} × ${req.plotDepthFt} ft`], ['Road side', req.facing], ['Bedrooms', String(req.bedroomsTotal)], ['Finish', FINISH[req.budget].replace(/ finish$/, '')]];
-  const rooms = planFloor(layout, 0, 0.06).rooms.map((r) => ({ ...r, area: r.box.w * r.box.h })).sort((x, y) => y.area - x.area);
+  const rooms = planFloor(layout, 0, 0.06).rooms.map((r) => ({ ...r, area: r.clear.w * r.clear.h })).sort((x, y) => y.area - x.area);
   return (
     <section id="house" className="scroll-mt-16 border-b border-studio-ink">
       <div className={`${PAD} flex flex-wrap items-end justify-between gap-x-12 gap-y-3.5 pb-8 pt-12 md:pt-16`}>
@@ -112,8 +112,8 @@ function OneHouse() {
           </div>
           <div className="flex flex-[1_1_230px] flex-col justify-between gap-6">
             <table className="w-full border-collapse text-[15px] tabular-nums">
-              <caption className="pb-2 text-left font-bold">Room sizes in mm, walls included</caption>
-              <tbody>{rooms.map((r) => <tr key={r.id} className="border-t border-studio-line"><th scope="row" className="py-[7px] text-left font-normal">{shortName(r.name)}</th><td className="whitespace-nowrap py-[7px] text-right">{r.box.w} × {r.box.h}</td></tr>)}</tbody>
+              <caption className="pb-2 text-left font-bold">Clear room sizes in mm</caption>
+              <tbody>{rooms.map((r) => <tr key={r.id} className="border-t border-studio-line"><th scope="row" className="py-[7px] text-left font-normal">{shortName(r.name)}</th><td className="whitespace-nowrap py-[7px] text-right">{r.clear.w} × {r.clear.h}</td></tr>)}</tbody>
             </table>
             <div className="flex flex-col gap-3.5">
               <p>One of {sheetIndex(layout.floors.length).length} draft sheets. All of them follow the layout your client chose.</p>

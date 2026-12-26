@@ -37,7 +37,7 @@ function Floor({ layout, facing, floor, label, bare, mode }: { layout: Layout; f
   const vw = W0 + m + e, vh = H0 + m + foot, px = width / vw;
   const p = useMemo(() => planFloor(layout, floor, px, mode !== 'compact'), [layout, floor, px, mode]);
   const { W, H } = p, f = (n: number) => n / px, small = Math.min(f(10), m * 0.2);
-  const names = p.rooms.map((r) => `${r.name} ${r.box.w} by ${r.box.h}`).join(', ');
+  const names = p.rooms.map((r) => `${r.name} ${r.clear.w} by ${r.clear.h}`).join(', ');
 
   const dims = (list: number[], across: boolean) => {
     const tiers = list.length > 2 ? [list, [0, across ? W : H]] : [list];

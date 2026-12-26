@@ -1,6 +1,7 @@
 'use client';
 
 import { downloadBlenderPackage } from '@/utils/blenderExport';
+import { clearSizeMm } from '../utils/buildingModel';
 import React, { useRef, useEffect, useState } from 'react';
 import { Layout, ProjectRequirements } from '../types';
 import { buildScene } from '../utils/sceneBuilder';
@@ -283,21 +284,21 @@ export const IsometricView: React.FC<Props> = ({ layout, requirements, structura
           </div>
           <ProfessionalExport layout={layout} />
           <div className="text-[11px] text-gray-500 px-1">
-            Locked plan — room sizes are centre-line dimensions in mm. Every drawing, the structure, BBS and BOQ are derived from this plan.
+            Locked plan — room sizes are clear sizes inside the walls, in mm. Every drawing, the structure, BBS and BOQ are derived from this plan.
             {layout.parkingNote ? ` ${layout.parkingNote}.` : ''}
           </div>
           <div className="overflow-x-auto bg-white border border-gray-200 rounded-lg">
             <table className="table table-xs">
               <thead><tr><th>Floor</th><th>Room</th><th className="text-right">Size (mm)</th><th className="text-right">Area (sqft)</th></tr></thead>
               <tbody>
-                {layout.floors.flatMap(f => f.rooms.filter(r => !(r.type === 'puja' && /niche/i.test(r.name))).map(r => (
+                {layout.floors.flatMap(f => f.rooms.filter(r => !(r.type === 'puja' && /niche/i.test(r.name))).map(r => { const c = clearSizeMm(r, f.rooms, layout.buildableWidthM, layout.buildableDepthM); return (
                   <tr key={r.id}>
                     <td>{f.floorLabel}</td>
                     <td>{r.name}</td>
-                    <td className="text-right font-mono">{Math.round(r.width * 1000)} × {Math.round(r.depth * 1000)}</td>
-                    <td className="text-right font-mono">{Math.round(r.width * r.depth * 10.764)}</td>
+                    <td className="text-right font-mono">{c.w} × {c.d}</td>
+                    <td className="text-right font-mono">{Math.round(c.w * c.d * 10.764 / 1e6)}</td>
                   </tr>
-                )))}
+                ); }))}
               </tbody>
             </table>
           </div>

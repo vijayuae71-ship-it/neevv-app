@@ -121,7 +121,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
     setBusy(null);
   }
 
-  const rooms = useMemo(() => planFloor(layout, sheet.level, 0.06).rooms.map((x) => ({ ...x, area: (x.box.w * x.box.h) / 1e6 })).sort((a, b) => b.area - a.area), [layout, sheet.level]);
+  const rooms = useMemo(() => planFloor(layout, sheet.level, 0.06).rooms.map((x) => ({ ...x, area: (x.clear.w * x.clear.h) / 1e6 })).sort((a, b) => b.area - a.area), [layout, sheet.level]);
   const small = 'min-h-11 shrink-0 px-1 text-[15px] font-semibold underline underline-offset-4 hover:text-studio-brand disabled:text-[#667080] disabled:no-underline';
   const second = 'min-h-12 border-[1.5px] border-studio-brand px-[18px] text-base font-semibold hover:text-studio-brand disabled:text-[#667080]';
 
@@ -168,9 +168,9 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
           <div className="px-4 py-6 md:px-7">
             {sheet.id === 'workingPlan' ? (
               <table className="w-full border-collapse text-base tabular-nums">
-                <caption className="pb-2 text-left font-bold">Room sizes in mm, walls included</caption>
+                <caption className="pb-2 text-left font-bold">Clear room sizes in mm</caption>
                 <thead><tr className="text-studio-body"><th scope="col" className="py-1.5 text-left font-medium">Room</th><th scope="col" className="py-1.5 text-right font-medium">Size</th><th scope="col" className="py-1.5 pl-3 text-right font-medium">m²</th></tr></thead>
-                <tbody>{rooms.map((x) => <tr key={x.id} className="border-t border-studio-line"><td className="py-[7px] pr-2">{x.name}</td><td className="whitespace-nowrap py-[7px] text-right">{x.box.w} × {x.box.h}</td><td className="py-[7px] pl-3 text-right">{x.area.toFixed(1)}</td></tr>)}</tbody>
+                <tbody>{rooms.map((x) => <tr key={x.id} className="border-t border-studio-line"><td className="py-[7px] pr-2">{x.name}</td><td className="whitespace-nowrap py-[7px] text-right">{x.clear.w} × {x.clear.h}</td><td className="py-[7px] pl-3 text-right">{x.area.toFixed(1)}</td></tr>)}</tbody>
               </table>
             ) : (<><h2 className="!text-[17px] font-bold !tracking-normal">About this sheet</h2><p className="mt-2 text-base text-studio-body">{sheetNotes(r)[sheet.id]}</p></>)}
             {LOOKS.includes(sheet.id) && <div className="mt-5"><ElevationLookPicker seed={layout.designSeed} onChange={onLookChange} /></div>}

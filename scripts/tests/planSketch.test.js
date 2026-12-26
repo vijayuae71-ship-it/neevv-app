@@ -7,13 +7,16 @@ const { execSync } = require('child_process');
 const os = require('os'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../..');
 const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'neevv-test-'));
-try { execSync(`npx tsc --outDir ${OUT} --module commonjs --target es2019 --skipLibCheck --esModuleInterop src/utils/layoutGenerator.ts src/utils/planSketch.ts src/utils/quantityTakeoff.ts`, { stdio: 'pipe', cwd: ROOT }); } catch { /* the "@/" paths are resolved below */ }
+try { execSync(`npx tsc --outDir ${OUT} --module commonjs --target es2019 --skipLibCheck --esModuleInterop src/utils/layoutGenerator.ts src/utils/planSketch.ts src/utils/quantityTakeoff.ts src/utils/drawingEngine.ts`, { stdio: 'pipe', cwd: ROOT }); } catch { /* the "@/" paths are resolved below */ }
 const Module = require('module'), find = Module._resolveFilename;
 Module._resolveFilename = function (q, ...a) { return find.call(this, q.startsWith('@/') ? path.join(OUT, q.slice(2)) : q, ...a); };
+process.env.NODE_PATH = path.join(ROOT, 'node_modules'); Module._initPaths(); // for packages the drawing engine loads
 const { generateLayoutsDetailed } = require(path.join(OUT, 'utils/layoutGenerator.js'));
 const { openSpans, wallPieces } = require(path.join(OUT, 'utils/buildingModel.js'));
 const { computeTakeoff } = require(path.join(OUT, 'utils/quantityTakeoff.js'));
 const { planFloor } = require(path.join(OUT, 'utils/planSketch.js'));
+
+const { roomClearM } = require(path.join(OUT, 'utils/drawingEngine.js'));
 
 let checks = 0, fails = 0;
 const ok = (cond, msg) => { checks++; if (!cond) { fails++; if (fails < 20) console.log('FAIL', msg); } };
@@ -23,7 +26,14 @@ let layouts = 0; const noName = {};
 for (const [w, d] of [[30, 40], [40, 60]]) for (const beds of [2, 3]) for (const facing of ['North', 'South', 'East', 'West']) {
   const list = generateLayoutsDetailed({ city: 'Bangalore', state: 'Karnataka', country: 'IN', plotWidthFt: w, plotDepthFt: d, facing, fsi: 1, vastuCompliance: true, parkingType: 'Open', budget: 'standard', architecturalStyle: 'contemporary_indian', bedroomsTotal: beds, masterBath: 'attached', wantsPuja: true, wantsStudy: false, floorsPreference: 'auto', floors: [{ floorLabel: 'Ground Floor', bedrooms: beds, halls: 1, kitchens: 1, hasDining: true, hasPuja: true }] }).layouts;
   ok(list.length > 0, `${w}x${d} ${beds} ${facing}: a layout`);
-  for (const l of list) { layouts++; for (const f of l.floors) for (const px of [0.02, 0.045, 0.08]) {
+  for (const l of list) {
+    // the size on the plan and in the tables is the clear size printed on the working drawings
+    const sheet = roomClearM(l, { plotWidthFt: w, plotDepthFt: d, facing, floors: l.floors.map((f) => ({ floorLabel: f.floorLabel })) });
+    for (const f of l.floors) for (const r of planFloor(l, f.floor, 0.06).rooms) {
+      const s = sheet[r.id];
+      ok(s && Math.abs(s.width * 1000 - r.clear.w) <= 1 && Math.abs(s.depth * 1000 - r.clear.h) <= 1, `${w}x${d} ${beds} ${facing} ${r.name}: ${r.clear.w} × ${r.clear.h} on the plan, ${s && Math.round(s.width * 1000)} × ${s && Math.round(s.depth * 1000)} on the sheet`);
+    }
+    layouts++; for (const f of l.floors) for (const px of [0.02, 0.045, 0.08]) {
     const p = planFloor(l, f.floor, px), t = `${w}x${d} ${beds} beds ${facing} ${l.name} floor ${f.floor} at ${px}`;
     const src = l.openingsSchedule.openings.filter((o) => (o.floor ?? 0) === f.floor), n = (door) => src.filter((o) => (o.type === 'door') === door).length;
     ok(p.doors.length === n(true), `${t}: ${p.doors.length} of ${n(true)} doors`);

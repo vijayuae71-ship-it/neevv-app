@@ -7,6 +7,8 @@ import ProBusiness from './ProBusiness';
 import ShareDialog from './ShareDialog';
 import AppNav, { type NavItem } from './AppNav';
 import { useAuth } from '@/hooks/useAuth';
+import StudioFrame, { FrameAction, type MenuLink } from '@/components/StudioFrame';
+import { ScreenTitle } from '@/components/StudioFields';
 import { ChangeRoleButton } from '@/components/RoleQuestion';
 import { useEdition } from '@/hooks/useEdition';
 import StudioProjects from './StudioProjects';
@@ -53,6 +55,8 @@ interface DashboardProps {
   initialSection?: 'overview' | 'business';
   onNewProject: () => void;
   onOpenProject: (project: SavedProject) => void;
+  /** neevv studio: the menu links, the way home, and the project that is still open, if any */
+  frame?: { links: MenuLink[]; onHome: () => void; resume?: { label: string; go: () => void } };
 }
 
 // ---------- drawing type label map ----------
@@ -220,7 +224,7 @@ function formatStyleLabel(style: string): string {
 
 // ---------- component ----------
 
-export function Dashboard({ onNewProject, onOpenProject, initialSection = 'overview' }: DashboardProps) {
+export function Dashboard({ onNewProject, onOpenProject, initialSection = 'overview', frame }: DashboardProps) {
   const studio = useEdition() === 'architect';
   const [projects, setProjects] = useState<SavedProject[]>([]);
   const [loading, setLoading] = useState(true);
@@ -230,6 +234,7 @@ export function Dashboard({ onNewProject, onOpenProject, initialSection = 'overv
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [section, setSection] = useState<'overview' | 'projects' | 'restyles' | 'credits' | 'business'>(initialSection);
   const [shareFor, setShareFor] = useState<{ id: string; name: string } | null>(null);
+  const at = section === 'overview' ? 'projects' : section; // neevv studio has no overview
   // neevv studio opens on the project list
   useEffect(() => { if (studio && initialSection === 'overview') setSection('projects'); }, [studio]); // eslint-disable-line react-hooks/exhaustive-deps
   const { user, signInWithGoogle, signOut } = useAuth();
@@ -296,6 +301,38 @@ export function Dashboard({ onNewProject, onOpenProject, initialSection = 'overv
     if (!latest) return p.updatedAt;
     return new Date(p.updatedAt).getTime() > new Date(latest).getTime() ? p.updatedAt : latest;
   }, null);
+
+  if (studio && frame) {
+    const known = !!user && !user.isAnonymous, line = 'min-h-11 font-semibold underline underline-offset-4 hover:text-studio-brand';
+    const none = !loading && !error && projects.length === 0;
+    return (
+      <StudioFrame title="Projects" menu="Your account" links={frame.links} onHome={frame.onHome} onSelect={(id) => setSection(id as typeof section)} back={frame.resume}
+        items={DASH_SECTIONS.filter((x) => x.id !== 'overview').map((x) => ({ id: x.id, label: x.label, state: x.id === at ? 'current' : 'open' }))}>
+        <div className="flex-1 overflow-y-auto">
+          <ScreenTitle title={DASH_SECTIONS.find((x) => x.id === at)!.label}>{STUDIO_INTRO[at]}</ScreenTitle>
+          {at === 'projects' && (<>
+            {frame.resume && <div className="border-b border-studio-ink px-4 py-1.5 md:px-7"><button type="button" onClick={frame.resume.go} className={`${line} text-left`}>{frame.resume.label}</button></div>}
+            <div className="px-4 pb-6 md:px-7">
+              {error && <p role="alert" className="py-6"><b>Your projects did not load.</b> {error} <button type="button" className={line} onClick={fetchProjects}>Try again</button></p>}
+              {loading && <p role="status" className="py-6 text-studio-body">Loading your projects…</p>}
+              {none && <p className="py-6 text-[19px]">No projects yet. Start with a client brief and it is saved here.</p>}
+              {!loading && !error && projects.length > 0 && <StudioProjects projects={projects} replies={replies} deletingId={deletingId} onOpen={onOpenProject} onShare={setShareFor} onDelete={handleDelete} />}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-studio-ink px-4 py-4 text-[15px] md:px-7">
+              {known ? <span>Signed in as {user.email || user.displayName || 'your Google account'}</span>
+                : <span><button type="button" className={line} onClick={() => { signInWithGoogle().catch(() => {}); }}>Sign in with Google</button> to keep your projects on your account.</span>}
+              <ChangeRoleButton />
+            </div>
+          </>)}
+          {at === 'restyles' && <div className="px-4 py-6 md:px-7"><CustomerAccount show="restyles" /></div>}
+          {at === 'credits' && <div className="max-w-3xl px-4 py-6 md:px-7"><CustomerAccount show="credits" /></div>}
+          {at === 'business' && <div className="px-4 py-6 md:px-7"><ProBusiness /></div>}
+        </div>
+        <FrameAction label="Start a project" onClick={onNewProject} />
+        {shareFor && <ShareDialog projectId={shareFor.id} projectName={shareFor.name} onClose={() => setShareFor(null)} />}
+      </StudioFrame>
+    );
+  }
 
   return (
     <div style={styles.page}>
@@ -616,6 +653,13 @@ const DASH_SECTIONS = [
   { id: 'credits', label: 'Credits and history' },
   { id: 'business', label: 'My business' },
 ] as const;
+
+const STUDIO_INTRO: Record<'projects' | 'restyles' | 'credits' | 'business', string> = {
+  projects: 'Every client project, with its stage, cost and the client\'s answer.',
+  restyles: 'Pictures and clips you made from a client\'s room photos.',
+  credits: 'Credits are used only for AI room pictures and clips.',
+  business: 'Shown on the page your client opens, with your notes.',
+};
 
 function greeting(): string {
   const h = new Date().getHours();

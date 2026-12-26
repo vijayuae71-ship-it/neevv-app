@@ -2,7 +2,7 @@
 
 import type { Layout, Room, ProjectRequirements, BOQ, Column, Setbacks, LayoutOpening, RoomInterior, FurnitureItem } from '../types';
 import { planCircuits, circuitDemand, ASSUMED_FOUNDING_DEPTH_M, PARAPET_HEIGHT_MM, ELEC_KINDS, electricalBreakdown, electricalPoints, fixturesFor, fixtureTotals, isNiche, WALL_EXTERNAL_MM, WALL_INTERNAL_MM } from './quantityRules';
-import { COMPOUND_WALL_HEIGHT_MM, COMPOUND_WALL_THICKNESS_MM, FLOOR_TO_FLOOR_MM, PLINTH_HEIGHT_MM, STAIR_HEAD_ROOM_MM, floorLevelMm, gateCentreM, gateWidthM, mainDoorCentreM, ohtPlacement, ohtTanks, rainwaterPipes, roofLevelMm, sumpPlacement, sumpSizeM, waterStorage, neighboursOn, openSpans, stairMouth } from './buildingModel';
+import { RAIL_MM, WALL_FINISHED_INT_MM, wallInsetMm, COMPOUND_WALL_HEIGHT_MM, COMPOUND_WALL_THICKNESS_MM, FLOOR_TO_FLOOR_MM, PLINTH_HEIGHT_MM, STAIR_HEAD_ROOM_MM, floorLevelMm, gateCentreM, gateWidthM, mainDoorCentreM, ohtPlacement, ohtTanks, rainwaterPipes, roofLevelMm, sumpPlacement, sumpSizeM, waterStorage, neighboursOn, openSpans, stairMouth } from './buildingModel';
 import { VectorContext, type VectorSheet } from './vectorCanvas';
 import { officeServices, isOfficeLayout, type ServicePoint } from './officeServices';
 import { getDefaultFurniture, mapRoomTypeToFinish } from './interiorTemplates';
@@ -612,8 +612,7 @@ function openingLegend(k: Context, x: number, y: number): void {
 
 /* ═════════ Drafting kit (shared by every plan sheet) ═════════ */
 /** Finished internal partition as reserved by the planner: 115 mm brick + plaster both faces ≈ 150 mm. */
-const WALL_PLAN_INT_MM = 150;
-const RAIL_MM = 100;
+const WALL_PLAN_INT_MM = WALL_FINISHED_INT_MM;
 type PSide = 'front' | 'rear' | 'left' | 'right';
 const INWARD: Record<PSide, number> = { front: 1, rear: -1, left: 1, right: -1 };
 function onBuildingEdge(k: Context, r: ModelRoom, side: PSide): boolean {
@@ -640,13 +639,7 @@ function balconyIntervals(k: Context, r: ModelRoom, side: PSide): [number, numbe
     .map(n => [toModel(n.a), toModel(n.b)] as [number, number]).filter(([a, b]) => !open.some(([u, v]) => a < v - 1 && b > u + 1));
 }
 const modelAlong = (r: ModelRoom, side: PSide) => (m: number) => side === 'front' || side === 'rear' ? r.x + (m - r.source.x) * 1000 : r.y + (m - r.source.y) * 1000;
-function sideInset(k: Context, r: ModelRoom, side: PSide): number {
-  if (onBuildingEdge(k, r, side)) return r.source.type === 'balcony' ? RAIL_MM : WALL_EXTERNAL_MM;
-  const len = side === 'front' || side === 'rear' ? r.w : r.d;
-  const open = openIntervals(k, r, side).reduce((s, [a, b]) => s + b - a, 0);
-  if (open >= len - 10) return 0;
-  return balconyIntervals(k, r, side).reduce((s, [a, b]) => s + b - a, 0) >= len - 10 ? WALL_EXTERNAL_MM / 2 : WALL_PLAN_INT_MM / 2;
-}
+const sideInset = (k: Context, r: ModelRoom, side: PSide): number => wallInsetMm(r.source, selected(k).map(v => v.source), side, onBuildingEdge(k, r, side));
 /** Clear (inside-finish) rectangle of a room, model mm. */
 function clearRect(k: Context, r: ModelRoom): Bounds {
   const f = sideInset(k, r, 'front'), re = sideInset(k, r, 'rear'), l = sideInset(k, r, 'left'), ri = sideInset(k, r, 'right');

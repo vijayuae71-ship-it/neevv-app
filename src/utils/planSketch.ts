@@ -1,5 +1,5 @@
 import type { Layout, Room } from '../types';
-import { openSpans, placeOpenings, stairMouth, type Face } from './buildingModel';
+import { clearSizeMm, openSpans, placeOpenings, stairMouth, type Face } from './buildingModel';
 import { isNiche, WALL_EXTERNAL_MM, WALL_INTERNAL_MM } from './quantityRules';
 
 /**
@@ -15,7 +15,8 @@ export interface PlanLabel { roomId: string; lines: string[]; size: string; x: n
 export interface PlanPiece { kind: string; roomId: string; path: string; box: Box }
 export interface PlanFloor {
   W: number; H: number;
-  rooms: { id: string; type: string; name: string; box: Box; tone: 'dry' | 'wet' | 'deck' }[];
+  /** box: to the middle of the walls. clear: the size inside the finished walls, as printed on the sheets */
+  rooms: { id: string; type: string; name: string; box: Box; clear: { w: number; h: number }; tone: 'dry' | 'wet' | 'deck' }[];
   outer: Box[]; inner: Box[]; parapet: [number, number, number, number][];
   doors: PlanDoor[]; windows: PlanWindow[]; niches: Box[]; planks: string; stairs: string;
   furniture: PlanPiece[]; labels: PlanLabel[]; unlabelled: string[];
@@ -47,7 +48,7 @@ export function planFloor(layout: Layout, floor: number, pxPerMm: number, showSi
   // Looking from the road, the planner's left-to-right runs right-to-left on the page.
   const onPage = (r: Room): Box => ({ x: W - mm(r.x + r.width), y: H - mm(r.y + r.depth), w: mm(r.width), h: mm(r.depth) });
   const src = all.filter((r) => !isNiche(r) && r.width > 0 && r.depth > 0);
-  const rooms = src.map((r) => ({ id: r.id, type: r.type as string, name: r.name, box: onPage(r), tone: (r.type === 'balcony' ? 'deck' : WET.includes(r.type) ? 'wet' : 'dry') as 'dry' | 'wet' | 'deck' }));
+  const rooms = src.map((r) => ({ id: r.id, type: r.type as string, name: r.name, box: onPage(r), clear: ((c) => ({ w: c.w, h: c.d }))(clearSizeMm(r, all, layout.buildableWidthM, layout.buildableDepthM)), tone: (r.type === 'balcony' ? 'deck' : WET.includes(r.type) ? 'wet' : 'dry') as 'dry' | 'wet' | 'deck' }));
   const niches = all.filter(isNiche).map((r) => ({ id: r.id, box: onPage(r) }));
   const at = (x: number, y: number) => rooms.findIndex(({ box: b }) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
 
@@ -166,7 +167,7 @@ export function planFloor(layout: Layout, floor: number, pxPerMm: number, showSi
     if (r.type === 'staircase') return;
     const blocked = keep.filter((k) => hits(k, clears[i]));
     let set = furnish(r.type, r.name, r.id, clears[i], blocked, windows.filter((w) => w.roomId === r.id).map((w) => w.gap));
-    const size = `${r.box.w} × ${r.box.h}`, name = shortName(r.name);
+    const size = `${r.clear.w} × ${r.clear.h}`, name = shortName(r.name);
     let label: PlanLabel | null = null;
     for (const px of [11, 10, 9]) {
       for (let k = set.length; k >= 0 && !label; k--) {
