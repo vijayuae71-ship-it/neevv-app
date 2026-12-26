@@ -10,6 +10,8 @@ import { ModelARView } from './ModelARView';
 import { PlanSketch } from './PlanSketch';
 import { WalkThrough } from './WalkThrough';
 import { ProfessionalExport } from './ProfessionalExport';
+import { useEdition } from '@/hooks/useEdition';
+import { planChecks } from '../utils/studioWords';
 import { Box, Sparkles, Ruler, Smartphone, LayoutGrid, Footprints, Download } from 'lucide-react';
 
 /** Floating dimension info panel */
@@ -57,6 +59,7 @@ interface Props {
 }
 
 export const IsometricView: React.FC<Props> = ({ layout, requirements, structuralResult }) => {
+  const studio = useEdition() === 'architect';
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<any>(null);
   const sceneRef = useRef<any>(null);
@@ -306,7 +309,7 @@ export const IsometricView: React.FC<Props> = ({ layout, requirements, structura
             <details className="text-[11px] text-gray-600 bg-gray-50 rounded-lg p-2">
               <summary className="cursor-pointer font-medium">Architect&apos;s notes &amp; assumptions</summary>
               <ul className="list-disc pl-4 mt-1 space-y-0.5">
-                {(layout.plannerChecks ?? []).filter(c => c.status === 'WARNING' || c.status === 'UNVERIFIED').map((c, i) => (
+                {studio ? [...planChecks(layout).toLookAt, ...planChecks(layout).toConfirm].map((x) => <li key={x}>{x}</li>) : (layout.plannerChecks ?? []).filter(c => c.status === 'WARNING' || c.status === 'UNVERIFIED').map((c, i) => (
                   <li key={i}><span className="font-medium">{c.status === 'UNVERIFIED' ? 'To confirm locally' : 'Note'}:</span> {c.item} — {c.detail}</li>
                 ))}
               </ul>

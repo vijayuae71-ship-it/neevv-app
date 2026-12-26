@@ -10,6 +10,7 @@ import { planFloor, shortName } from '@/utils/planSketch';
 import { sheetIndex } from '@/utils/drawingEngine';
 import { PlanSketch } from './PlanSketch';
 import { FINISH } from './StudioFields';
+import { CAD_RULE } from '@/utils/studioWords';
 
 // Every line here describes what the app does today.
 const NOTES = [
@@ -17,7 +18,7 @@ const NOTES = [
   'You confirm local bylaws and approvals.',
   'You choose what is signed and issued.',
   'Material and labour rates are yours to change. Ours are indicative market prices.',
-  'Sheets come as PDF, and as DXF for your CAD software.',
+  CAD_RULE,
 ];
 const QUESTIONS = [
   ['Can I start from a plan I already have?', 'Yes. Upload the drawing, correct what was read from it and carry on.'],

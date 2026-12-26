@@ -7,6 +7,7 @@ import { layoutFacts, sameLayout, upperFloorLine } from '../utils/layoutFacts';
 import type { PlannerSummary } from './LayoutSelector';
 import { FrameAction } from './StudioFrame';
 import { FloorPlans, ScreenTitle } from './StudioFields';
+import { countLine, planChecks } from '../utils/studioWords';
 
 interface Props {
   layouts: Layout[];
@@ -64,12 +65,13 @@ export default function StudioCompare({ layouts, chosen, requirements: r, custom
       <div className={`grid flex-1 gap-px bg-studio-ink ${one ? '' : layouts.length === 2 ? 'lg:grid-cols-2' : 'lg:grid-cols-2 min-[1500px]:grid-cols-3'}`}>
         {layouts.map((l, i) => {
           const on = i === at, { letter, title, why } = facts[i];
-          const checks = l.plannerChecks ?? [], notes = checks.filter((c) => c.status === 'WARNING');
+          const checks = planChecks(l);
           const rows: [string, string, boolean?][] = [
             ...(costs[i] ? [['Cost range', formatCostRange(costs[i]!), true] as [string, string, boolean]] : []),
             ['Built-up area', `${l.builtUpAreaSqFt.toLocaleString('en-IN')} sq ft`],
             ...(r.vastuCompliance ? [['Vastu score', `${l.vastuScore}%`] as [string, string]] : []),
-            ...(checks.length ? [['Automated checks agreed', `${checks.filter((c) => c.status === 'PASS').length} of ${checks.length}`] as [string, string]] : []),
+            ...(l.fsiValue ? [['FSI used', `${l.fsiUsed} of ${l.fsiValue}${l.fsiSource === 'assumed' ? ', assumed' : ''}`] as [string, string]] : []),
+            ...(l.plannerChecks?.length ? [['Room and plot checks', countLine(checks.passed, checks.toLookAt.length, checks.toConfirm.length)] as [string, string]] : []),
           ];
           return (
             <article key={`${i}-${l.id}`} aria-label={`Layout ${letter}`} className="flex min-w-0 flex-col gap-[18px] bg-sand px-4 py-6 md:px-7" style={{ boxShadow: on ? 'inset 0 4px 0 var(--color-studio-brand)' : undefined }}>
@@ -84,14 +86,12 @@ export default function StudioCompare({ layouts, chosen, requirements: r, custom
                     <dt>{k}</dt><dd className={`text-right ${big ? 'whitespace-nowrap text-[21px] font-extrabold tracking-[-0.02em]' : 'font-bold'}`}>{v}</dd>
                   </div>
                 ))}
-                {(notes.length > 0 || l.parkingNote) && (
+                {(checks.toLookAt.length > 0 || checks.toConfirm.length > 0 || l.parkingNote) && (
                   <details className="border-t border-studio-line text-[15px]">
                     <summary className="min-h-11 cursor-pointer py-2.5">Notes on this layout</summary>
-                    <ul className="list-disc space-y-1 pb-2 pl-5 text-studio-body">
-                      {l.parkingNote && <li>{l.parkingNote}.</li>}
-                      {l.fsiValue && <li>FSI used {l.fsiUsed} of {l.fsiValue}.</li>}
-                      {notes.map((c) => <li key={c.item + c.detail}>{c.item}: {c.detail}</li>)}
-                    </ul>
+                    {([['To look at', checks.toLookAt], ['To confirm', checks.toConfirm], ['Good to know', l.parkingNote ? [`${l.parkingNote}.`] : []]] as [string, string[]][]).map(([name, lines]) => lines.length > 0 && (
+                      <div key={name} className="pb-3"><b>{name}</b><ul className="list-disc space-y-1 pl-5 text-studio-body">{lines.map((x) => <li key={x}>{x}</li>)}</ul></div>
+                    ))}
                   </details>
                 )}
               </dl>

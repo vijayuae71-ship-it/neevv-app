@@ -20,6 +20,7 @@ import { WorkingDrawings } from '@/components/WorkingDrawings';
 import { BOQReport } from '@/components/BOQReport';
 import { INTERIOR_TABS, type InteriorTab, InteriorDesign } from '@/components/InteriorDesign';
 import { VerificationReport } from '@/components/VerificationReport';
+import StudioChecks from '@/components/StudioChecks';
 import ApartmentForm from '@/components/ApartmentForm';
 import { generateLayoutsDetailed, requirementsForLayout } from '@/utils/layoutGenerator';
 import { buildSingleRoom, type Wall } from '@/utils/singleRoom';
@@ -1177,7 +1178,8 @@ function HomePageInner() {
               <BOQReport boq={boq} layout={selectedLayout} steelByDia={(bbsResult as unknown as { summary?: { byDiameter?: { diaMm: number; totalWeightKg: number }[] } } | null)?.summary?.byDiameter} />
             )}
             {step === 'verification' && selectedLayout && requirements && (
-              <VerificationReport layout={selectedLayout} requirements={requirements} boq={boq} generatedDrawingTypes={generatedDrawingTypes} onValidationResult={handleValidationResult} />
+              studio ? <StudioChecks layout={selectedLayout} requirements={requirements} boq={boq} generatedDrawingTypes={generatedDrawingTypes} onValidationResult={handleValidationResult} onDrawings={() => setStep('working')} />
+                : <VerificationReport layout={selectedLayout} requirements={requirements} boq={boq} generatedDrawingTypes={generatedDrawingTypes} onValidationResult={handleValidationResult} />
             )}
             {step === 'interior' && selectedLayout && requirements && (
               <InteriorDesign layout={selectedLayout} requirements={requirements} tab={interiorTab} onTabChange={setInteriorTab} />

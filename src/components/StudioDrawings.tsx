@@ -1,5 +1,6 @@
 'use client';
 
+import { CAD_RULE } from '@/utils/studioWords';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { BOQ, Layout, ProjectRequirements } from '../types';
 import { authFetch } from '@/utils/authFetch';
@@ -174,7 +175,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
               </table>
             ) : (<><h2 className="!text-[17px] font-bold !tracking-normal">About this sheet</h2><p className="mt-2 text-base text-studio-body">{sheetNotes(r)[sheet.id]}</p></>)}
             {LOOKS.includes(sheet.id) && <div className="mt-5"><ElevationLookPicker seed={layout.designSeed} onChange={onLookChange} /></div>}
-            <p className="mt-6 text-studio-body">Need CAD files? Every sheet comes as DXF, which opens in AutoCAD, BricsCAD and LibreCAD.</p>
+            <p className="mt-6 text-studio-body">{CAD_RULE} DXF opens in AutoCAD, BricsCAD and LibreCAD.</p>
             <button type="button" className={`mt-3 ${second}`} onClick={() => download('dxf')} disabled={!ready || !!busy}>{busy === 'dxf' ? 'Preparing…' : 'Download DXF files'}</button>
           </div>
           <div className="mt-auto border-t border-studio-ink">
