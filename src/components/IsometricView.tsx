@@ -85,7 +85,8 @@ export const IsometricView: React.FC<Props> = ({ layout, requirements, structura
   const [showFloor, setShowFloor] = useState<number | 'all'>('all');
   const [cutaway, setCutaway] = useState(false);
   const [showDimensions, setShowDimensions] = useState(() => typeof window === 'undefined' || window.innerWidth >= 640); // on phones the panel would cover the house
-  const [viewMode, setViewMode] = useState<ViewMode>(layout.plannerVersion ? 'plan' : '3d');
+  const [picked, setViewMode] = useState<ViewMode | null>(null); // the edition is known only after the first render
+  const viewMode: ViewMode = picked ?? (layout.plannerVersion && !studio ? 'plan' : '3d');
 
   // Setup scene once on mount / layout change
   useEffect(() => {
@@ -249,8 +250,8 @@ export const IsometricView: React.FC<Props> = ({ layout, requirements, structura
 
   if (studio) {
     const views: { value: ViewMode; label: string }[] = [
-      ...(layout.plannerVersion ? [{ value: 'plan' as const, label: 'Floor plans' }] : []),
-      { value: '3d', label: '3D model' }, { value: 'walk', label: 'Walk inside' }, { value: 'ai', label: 'AI picture' }, { value: 'ar', label: 'View on site (AR)' },
+      { value: '3d', label: '3D model' }, { value: 'walk', label: 'Walk inside' }, ...(layout.plannerVersion ? [{ value: 'plan' as const, label: 'Floor plans' }] : []),
+      { value: 'ai', label: 'AI picture' }, { value: 'ar', label: 'View on site (AR)' },
     ];
     const about: Record<ViewMode, string> = {
       plan: 'Room sizes are inside the walls, in mm. The drawings, the structure and the BOQ all follow this plan.',
@@ -263,7 +264,7 @@ export const IsometricView: React.FC<Props> = ({ layout, requirements, structura
     return (
       <div className="pb-10 text-[17px] leading-normal">
         <FrameAction cost={cost} label="See the drawings" onClick={() => onDrawings?.()} />
-        <ScreenTitle title="3D view">{about[viewMode]}</ScreenTitle>
+        <ScreenTitle title={views.find((v) => v.value === viewMode)!.label}>{about[viewMode]}</ScreenTitle>
         <div className="border-b border-studio-ink px-4 py-2 md:px-7"><Tabs label="Ways to see the design" options={views} value={viewMode} onPick={setViewMode} /></div>
 
         {viewMode === 'plan' && (<>
