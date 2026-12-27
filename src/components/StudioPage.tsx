@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectRequirements } from '@/types';
 import { ARCHITECT_COPY } from '@/utils/edition';
 import { CONTACT } from '@/utils/brand';
@@ -13,6 +13,7 @@ import { PlanSketch } from './PlanSketch';
 import { FINISH } from './StudioFields';
 import { Signature } from './SignoffForm';
 import { CAD_RULE } from '@/utils/studioWords';
+import { SHOWCASE_3DRENDER, SHOWCASE_INTERIOR_3D } from '@/utils/showcaseImages';
 
 // Every line here describes what the app does today.
 const NOTES = [
@@ -86,14 +87,81 @@ const SHEETS = [['Working plan', 'working-plan'], ['Front elevation', 'front-ele
 /** Pen strokes for the sample signature. */
 const SAMPLE_SIGN = 'M70 170C95 70 130 50 128 105C126 160 88 200 100 150C112 108 150 100 156 130C160 156 172 160 190 128C200 108 214 112 212 138C210 164 232 160 250 126C262 104 276 114 270 140C266 164 292 158 312 124C330 96 338 60 326 58C312 58 306 150 322 158C344 166 372 120 392 122C410 126 396 160 420 154C446 146 478 128 520 118M92 206C210 190 360 184 500 178';
 
-/** One numbered step of the sample house. */
-const Step = ({ n, title, line, beside, className = '', children }: { n: number; title: string; line?: React.ReactNode; /** on phones the picture sits beside the words */ beside?: boolean; className?: string; children?: React.ReactNode }) => (
-  <li className={`${PAD} min-w-0 border-t border-studio-ink pb-6 pt-5 md:pb-8 md:pt-6 ${beside ? 'max-md:grid max-md:grid-cols-2 max-md:gap-x-5' : ''} ${className}`}>
-    <div><h3 className={H3}><span className="mr-2.5 text-studio-brand tabular-nums">{n}</span>{title}</h3>
-    {line && <p className="mt-1 text-studio-body">{line}</p>}</div>
-    {children && <div className={beside ? 'md:mt-4' : 'mt-4'}>{children}</div>}
+/** One numbered step of the sample house, a card in the row. */
+const Step = ({ n, title, line, className = '', children }: { n: number; title: string; line?: React.ReactNode; className?: string; children?: React.ReactNode }) => (
+  <li className={`w-[86%] shrink-0 snap-start border-r border-studio-ink px-5 pb-7 pt-5 md:w-[430px] md:px-7 md:pt-6 ${className}`}>
+    <h3 className={H3}><span className="mr-2.5 text-studio-brand tabular-nums">{n}</span>{title}</h3>
+    {line && <p className="mt-1 text-studio-body">{line}</p>}
+    <div className="mt-4">{children}</div>
   </li>
 );
+
+/** The steps side by side: swipe, or tap a number to go to that step. */
+function Flow({ names, children }: { names: string[]; children: React.ReactNode }) {
+  const row = useRef<HTMLOListElement>(null), tapped = useRef(0);
+  const [at, setAt] = useState(0);
+  const go = (i: number) => {
+    const el = row.current, card = el?.children[i] as HTMLElement | undefined;
+    if (!el || !card) return;
+    tapped.current = Date.now(); setAt(i);
+    el.scrollTo({ left: card.offsetLeft, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  const moved = () => {
+    const el = row.current;
+    if (!el || Date.now() - tapped.current < 900) return;
+    const cards = [...el.children] as HTMLElement[], end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+    setAt(end ? cards.length - 1 : cards.reduce((b, c, i) => (Math.abs(c.offsetLeft - el.scrollLeft) < Math.abs(cards[b].offsetLeft - el.scrollLeft) ? i : b), 0));
+  };
+  const move = 'min-h-11 font-semibold underline underline-offset-4 hover:text-studio-brand disabled:text-studio-body disabled:no-underline';
+  return (<>
+    <div className={`${PAD} flex items-center justify-between gap-6 border-t border-studio-ink py-1.5`}>
+      <div role="group" aria-label="Steps" className="flex flex-1 justify-between md:flex-none md:gap-3">
+        {names.map((name, i) => (
+          <button key={name} type="button" aria-label={`Step ${i + 1}, ${name}`} aria-current={i === at ? 'step' : undefined} onClick={() => go(i)}
+            className={`min-h-11 min-w-9 text-lg md:min-w-11 tabular-nums ${i === at ? 'font-bold text-studio-brand' : 'font-medium hover:text-studio-brand'}`}><span className={i === at ? 'studio-picked' : ''}>{i + 1}</span></button>
+        ))}
+      </div>
+      <div className="hidden gap-7 md:flex">
+        <button type="button" className={move} disabled={at === 0} onClick={() => go(at - 1)}>Previous step</button>
+        <button type="button" className={move} disabled={at === names.length - 1} onClick={() => go(at + 1)}>Next step</button>
+      </div>
+    </div>
+    <ol ref={row} onScroll={moved} tabIndex={0} aria-label="The house, step by step" className="relative flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain border-t border-studio-ink">{children}</ol>
+  </>);
+}
+
+/** The build film. It loads and plays only while it is on screen, and waits for a tap when less motion is asked for. */
+function BuildFilm() {
+  const film = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = film.current;
+    if (!v || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    let auto = false; // a film the visitor paused stays paused
+    const see = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && !auto) { auto = true; void v.play().catch(() => { auto = false; }); }
+      else if (!e.isIntersecting && auto && !v.paused) { v.pause(); auto = false; }
+    }, { threshold: 0.4 });
+    see.observe(v);
+    return () => see.disconnect();
+  }, []);
+  return (
+    <figure className="min-w-0">
+      <video ref={film} src="/landing/final-timelapse.mp4" poster="/hero-poster.jpg" muted loop playsInline controls preload="none" aria-label="A house being built, from the foundation to a furnished living room" className="block aspect-video w-full bg-studio-ink object-cover" />
+      <figcaption className="mt-2 text-[15px] text-studio-body">An AI film of another house being built.</figcaption>
+    </figure>
+  );
+}
+
+/** A bright AI picture for the look, and under it what the app made for layout A. */
+const LookAndReal = ({ look, lookAlt, real, realAlt, children }: { look: string; lookAlt: string; real: string; realAlt: string; children: React.ReactNode }) => (<>
+  {/* eslint-disable-next-line @next/next/no-img-element */}
+  <img src={look} width={560} height={420} loading="lazy" alt={lookAlt} className="block aspect-[8/5] w-full object-cover md:aspect-[4/3]" />
+  <div className="mt-3 flex items-center gap-4">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={real} width={1000} height={750} loading="lazy" alt={realAlt} className="block aspect-[4/3] w-[38%] shrink-0 bg-white object-cover" />
+    <p className="text-[15px] text-studio-body">{children}</p>
+  </div>
+</>);
 
 /** The first house of the meeting, through every step of the app. */
 function OneHouse() {
@@ -106,19 +174,20 @@ function OneHouse() {
   }, [first]);
   if (!first || !ways[0]?.boq) return null;
   const { req, layout } = first, a = ways[0].boq;
-  const top = [...a.lineItems].sort((x, y) => y.amount - x.amount).slice(0, 3);
-  const line = 'lg:border-r';
+  const top = [...a.lineItems].sort((x, y) => y.amount - x.amount).slice(0, 5);
+  const brief = [['Plot', `${req.plotWidthFt} × ${req.plotDepthFt} ft`], ['Road side', req.facing], ['Bedrooms', String(req.bedroomsTotal)], ['Finish', FINISH[req.budget].replace(/ finish$/, '')]];
   return (
     <section id="house" className="scroll-mt-16 border-b border-studio-ink">
       <div className={`${PAD} flex flex-wrap items-end justify-between gap-x-12 gap-y-3.5 pb-8 pt-12 md:pt-16`}>
         <h2 className={H2}>One house, start to finish</h2>
-        <p className="mb-1.5 max-w-[40ch] text-studio-body">The sample house above, from the client’s first words to the drawings and the BOQ.</p>
+        <p className="mb-1.5 max-w-[40ch] text-studio-body">The sample house above, from the client’s first words to the building site. Swipe to follow it.</p>
       </div>
-      <ol className="lg:grid lg:grid-cols-12">
-        <Step n={1} title="Take the brief" className={`lg:col-span-3 ${line}`} line={`${req.plotWidthFt} × ${req.plotDepthFt} ft plot, road on the ${req.facing.toLowerCase()}, ${inWords(req.bedroomsTotal ?? 0)} bedrooms, ${FINISH[req.budget].toLowerCase()}.`}>
-          <p className="hidden text-[25px] font-medium leading-[1.35] lg:block">“{first.says}”</p>
+      <Flow names={['Brief', 'Layouts', 'Client signs', '3D', 'Interiors', 'Draft sheets', 'BOQ', 'Site']}>
+        <Step n={1} title="Take the brief" line="What your client says is enough to start.">
+          <p className="mb-5 text-[25px] font-medium leading-[1.35]">“{first.says}”</p>
+          <dl>{brief.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-t border-studio-line py-[9px]"><dt>{k}</dt><dd className="font-bold">{v}</dd></div>)}</dl>
         </Step>
-        <Step n={2} title={ways.length === 1 ? 'See the layout' : 'Compare the layouts'} className="lg:col-span-9">
+        <Step n={2} title={ways.length === 1 ? 'See the layout' : 'Compare the layouts'} line="Every plan comes with its cost and Vastu score." className="md:w-[760px]">
           <div className="flex flex-wrap gap-x-11 gap-y-6">
             {ways.map(({ layout: l, boq, fact }) => (
               <div key={fact.letter} className="min-w-0 flex-[1_1_270px]">
@@ -128,37 +197,42 @@ function OneHouse() {
             ))}
           </div>
         </Step>
-        <Step n={3} beside title="Your client signs" className={`lg:col-span-4 ${line}`} line="Send layout A as a link. Your client asks for a change, or signs with a finger.">
+        <Step n={3} title="Your client signs" line="Send layout A as a link. Your client asks for a change, or signs with a finger.">
           <div className="border border-studio-line bg-white px-4 py-3 md:px-5 md:py-4">
             <p className="font-bold">Version 1 is signed</p>
             <Signature path={SAMPLE_SIGN} className="my-1 block w-full max-w-[220px]" />
             <p className="text-[15px] text-studio-body">Sample signature</p>
           </div>
         </Step>
-        <Step n={4} title="Show it in 3D" className={`lg:col-span-4 ${line}`} line="Turn the model, or walk through the rooms.">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/studio/model-3d.webp" width={1000} height={750} loading="lazy" alt="3D model of layout A from the road side, with the gate, the porch and the first floor balcony" className="block aspect-[8/5] w-full object-cover object-[50%_10%] md:aspect-[4/3]" />
+        <Step n={4} title="Show it in 3D" line="Turn the model, walk inside, or make an AI picture.">
+          <LookAndReal look={SHOWCASE_3DRENDER} lookAlt="AI picture of a two-storey house at dusk, with a lit porch and a glass balcony" real="/studio/model-3d.webp" realAlt="3D model of layout A from the road side, with the gate, the porch and the first floor balcony">
+            The 3D model of layout A. The big one is an AI picture of another house, for the look.
+          </LookAndReal>
         </Step>
-        <Step n={5} beside title="Set the interiors" className="lg:col-span-4" line="Pick a style. Every room gets drawings and a cost, like this kitchen.">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/studio/kitchen.webp" width={1040} height={780} loading="lazy" alt="Furniture layout of the kitchen in layout A, with sizes in mm" className="block h-auto w-full bg-white" />
+        <Step n={5} title="Set the interiors" line="Pick a style. Every room gets drawings and a cost.">
+          <LookAndReal look={SHOWCASE_INTERIOR_3D} lookAlt="AI picture of a warm living and dining room with wood finishes" real="/studio/kitchen.webp" realAlt="Furniture layout of the kitchen in layout A, with sizes in mm">
+            The kitchen drawing of layout A. The big one is an AI picture of another home.
+          </LookAndReal>
         </Step>
-        <Step n={6} title={`Get ${sheetIndex(layout.floors.length).length} draft sheets`} className={`lg:col-span-8 ${line}`} line="PDF and DXF, all from the layout your client chose. Tap a sheet to open it.">
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
+        <Step n={6} title={`Get ${sheetIndex(layout.floors.length).length} draft sheets`} className="md:w-[760px]" line="PDF and DXF, all from the layout your client chose. Tap a sheet to open it.">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-4 md:grid-cols-4">
             {SHEETS.map(([name, file]) => (
               <li key={file}><a href={`/studio/${file}.webp`} target="_blank" rel="noopener" className="block font-semibold underline underline-offset-4 hover:text-studio-brand">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/studio/${file}-small.webp`} width={640} height={608} loading="lazy" alt="" className="mb-2 block h-auto w-full bg-white" />{name}</a></li>
+                <img src={`/studio/${file}-small.webp`} width={640} height={608} loading="lazy" alt="" className="mb-2 block aspect-[4/3] w-full bg-white object-contain" />{name}</a></li>
             ))}
           </ul>
           <p className="mt-5 text-[15px] text-studio-body">Preliminary. An architect and engineer must review and complete them before anyone builds.</p>
         </Step>
-        <Step n={7} title="Hand over the BOQ" className="lg:col-span-4" line={`${a.lineItems.length} items in Excel. Change any rate to your own.`}>
+        <Step n={7} title="Hand over the BOQ" line={`${a.lineItems.length} items in Excel. Change any rate to your own.`}>
           <p className="mb-3 whitespace-nowrap text-[30px] font-extrabold leading-[1.15] tracking-[-0.03em]">{formatCostRange(a.totalCost)}</p>
           <p className="border-t border-studio-line py-[9px] text-[15px] text-studio-body">The largest items</p>
           <dl className="tabular-nums">{top.map((l) => <div key={l.sno} className="flex justify-between gap-3 border-t border-studio-line py-[9px]"><dt className="min-w-0">{l.description}</dt><dd className="shrink-0 font-bold">₹{Math.round(l.amount).toLocaleString('en-IN')}</dd></div>)}</dl>
         </Step>
-      </ol>
+        <Step n={8} title="Then it gets built" line="Your team takes the reviewed drawings to site." className="md:w-[700px]">
+          <BuildFilm />
+        </Step>
+      </Flow>
     </section>
   );
 }
