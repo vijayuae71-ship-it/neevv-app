@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectRequirements } from '@/types';
 import { ARCHITECT_COPY } from '@/utils/edition';
 import { CONTACT } from '@/utils/brand';
@@ -13,6 +13,7 @@ import { PlanSketch } from './PlanSketch';
 import { FINISH } from './StudioFields';
 import { Signature } from './SignoffForm';
 import { CAD_RULE } from '@/utils/studioWords';
+import { SHOWCASE_3DRENDER, SHOWCASE_INTERIOR_3D } from '@/utils/showcaseImages';
 
 // Every line here describes what the app does today.
 const NOTES = [
@@ -95,6 +96,39 @@ const Step = ({ n, title, line, beside, className = '', children }: { n: number;
   </li>
 );
 
+/** The build film. It loads and plays only while it is on screen, and waits for a tap when less motion is asked for. */
+function BuildFilm() {
+  const film = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = film.current;
+    if (!v || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    let auto = false; // a film the visitor paused stays paused
+    const see = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && !auto) { auto = true; void v.play().catch(() => { auto = false; }); }
+      else if (!e.isIntersecting && auto && !v.paused) { v.pause(); auto = false; }
+    }, { threshold: 0.4 });
+    see.observe(v);
+    return () => see.disconnect();
+  }, []);
+  return (
+    <figure className="min-w-0">
+      <video ref={film} src="/landing/final-timelapse.mp4" poster="/hero-poster.jpg" muted loop playsInline controls preload="none" aria-label="A house being built, from the foundation to a furnished living room" className="block aspect-video w-full bg-studio-ink object-cover" />
+      <figcaption className="mt-2 text-[15px] text-studio-body">An AI film of another house being built.</figcaption>
+    </figure>
+  );
+}
+
+/** A bright AI picture for the look, and under it what the app made for layout A. */
+const LookAndReal = ({ look, lookAlt, real, realAlt, children }: { look: string; lookAlt: string; real: string; realAlt: string; children: React.ReactNode }) => (<>
+  {/* eslint-disable-next-line @next/next/no-img-element */}
+  <img src={look} width={560} height={420} loading="lazy" alt={lookAlt} className="block aspect-[8/5] w-full object-cover md:aspect-[4/3]" />
+  <div className="mt-3 flex items-center gap-4">
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={real} width={1000} height={750} loading="lazy" alt={realAlt} className="block aspect-[4/3] w-[38%] shrink-0 bg-white object-cover" />
+    <p className="text-[15px] text-studio-body">{children}</p>
+  </div>
+</>);
+
 /** The first house of the meeting, through every step of the app. */
 function OneHouse() {
   const first = meetingTurns()[0];
@@ -110,9 +144,12 @@ function OneHouse() {
   const line = 'lg:border-r';
   return (
     <section id="house" className="scroll-mt-16 border-b border-studio-ink">
-      <div className={`${PAD} flex flex-wrap items-end justify-between gap-x-12 gap-y-3.5 pb-8 pt-12 md:pt-16`}>
-        <h2 className={H2}>One house, start to finish</h2>
-        <p className="mb-1.5 max-w-[40ch] text-studio-body">The sample house above, from the client’s first words to the drawings and the BOQ.</p>
+      <div className={`${PAD} grid gap-x-12 gap-y-6 pb-8 pt-12 md:grid-cols-2 md:items-center md:py-12`}>
+        <div>
+          <h2 className={H2}>One house, start to finish</h2>
+          <p className="mt-3.5 max-w-[40ch] text-studio-body">The sample house above, from the client’s first words to the drawings and the BOQ.</p>
+        </div>
+        <BuildFilm />
       </div>
       <ol className="lg:grid lg:grid-cols-12">
         <Step n={1} title="Take the brief" className={`lg:col-span-3 ${line}`} line={`${req.plotWidthFt} × ${req.plotDepthFt} ft plot, road on the ${req.facing.toLowerCase()}, ${inWords(req.bedroomsTotal ?? 0)} bedrooms, ${FINISH[req.budget].toLowerCase()}.`}>
@@ -135,13 +172,15 @@ function OneHouse() {
             <p className="text-[15px] text-studio-body">Sample signature</p>
           </div>
         </Step>
-        <Step n={4} title="Show it in 3D" className={`lg:col-span-4 ${line}`} line="Turn the model, or walk through the rooms.">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/studio/model-3d.webp" width={1000} height={750} loading="lazy" alt="3D model of layout A from the road side, with the gate, the porch and the first floor balcony" className="block aspect-[8/5] w-full object-cover object-[50%_10%] md:aspect-[4/3]" />
+        <Step n={4} title="Show it in 3D" className={`lg:col-span-4 ${line}`} line="Turn the model, walk inside, or make an AI picture.">
+          <LookAndReal look={SHOWCASE_3DRENDER} lookAlt="AI picture of a two-storey house at dusk, with a lit porch and a glass balcony" real="/studio/model-3d.webp" realAlt="3D model of layout A from the road side, with the gate, the porch and the first floor balcony">
+            The 3D model of layout A. The big one is an AI picture of another house, for the look.
+          </LookAndReal>
         </Step>
-        <Step n={5} beside title="Set the interiors" className="lg:col-span-4" line="Pick a style. Every room gets drawings and a cost, like this kitchen.">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/studio/kitchen.webp" width={1040} height={780} loading="lazy" alt="Furniture layout of the kitchen in layout A, with sizes in mm" className="block h-auto w-full bg-white" />
+        <Step n={5} title="Set the interiors" className="lg:col-span-4" line="Pick a style. Every room gets drawings and a cost.">
+          <LookAndReal look={SHOWCASE_INTERIOR_3D} lookAlt="AI picture of a warm living and dining room with wood finishes" real="/studio/kitchen.webp" realAlt="Furniture layout of the kitchen in layout A, with sizes in mm">
+            The kitchen drawing of layout A. The big one is an AI picture of another home.
+          </LookAndReal>
         </Step>
         <Step n={6} title={`Get ${sheetIndex(layout.floors.length).length} draft sheets`} className={`lg:col-span-8 ${line}`} line="PDF and DXF, all from the layout your client chose. Tap a sheet to open it.">
           <ul className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
