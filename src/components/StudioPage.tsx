@@ -5,13 +5,13 @@ import type { ProjectRequirements } from '@/types';
 import { ARCHITECT_COPY } from '@/utils/edition';
 import { CONTACT } from '@/utils/brand';
 import { DEFAULT_PRICING } from '@/utils/studioPricing';
-import { costParts, estimateLayoutBOQ, formatCostRange } from '@/utils/projectEstimate';
+import { estimateLayoutBOQ, formatCostRange } from '@/utils/projectEstimate';
 import { inWords, layoutFacts } from '@/utils/layoutFacts';
 import { meetingTurns, plotLine } from '@/utils/meetingDemo';
-import { planFloor, shortName } from '@/utils/planSketch';
 import { sheetIndex } from '@/utils/drawingEngine';
 import { PlanSketch } from './PlanSketch';
 import { FINISH } from './StudioFields';
+import { Signature } from './SignoffForm';
 import { CAD_RULE } from '@/utils/studioWords';
 
 // Every line here describes what the app does today.
@@ -81,7 +81,21 @@ function Meeting({ tried, onTry }: { tried?: ProjectRequirements | null; onTry: 
   );
 }
 
-/** The first house of the meeting, from its brief to its first sheet. */
+/** Four of the draft sheets, saved from the app for layout A of this house: the drawing, and the full sheet it opens. */
+const SHEETS = [['Working plan', 'working-plan'], ['Front elevation', 'front-elevation'], ['Beams and slabs', 'beams-slabs'], ['Electrical', 'electrical']];
+/** Pen strokes for the sample signature. */
+const SAMPLE_SIGN = 'M70 170C95 70 130 50 128 105C126 160 88 200 100 150C112 108 150 100 156 130C160 156 172 160 190 128C200 108 214 112 212 138C210 164 232 160 250 126C262 104 276 114 270 140C266 164 292 158 312 124C330 96 338 60 326 58C312 58 306 150 322 158C344 166 372 120 392 122C410 126 396 160 420 154C446 146 478 128 520 118M92 206C210 190 360 184 500 178';
+
+/** One numbered step of the sample house. */
+const Step = ({ n, title, line, beside, className = '', children }: { n: number; title: string; line?: React.ReactNode; /** on phones the picture sits beside the words */ beside?: boolean; className?: string; children?: React.ReactNode }) => (
+  <li className={`${PAD} min-w-0 border-t border-studio-ink pb-6 pt-5 md:pb-8 md:pt-6 ${beside ? 'max-md:grid max-md:grid-cols-2 max-md:gap-x-5' : ''} ${className}`}>
+    <div><h3 className={H3}><span className="mr-2.5 text-studio-brand tabular-nums">{n}</span>{title}</h3>
+    {line && <p className="mt-1 text-studio-body">{line}</p>}</div>
+    {children && <div className={beside ? 'md:mt-4' : 'mt-4'}>{children}</div>}
+  </li>
+);
+
+/** The first house of the meeting, through every step of the app. */
 function OneHouse() {
   const first = meetingTurns()[0];
   const ways = useMemo(() => {
@@ -92,21 +106,19 @@ function OneHouse() {
   }, [first]);
   if (!first || !ways[0]?.boq) return null;
   const { req, layout } = first, a = ways[0].boq;
-  const brief = [['Plot', `${req.plotWidthFt} × ${req.plotDepthFt} ft`], ['Road side', req.facing], ['Bedrooms', String(req.bedroomsTotal)], ['Finish', FINISH[req.budget].replace(/ finish$/, '')]];
-  const rooms = planFloor(layout, 0, 0.06).rooms.map((r) => ({ ...r, area: r.clear.w * r.clear.h })).sort((x, y) => y.area - x.area);
+  const top = [...a.lineItems].sort((x, y) => y.amount - x.amount).slice(0, 3);
+  const line = 'lg:border-r';
   return (
     <section id="house" className="scroll-mt-16 border-b border-studio-ink">
       <div className={`${PAD} flex flex-wrap items-end justify-between gap-x-12 gap-y-3.5 pb-8 pt-12 md:pt-16`}>
         <h2 className={H2}>One house, start to finish</h2>
-        <p className="mb-1.5 max-w-[40ch] text-studio-body">The sample house above, from the first conversation to a sheet you can develop.</p>
+        <p className="mb-1.5 max-w-[40ch] text-studio-body">The sample house above, from the client’s first words to the drawings and the BOQ.</p>
       </div>
-      <div className="border-t border-studio-ink lg:flex">
-        <div className={`${PAD} border-b border-studio-ink pb-8 pt-6 lg:w-[342px] lg:shrink-0 lg:border-b-0 lg:border-r`}>
-          <h3 className={`mb-3.5 ${H3}`}>The brief</h3>
-          <dl>{brief.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-t border-studio-line py-[9px]"><dt>{k}</dt><dd className="font-bold">{v}</dd></div>)}</dl>
-        </div>
-        <div className={`${PAD} min-w-0 flex-1 pb-8 pt-6`}>
-          <h3 className={`mb-3.5 ${H3}`}>{ways.length === 1 ? 'The layout' : `${inWords(ways.length).replace(/^./, (c) => c.toUpperCase())} ways to build it`}</h3>
+      <ol className="lg:grid lg:grid-cols-12">
+        <Step n={1} title="Take the brief" className={`lg:col-span-3 ${line}`} line={`${req.plotWidthFt} × ${req.plotDepthFt} ft plot, road on the ${req.facing.toLowerCase()}, ${inWords(req.bedroomsTotal ?? 0)} bedrooms, ${FINISH[req.budget].toLowerCase()}.`}>
+          <p className="hidden text-[25px] font-medium leading-[1.35] lg:block">“{first.says}”</p>
+        </Step>
+        <Step n={2} title={ways.length === 1 ? 'See the layout' : 'Compare the layouts'} className="lg:col-span-9">
           <div className="flex flex-wrap gap-x-11 gap-y-6">
             {ways.map(({ layout: l, boq, fact }) => (
               <div key={fact.letter} className="min-w-0 flex-[1_1_270px]">
@@ -115,34 +127,38 @@ function OneHouse() {
               </div>
             ))}
           </div>
-        </div>
-      </div>
-      <div className="border-t border-studio-ink lg:flex">
-        <div className={`${PAD} flex min-w-0 flex-1 flex-wrap gap-x-11 gap-y-5 border-b border-studio-ink py-6 lg:border-b-0 lg:border-r`}>
-          <div className="min-w-0 flex-[3_1_330px]">
-            <h3 className={H3}>The draft sheet</h3>
-            <p className="mb-3.5 mt-0.5 text-studio-body">Ground floor working plan, layout A</p>
-            <PlanSketch layout={layout} facing={req.facing} floorIndex={0} sheet bare />
+        </Step>
+        <Step n={3} beside title="Your client signs" className={`lg:col-span-4 ${line}`} line="Send layout A as a link. Your client asks for a change, or signs with a finger.">
+          <div className="border border-studio-line bg-white px-4 py-3 md:px-5 md:py-4">
+            <p className="font-bold">Version 1 is signed</p>
+            <Signature path={SAMPLE_SIGN} className="my-1 block w-full max-w-[220px]" />
+            <p className="text-[15px] text-studio-body">Sample signature</p>
           </div>
-          <div className="flex flex-[1_1_230px] flex-col justify-between gap-6">
-            <table className="w-full border-collapse text-[15px] tabular-nums">
-              <caption className="pb-2 text-left font-bold">Clear room sizes in mm</caption>
-              <tbody>{rooms.map((r) => <tr key={r.id} className="border-t border-studio-line"><th scope="row" className="py-[7px] text-left font-normal">{shortName(r.name)}</th><td className="whitespace-nowrap py-[7px] text-right">{r.clear.w} × {r.clear.h}</td></tr>)}</tbody>
-            </table>
-            <div className="flex flex-col gap-3.5">
-              <p>One of {sheetIndex(layout.floors.length).length} draft sheets. All of them follow the layout your client chose.</p>
-              <p className="text-studio-body">Preliminary. An architect and engineer must review and complete it before anyone builds.</p>
-              <a href="/studio/working-plan.webp" target="_blank" rel="noopener" className="self-start py-2.5 font-bold underline underline-offset-4 hover:text-studio-brand">Open the sheet</a>
-            </div>
-          </div>
-        </div>
-        <div className={`${PAD} py-6 lg:w-[302px] lg:shrink-0`}>
-          <h3 className={H3}>Cost of layout A</h3>
-          <p className="mb-4 mt-2 whitespace-nowrap text-[30px] font-extrabold leading-[1.15] tracking-[-0.03em]">{formatCostRange(a.totalCost)}</p>
-          <dl className="tabular-nums">{costParts(a).map((p) => <div key={p.label} className="flex justify-between gap-3 border-t border-studio-line py-[9px]"><dt>{p.label}</dt><dd className="font-bold">{p.percent}%</dd></div>)}</dl>
-          <p className="mt-4 text-[15px] text-studio-body">Itemised in Excel. Change any rate to your own.</p>
-        </div>
-      </div>
+        </Step>
+        <Step n={4} title="Show it in 3D" className={`lg:col-span-4 ${line}`} line="Turn the model, or walk through the rooms.">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/studio/model-3d.webp" width={1000} height={750} loading="lazy" alt="3D model of layout A from the road side, with the gate, the porch and the first floor balcony" className="block aspect-[8/5] w-full object-cover object-[50%_10%] md:aspect-[4/3]" />
+        </Step>
+        <Step n={5} beside title="Set the interiors" className="lg:col-span-4" line="Pick a style. Every room gets drawings and a cost, like this kitchen.">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/studio/kitchen.webp" width={1040} height={780} loading="lazy" alt="Furniture layout of the kitchen in layout A, with sizes in mm" className="block h-auto w-full bg-white" />
+        </Step>
+        <Step n={6} title={`Get ${sheetIndex(layout.floors.length).length} draft sheets`} className={`lg:col-span-8 ${line}`} line="PDF and DXF, all from the layout your client chose. Tap a sheet to open it.">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4">
+            {SHEETS.map(([name, file]) => (
+              <li key={file}><a href={`/studio/${file}.webp`} target="_blank" rel="noopener" className="block font-semibold underline underline-offset-4 hover:text-studio-brand">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/studio/${file}-small.webp`} width={640} height={608} loading="lazy" alt="" className="mb-2 block h-auto w-full bg-white" />{name}</a></li>
+            ))}
+          </ul>
+          <p className="mt-5 text-[15px] text-studio-body">Preliminary. An architect and engineer must review and complete them before anyone builds.</p>
+        </Step>
+        <Step n={7} title="Hand over the BOQ" className="lg:col-span-4" line={`${a.lineItems.length} items in Excel. Change any rate to your own.`}>
+          <p className="mb-3 whitespace-nowrap text-[30px] font-extrabold leading-[1.15] tracking-[-0.03em]">{formatCostRange(a.totalCost)}</p>
+          <p className="border-t border-studio-line py-[9px] text-[15px] text-studio-body">The largest items</p>
+          <dl className="tabular-nums">{top.map((l) => <div key={l.sno} className="flex justify-between gap-3 border-t border-studio-line py-[9px]"><dt className="min-w-0">{l.description}</dt><dd className="shrink-0 font-bold">₹{Math.round(l.amount).toLocaleString('en-IN')}</dd></div>)}</dl>
+        </Step>
+      </ol>
     </section>
   );
 }
