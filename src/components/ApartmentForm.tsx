@@ -1,5 +1,6 @@
 'use client';
 
+import { ScreenTitle } from './StudioFields';
 import React, { useState } from 'react';
 import { Layout, ProjectRequirements, Room, FloorLayout, RoomType, Facing } from '../types';
 import { cityToday } from '@/utils/projectName';
@@ -238,7 +239,8 @@ export default function ApartmentForm({ onSubmit, onBack, kept }: Props) {
     onSubmit(layout, requirements);
   }
 
-  return (
+  return (<>
+    {studio && <ScreenTitle title="Flat and rooms">Enter the size and the rooms. You choose the style next.</ScreenTitle>}
     <div className="min-h-screen bg-sand p-4 md:p-8">
       {studio && projectName.trim() && <FrameTitle name={projectName.trim()} />}
       <div className="max-w-4xl mx-auto space-y-6">
@@ -248,10 +250,10 @@ export default function ApartmentForm({ onSubmit, onBack, kept }: Props) {
             <ArrowLeft className="w-4 h-4" />
             Back
           </button>
-          <div className="flex items-center gap-2">
+          {!studio && <div className="flex items-center gap-2">
             <Home className="w-6 h-6 text-blue-600" />
             <h1 className="text-2xl font-bold">Apartment / Flat Interior</h1>
-          </div>
+          </div>}
         </div>
 
         {/* Project Info */}
@@ -495,5 +497,5 @@ export default function ApartmentForm({ onSubmit, onBack, kept }: Props) {
         </div>
       </div>
     </div>
-  );
+  </>);
 }

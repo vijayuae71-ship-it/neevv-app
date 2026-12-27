@@ -253,6 +253,9 @@ const PHASE_TEMPLATES: PhaseTemplate[] = [
   },
 ];
 
+const WET_WORK = new Set(['P4', 'P10', 'P13']);
+const WET_ROOM = /kitchen|toilet|bath|wash|pantry|cafeteria|utility|laundry/;
+
 function resolveStartDays(templates: PhaseTemplate[]): Map<string, number> {
   const starts = new Map<string, number>();
 
@@ -280,6 +283,8 @@ function resolveStartDays(templates: PhaseTemplate[]): Map<string, number> {
 
 export function generateExecutionPlan(
   rooms: RoomInterior[],
+  /** no kitchen, bathroom or pantry: leave out the countertop and plumbing work */
+  dry = false,
 ): { phases: InteriorExecutionPhase[]; totalDays: number } {
   const roomCount = rooms.length;
   const hasBathroom = rooms.some(r => r.roomType === 'bathroom');
@@ -310,7 +315,8 @@ export function generateExecutionPlan(
     }
     const scaledDuration = Math.max(1, Math.round(baseDays + perRoomExtra * (roomCount - 1)));
     return { ...tmpl, durationDays: scaledDuration };
-  });
+  }).filter((t) => !dry || !WET_WORK.has(t.id))
+    .map((t) => (dry ? { ...t, dependencies: t.dependencies.filter((d) => !WET_WORK.has(d)) } : t));
 
   const starts = resolveStartDays(scaledTemplates);
 
@@ -579,6 +585,8 @@ export function generateInteriorDesign(
   layout: Layout,
   clear?: ClearDims,
   budget: InteriorBudget = 'standard',
+  /** neevv studio: the work plan lists only the work these rooms need */
+  onlyNeeded = false,
 ): InteriorDesignData {
   // Collect unique style moodboards
   const uniqueStyles = new Set(rooms.map((r) => r.style));
@@ -587,16 +595,17 @@ export function generateInteriorDesign(
   );
 
   // Execution plan
-  const { phases, totalDays } = generateExecutionPlan(rooms);
+  const typeOf = new Map(layout.floors.flatMap((f) => f.rooms).map((r) => [r.id, String(r.type)]));
+  const dry = onlyNeeded && !rooms.some((r) => WET_ROOM.test(`${r.roomType} ${typeOf.get(r.roomId) ?? ''}`));
+  const { phases, totalDays } = generateExecutionPlan(rooms, dry);
 
   // BOQ
   const { items: boqItems, total: totalCost, breakdown } = generateInteriorBOQ(rooms, layout, clear, budget);
 
   // Update execution plan costs proportionally based on actual total
-  for (const phase of phases) {
-    const tmpl = PHASE_TEMPLATES.find((t) => t.id === phase.id)!;
-    phase.estimatedCost = Math.round(totalCost * tmpl.costPctOfTotal);
-  }
+  const pct = (id: string) => PHASE_TEMPLATES.find((t) => t.id === id)!.costPctOfTotal;
+  const listed = dry ? phases.reduce((sum, p) => sum + pct(p.id), 0) : 1; // the jobs listed carry the whole cost
+  for (const phase of phases) phase.estimatedCost = Math.round((totalCost * pct(phase.id)) / listed);
 
   return {
     rooms,

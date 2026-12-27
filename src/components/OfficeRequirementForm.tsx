@@ -24,7 +24,7 @@ const STATES = [
 const FACINGS: Facing[] = ['North', 'South', 'East', 'West'];
 const PARKING_TYPES: ParkingType[] = ['None', 'Open', 'Stilt'];
 
-const BUDGET_OPTIONS: { value: BudgetRange; label: string; desc: string }[] = [
+export const BUDGET_OPTIONS: { value: BudgetRange; label: string; desc: string }[] = [
   { value: 'economy', label: '₹1500-2000/sqft', desc: 'Economy' },
   { value: 'standard', label: '₹2000-3000/sqft', desc: 'Standard' },
   { value: 'premium', label: '₹3000-4500/sqft', desc: 'Premium' },

@@ -1,5 +1,6 @@
 'use client';
 
+import { useEdition } from '@/hooks/useEdition';
 import React, { useMemo, useState } from 'react';
 import MaterialListTable from './MaterialListTable';
 import { buildingMaterialList } from '@/utils/materialList';
@@ -34,6 +35,7 @@ const formatPerSqFtRange = (n: number) => `₹${Math.round(n * 0.9).toLocaleStri
 const COST_NOTE = 'Estimate based on current market prices. Actual costs vary by location, contractor and material choices.';
 
 export const BOQReport: React.FC<Props> = ({ boq, layout, steelByDia }) => {
+  const studio = useEdition() === 'architect';
   const materials = useMemo(() => buildingMaterialList(boq, steelByDia), [boq, steelByDia]);
   const pricing = (boq as BOQ & { pricing?: PricingInfo }).pricing;
   const [tab, setTab] = useState<BOQTab>('summary');
@@ -189,7 +191,7 @@ export const BOQReport: React.FC<Props> = ({ boq, layout, steelByDia }) => {
                     <div className="mt-2 pt-2 border-t border-white/20 grid grid-cols-2 gap-2 text-[11px]">
                       <div><span className="opacity-70">Building: </span><span className="font-semibold">{formatCostRange(pricing.buildingCost)}</span><span className="opacity-70"> ({formatPerSqFtRange(pricing.buildingCostPerSqFt)}/sqft)</span></div>
                       <div className="text-right"><span className="opacity-70">Site works &amp; services: </span><span className="font-semibold">{formatCostRange(pricing.siteAndServicesCost)}</span></div>
-                      <div className="col-span-2 opacity-70">Rates: {pricing.cityLabel} • {pricing.specLabel} • {pricing.contingencyPct}% contingency. Quantities measured from your locked plan. Enter your contractor&apos;s rates in the Rates step to refine.</div>
+                      <div className="col-span-2 opacity-70">Rates: {pricing.cityLabel} • {pricing.specLabel} • {pricing.contingencyPct}% contingency. Quantities measured from your locked plan. {studio ? 'Check the rates with your contractor.' : <>Enter your contractor&apos;s rates in the Rates step to refine.</>}</div>
                     </div>
                   )}
                 </div>

@@ -204,7 +204,8 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
   /* ---------- state ---------- */
   const studio = useEdition() === 'architect';
   const [selectedRoomId, setSelectedRoomId] = useState<string>(rooms[0]?.id ?? '');
-  const [selectedType, setSelectedType] = useState<RenderTypeKey>('plan');
+  const [pickedType, setSelectedType] = useState<RenderTypeKey | null>(null);
+  const selectedType: RenderTypeKey = pickedType ?? (studio ? 'render3d' : 'plan');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState('');
@@ -489,6 +490,8 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
 
   /* ---------- derived selections ---------- */
   const selectedRoom = rooms.find(r => r.id === selectedRoomId);
+  // neevv studio prints the size inside the walls, as the sheets do
+  const shownSize = (studio && clearDims?.[selectedRoomId]) || { width: selectedRoom?.width ?? 0, depth: selectedRoom?.depth ?? 0 };
   const currentKey = cacheKey(selectedRoomId, selectedType);
   const currentRenders = renderCache[currentKey] || [];
   const latestRender = currentRenders[currentRenders.length - 1] ?? null;
@@ -622,8 +625,8 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
           {selectedRoom && (
             <span className="ml-2 text-gray-700 font-medium">
               — {roomLabel(selectedRoom)}
-              {selectedRoom.width && selectedRoom.depth
-                ? ` (${Math.round(selectedRoom.width * 3.281)}′ × ${Math.round(selectedRoom.depth * 3.281)}′)`
+              {shownSize.width && shownSize.depth
+                ? ` (${Math.round(shownSize.width * 3.281)}′ × ${Math.round(shownSize.depth * 3.281)}′)`
                 : ''}
             </span>
           )}
