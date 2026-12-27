@@ -118,7 +118,7 @@ function Flow({ names, children }: { names: string[]; children: React.ReactNode 
       <div role="group" aria-label="Steps" className="flex flex-1 justify-between md:flex-none md:gap-3">
         {names.map((name, i) => (
           <button key={name} type="button" aria-label={`Step ${i + 1}, ${name}`} aria-current={i === at ? 'step' : undefined} onClick={() => go(i)}
-            className={`min-h-11 min-w-11 text-lg tabular-nums ${i === at ? 'font-bold text-studio-brand' : 'font-medium hover:text-studio-brand'}`}><span className={i === at ? 'studio-picked' : ''}>{i + 1}</span></button>
+            className={`min-h-11 min-w-9 text-lg md:min-w-11 tabular-nums ${i === at ? 'font-bold text-studio-brand' : 'font-medium hover:text-studio-brand'}`}><span className={i === at ? 'studio-picked' : ''}>{i + 1}</span></button>
         ))}
       </div>
       <div className="hidden gap-7 md:flex">
@@ -178,14 +178,11 @@ function OneHouse() {
   const brief = [['Plot', `${req.plotWidthFt} × ${req.plotDepthFt} ft`], ['Road side', req.facing], ['Bedrooms', String(req.bedroomsTotal)], ['Finish', FINISH[req.budget].replace(/ finish$/, '')]];
   return (
     <section id="house" className="scroll-mt-16 border-b border-studio-ink">
-      <div className={`${PAD} grid gap-x-12 gap-y-6 pb-8 pt-12 md:grid-cols-2 md:items-center md:py-12`}>
-        <div>
-          <h2 className={H2}>One house, start to finish</h2>
-          <p className="mt-3.5 max-w-[40ch] text-studio-body">The sample house above, from the client’s first words to the drawings and the BOQ. Swipe through the seven steps.</p>
-        </div>
-        <BuildFilm />
+      <div className={`${PAD} flex flex-wrap items-end justify-between gap-x-12 gap-y-3.5 pb-8 pt-12 md:pt-16`}>
+        <h2 className={H2}>One house, start to finish</h2>
+        <p className="mb-1.5 max-w-[40ch] text-studio-body">The sample house above, from the client’s first words to the building site. Swipe to follow it.</p>
       </div>
-      <Flow names={['Brief', 'Layouts', 'Client signs', '3D', 'Interiors', 'Draft sheets', 'BOQ']}>
+      <Flow names={['Brief', 'Layouts', 'Client signs', '3D', 'Interiors', 'Draft sheets', 'BOQ', 'Site']}>
         <Step n={1} title="Take the brief" line="What your client says is enough to start.">
           <p className="mb-5 text-[25px] font-medium leading-[1.35]">“{first.says}”</p>
           <dl>{brief.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-t border-studio-line py-[9px]"><dt>{k}</dt><dd className="font-bold">{v}</dd></div>)}</dl>
@@ -231,6 +228,9 @@ function OneHouse() {
           <p className="mb-3 whitespace-nowrap text-[30px] font-extrabold leading-[1.15] tracking-[-0.03em]">{formatCostRange(a.totalCost)}</p>
           <p className="border-t border-studio-line py-[9px] text-[15px] text-studio-body">The largest items</p>
           <dl className="tabular-nums">{top.map((l) => <div key={l.sno} className="flex justify-between gap-3 border-t border-studio-line py-[9px]"><dt className="min-w-0">{l.description}</dt><dd className="shrink-0 font-bold">₹{Math.round(l.amount).toLocaleString('en-IN')}</dd></div>)}</dl>
+        </Step>
+        <Step n={8} title="Then it gets built" line="Your team takes the reviewed drawings to site." className="md:w-[700px]">
+          <BuildFilm />
         </Step>
       </Flow>
     </section>
