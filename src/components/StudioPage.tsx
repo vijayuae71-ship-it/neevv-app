@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import type { ProjectRequirements } from '@/types';
 import { ARCHITECT_COPY } from '@/utils/edition';
 import { CONTACT } from '@/utils/brand';
 import { DEFAULT_PRICING } from '@/utils/studioPricing';
@@ -32,9 +33,10 @@ const H3 = '!text-[21px] font-bold !tracking-[-0.01em]';
 const FLOOR = ['Ground floor', 'First floor', 'Second floor'];
 
 /** A first client meeting to try: tap what the client says, and the plan and the cost follow. */
-function Meeting() {
-  const [at, setAt] = useState(0);
-  const turns = meetingTurns(), turn = turns[at];
+function Meeting({ tried, onTry }: { tried?: ProjectRequirements | null; onTry: (req: ProjectRequirements) => void }) {
+  const turns = meetingTurns();
+  const [at, setAt] = useState(() => Math.max(0, turns.findIndex((t) => t.req === tried)));
+  const turn = turns[at];
   if (!turn) return null;
   const { req, layout, cost } = turn;
   const change = at > 0 ? (cost - turns[at - 1].cost) / 100000 : 0;
@@ -49,7 +51,7 @@ function Meeting() {
         <div className={`${PAD} border-b border-studio-ink py-6 lg:w-[312px] lg:shrink-0 lg:border-b-0 lg:border-r`}>
           <h3 className={`mb-2 ${H3}`}>Your client says</h3>
           {turns.map((t, i) => (
-            <button key={t.says} type="button" aria-pressed={i === at} onClick={() => setAt(i)}
+            <button key={t.says} type="button" aria-pressed={i === at} onClick={() => { setAt(i); onTry(t.req); }}
               className={`block min-h-12 w-full py-[11px] text-left text-xl leading-[1.35] ${i === at ? 'font-bold text-studio-brand' : 'font-medium hover:text-studio-brand'}`}><span className={i === at ? 'studio-picked !underline-offset-[6px]' : ''}>“{t.says}”</span></button>
           ))}
           {/* on a phone the plans are long, so the cost is also shown right under the lines */}
@@ -146,7 +148,7 @@ function OneHouse() {
 }
 
 /** The neevv studio front page, one drawing-sheet frame. The plans and figures on it come from the real planner. */
-export default function StudioPage({ onStart, header }: { onStart: () => void; header: React.ReactNode }) {
+export default function StudioPage({ onStart, tried, onTry, header }: { onStart: () => void; /** the answer tapped in the sample meeting, which a new brief starts from */ tried?: ProjectRequirements | null; onTry: (req: ProjectRequirements) => void; header: React.ReactNode }) {
   const link = 'inline-flex min-h-11 items-center underline underline-offset-4 hover:text-studio-brand';
   return (
     <div className="studio-landing flex-1 bg-sand text-[17px] leading-normal text-studio-ink md:p-[22px]">
@@ -163,7 +165,7 @@ export default function StudioPage({ onStart, header }: { onStart: () => void; h
                 </picture>
               </div>
             </div>
-            <Meeting />
+            <Meeting tried={tried} onTry={onTry} />
           </section>
           <OneHouse />
           <section id="notes" className={`${PAD} grid scroll-mt-16 gap-x-[72px] gap-y-8 border-b border-studio-ink py-12 md:py-16 lg:grid-cols-[1fr_1.2fr]`}>

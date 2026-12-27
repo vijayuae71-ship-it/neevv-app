@@ -17,6 +17,8 @@ import { Choices, FINISH, LineField, LineSelect, ScreenTitle } from './StudioFie
 interface Props {
   onSubmit: (req: ProjectRequirements) => void;
   initialValues?: ProjectRequirements | null;
+  /** neevv studio: answers a new brief starts from, tapped on the front page */
+  starter?: ProjectRequirements | null;
 }
 
 const STATES = [
@@ -49,12 +51,15 @@ const SOILS = ['Hard Rock', 'Medium/Stiff Soil', 'Soft Soil', 'Marine Clay', 'Bl
 const SETBACK_DEFAULTS = { front: 1.5, rear: 1.5, left: 1.0, right: 1.0 };
 const MIN_W = 30, MIN_D = 40;
 
-export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) => {
+export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues: saved, starter }) => {
+  const initialValues = saved ?? starter;
   const edition = useEdition();
   const studio = edition === 'architect';
   const [projectName, setProjectName] = useState(initialValues?.projectName ?? '');
   // Defaults keep the engine working, but the summary only shows answers the user has actually picked.
   const [picked, setPicked] = useState<Record<string, boolean>>(() => (initialValues ? { plot: true, building: true, look: true, bedrooms: true, floors: true, vastu: true, parking: true } as Record<string, boolean> : {} as Record<string, boolean>));
+  // neevv studio: until an answer is given here, the plan and its cost are an example
+  const [answered, setAnswered] = useState(!!saved);
   const pick = (k: string) => setPicked((p) => (p[k] ? p : { ...p, [k]: true }));
   const [plotW, setPlotW] = useState(initialValues?.plotWidthFt ?? 30);
   const [plotD, setPlotD] = useState(initialValues?.plotDepthFt ?? 40);
@@ -502,12 +507,12 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
     const count = live.layouts.length;
     return (
       <div className="flex min-h-full flex-col text-[17px] leading-normal">
-        <FrameAction cost={live.cost ? formatCostRange(live.cost) : undefined} label="See the layouts" onClick={handleSubmit} disabled={briefInvalid}
+        <FrameAction cost={live.cost ? formatCostRange(live.cost) : undefined} tag={answered || !live.cost ? undefined : 'Example'} label="See the layouts" onClick={handleSubmit} disabled={briefInvalid}
           note={count === 1 ? '1 layout fits' : count ? `${count} layouts fit` : 'No plan yet'} />
         <FrameTitle name={studioProjectName({ projectName, plotWidthFt: plotW, plotDepthFt: plotD })} />
         <ScreenTitle title="What does your client want?"><p>Ask them, tap the answer, and watch the plan together.</p></ScreenTitle>
         <div className="flex flex-1 flex-col lg:flex-row">
-          <form className="flex min-w-0 flex-col gap-7 border-b border-studio-ink px-4 py-6 md:px-7 lg:w-[40%] lg:shrink-0 lg:border-b-0 lg:border-r" onSubmit={(e) => { e.preventDefault(); handleSubmit(); }}>
+          <form className="flex min-w-0 flex-col gap-7 border-b border-studio-ink px-4 py-6 md:px-7 lg:w-[40%] lg:shrink-0 lg:border-b-0 lg:border-r" onChangeCapture={(e) => { if (!(e.target as HTMLElement).hasAttribute('data-name')) setAnswered(true); }} onClickCapture={(e) => { if ((e.target as HTMLElement).closest('button')) setAnswered(true); }} onSubmit={(e) => { e.preventDefault(); handleSubmit(); }}>
             <div>
               <Choices legend="They need" value={bedrooms} onPick={(n) => { pick('bedrooms'); setBedrooms(n); }}
                 options={(supported.length ? supported : [bedrooms]).map((n) => ({ value: n, label: `${n} bedroom${n === 1 ? '' : 's'}` }))} />
@@ -523,7 +528,7 @@ export const RequirementForm: React.FC<Props> = ({ onSubmit, initialValues }) =>
                 <LineField label="City" value={city} onChange={(e) => setCity(e.target.value)} onBlur={() => setCity(cityToday)} />
                 <LineField label="FSI your authority permits" type="number" inputMode="decimal" step={0.1} value={fsi || ''} onChange={(e) => setFsi(Number(e.target.value))} />
                 <LineSelect label="State" value={state} onChange={(e) => setState(e.target.value)} options={STATES.map((v) => ({ value: v, label: v }))} />
-                <LineField wide label="Project name" value={projectName} maxLength={60} placeholder="Residence, Whitefield" onChange={(e) => setProjectName(e.target.value)} />
+                <LineField wide data-name="" label="Project name" value={projectName} maxLength={60} placeholder="Residence, Whitefield" onChange={(e) => setProjectName(e.target.value)} />
               </div>
               <p className="mt-2.5 text-[15px] text-studio-body">Not sure of the FSI yet? Leave it at 1 and change it later.</p>
               {plotInvalid && <p role="alert" className="mt-2 font-semibold text-[#9E2F22]">Enter the plot width and depth, up to 300 ft each.</p>}
