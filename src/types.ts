@@ -343,6 +343,8 @@ export interface FurnitureItem {
   material: string;
   estimatedCost: number;
   color: string;
+  /** neevv studio: the style's finish this piece first had. Pictures stay filed under it. */
+  was?: string;
 }
 
 export interface RoomInterior {

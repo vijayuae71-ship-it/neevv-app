@@ -10,7 +10,7 @@ const { execSync } = require('child_process');
 const os = require('os'), fs = require('fs'), pathMod = require('path');
 const ROOT = pathMod.join(__dirname, '../..');
 const OUT = fs.mkdtempSync(pathMod.join(os.tmpdir(), 'neevv-budget-'));
-execSync(`npx tsc --outDir ${OUT} --module commonjs --target es2019 --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule src/utils/layoutGenerator.ts src/utils/interiorChoices.ts src/utils/interiorCalculator.ts src/utils/interiorTemplates.ts`, { stdio: 'inherit', cwd: ROOT });
+execSync(`npx tsc --outDir ${OUT} --module commonjs --target es2019 --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule src/utils/layoutGenerator.ts src/utils/interiorChoices.ts src/utils/materialList.ts src/utils/interiorCalculator.ts src/utils/interiorTemplates.ts`, { stdio: 'inherit', cwd: ROOT });
 
 const { generateLayoutsDetailed } = require(pathMod.join(OUT, 'utils/layoutGenerator.js'));
 const { generateInteriorBOQ, generateInteriorDesign, BUDGET_RATE_FACTOR } = require(pathMod.join(OUT, 'utils/interiorCalculator.js'));
@@ -106,6 +106,31 @@ const sampleRatesHold = sampleStd.every((a, i) => near(sampleLux[i].rate, a.rate
 ok(sampleRatesHold, 'sample-priced items keep the entered rate (123 and 45) at luxury');
 const restScaled = sStd.filter((i) => i.remark !== 'Customer sample price').every((a) => a.rate === 0 || near(sLux[sStd.indexOf(a)].rate / a.rate, BUDGET_RATE_FACTOR.luxury, 0.005));
 ok(restScaled, 'non-sample items in the sampled plan still scale to luxury');
+
+// neevv studio: samples in office rooms, and bathroom samples that replace the standard pieces
+{
+  const { samplesFor, startQty, sampleItem } = require(pathMod.join(OUT, 'utils/sampleSpecs.js'));
+  const { finalRooms, realMaterial } = mod.exports, { interiorMaterialList } = require(pathMod.join(OUT, 'utils/materialList.js'));
+  const room = (type) => buildRoomInterior({ ...extractDesignableRooms(layout)[0], id: type, name: type, type, width: 5, depth: 6 }, 'modern_minimalist');
+  const keys = (type) => samplesFor(type, room(type).furniture).map((s) => s.key), has = (type, k) => keys(type).includes(k);
+  const OFFICE = ['workstation_open', 'cabin_md', 'conference_large', 'reception', 'waiting_lounge', 'pantry', 'cafeteria', 'washroom_male', 'server_room'];
+  ok(OFFICE.every((t) => !has(t, 'bed')), 'no office room offers a bed');
+  ok(has('workstation_open', 'desk') && has('workstation_open', 'storage') && has('cabin_md', 'desk') && has('reception', 'reception_counter') && !has('reception', 'desk'), 'office rooms offer desk, storage and reception counter');
+  ok(!['desk', 'reception_counter', 'storage'].some((k) => has('bedroom', k) || has('living', k)), 'home rooms do not offer office pieces');
+  ok(samplesFor('conference_large', room('conference_large').furniture).some((s) => s.label === 'Table'), 'a conference table is called Table');
+  const open = room('workstation_open'), task = Number(/×(\d+)/.exec(open.furniture.find((f) => /Task Chair/.test(f.name)).name)[1]);
+  ok(task > 6 && startQty(sampleItem('chairs'), open.furniture) === task, `chair count starts from the room (${task})`);
+  const cost = (r, st) => generateInteriorBOQ([r], layout, undefined, 'standard', st).items, sum = (l) => l.filter((i) => !/^Contingency/.test(i.description)).reduce((n, i) => n + i.amount, 0); // the 5% contingency follows the rest
+  const own = cost({ ...open, samples: { chairs: { rate: 100, qty: task, label: 'Chairs' } } }, true);
+  ok(!own.some((i) => /Task Chair/.test(i.description)) && own.some((i) => i.amount === 100 * task), 'office chair sample replaces every task chair');
+  const bath = rooms.find((r) => r.roomType === 'bathroom'), wc = { ...bath, samples: { sanitary: { rate: 30000, label: 'WC / basin' } } };
+  ok(sum(cost(wc, true)) === sum(cost(bath, true)) - 20500 + 30000, 'studio: a WC and basin sample replaces the standard ₹20,500');
+  ok(sum(cost(wc, false)) === sum(cost(bath, false)) + 30000, 'homeowner cost is unchanged');
+  const buy = interiorMaterialList([wc], layout, undefined, true);
+  ok(!buy.some((l) => /^(Toilet|Wash Basin)/.test(l.item)) && buy.some((l) => l.rate === 30000), 'studio: the buying list has the sample in place of the standard pieces');
+  const rec = room('reception'), done = finalRooms({ rooms: [{ room: rec, off: [], size: '' }] })[0];
+  ok(done.furniture.find((f) => f.category === 'sofa').material === 'Fabric on wood frame' && done.furniture.find((f) => /Counter/.test(f.name)).material === rec.furniture.find((f) => /Counter/.test(f.name)).material, 'a sofa is fabric, a counter keeps the wood finish');
+}
 
 console.log(`\n${checks - fails}/${checks} checks passed`);
 if (fails) process.exit(1);

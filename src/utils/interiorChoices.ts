@@ -2,7 +2,7 @@
  * neevv studio: the interior choices as they are kept in the project, so they stay when the architect
  * leaves Interior, refreshes, or reopens the project. One record serves the rooms, the drawings and the cost.
  */
-import type { InteriorStyle, Layout, Room, RoomInterior, RoomFinishType } from '../types';
+import type { FurnitureItem, InteriorStyle, Layout, Room, RoomInterior, RoomFinishType } from '../types';
 import { STYLE_TEMPLATES, getDefaultFurniture, getDefaultMaterials, mapRoomTypeToFinish } from './interiorTemplates';
 
 export type InteriorStep = 'style' | 'customize' | 'preview';
@@ -110,9 +110,23 @@ export function fitInterior(c: InteriorChoices | null | undefined, layout: Layou
   return { ...c, rooms: next, check: [...new Set([...c.check.filter((n) => rooms.some((r) => r.name === n)), ...check])] };
 }
 
+/** What a piece is made of when it is not joinery (short enough for the sheets' schedule). Wooden pieces keep the style's finish. */
+export function realMaterial(f: { name: string; category: string }): string | undefined {
+  const n = f.name;
+  if (f.category === 'bathroom_fixture') return /toilet|\bwc\b|basin|bidet/i.test(n) ? 'Ceramic' : /tub/i.test(n) ? 'Acrylic' : /mirror/i.test(n) ? 'Glass' : /towel rack/i.test(n) ? 'Stainless steel' : 'Chrome-plated brass';
+  if (f.category === 'sofa') return /balcony/i.test(n) ? 'Outdoor frame, cushion' : 'Fabric on wood frame';
+  if (f.category === 'chair') return /ergonomic|executive|receptionist|study/i.test(n) ? 'Mesh or fabric, metal' : 'Cushion seat, frame';
+  if (/server rack|network rack|lt panel|air handling/i.test(n)) return 'Steel, factory-made';
+  if (/^(hob|auto-clean chimney|refrigerator)/i.test(n)) return 'Factory appliance';
+  if (/^sink/i.test(n)) return 'Stainless steel';
+  if (/acoustic screen/i.test(n)) return 'Acoustic fabric panel';
+  if (/mirror$/i.test(n)) return 'Glass';
+}
+const real = (f: FurnitureItem): FurnitureItem => { const m = f.was ? undefined : realMaterial(f); return m ? { ...f, material: m, was: f.material } : f; };
+
 /** The rooms as the drawings and the cost take them: only the furniture that was kept. */
 export const finalRooms = (c: InteriorChoices): RoomInterior[] =>
-  c.rooms.map(({ room, off }) => ({ ...room, furniture: room.furniture.filter((f) => !off.includes(f.id)).map((f) => ({ ...f, defaultSelected: true })) }));
+  c.rooms.map(({ room, off }) => ({ ...room, furniture: room.furniture.filter((f) => !off.includes(f.id)).map((f) => real({ ...f, defaultSelected: true })) }));
 
 /** Puts rooms changed on the drawings or pictures back into the record, without losing the furniture left out. */
 export function withRooms(c: InteriorChoices, changed: RoomInterior[]): InteriorChoices {
