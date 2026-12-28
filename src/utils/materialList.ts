@@ -1,4 +1,5 @@
 import type { BOQ, Layout, RoomInterior, FurnitureItem } from '../types';
+import { ownFurniture } from './sampleSpecs';
 import type { Takeoff } from './quantityTakeoff';
 import { wallTileBand, floorModule, skirtingMm, wallFinishIsTile, cleanFinishName } from './interiorSpecs';
 
@@ -134,7 +135,9 @@ export function interiorMaterialList(rooms: RoomInterior[], layout: Layout, clea
       lines.push({ group: 'False ceiling', item: 'Drywall screws (box of 1000)', qty: (fc * 15) / 1000, unit: 'box', rate: 450, basis: '15 per m²' });
     }
     // woodwork and bought items (only what is selected, as in the drawings and BOQ)
-    for (const f of room.furniture.filter(x => x.defaultSelected === true)) {
+    const own = ownFurniture(room.samples);
+    for (const o of own.lines) lines.push({ group: 'Furniture & fittings (bought)', item: o.label, qty: o.qty, unit: 'nos', rate: Math.round(o.rate), basis: `${room.roomName}; your sample` });
+    for (const f of room.furniture.filter(x => x.defaultSelected === true && !own.replaced(x))) {
       if (BUILT_IN.has(f.category) && !BOUGHT.test(f.name)) lines.push(...builtInLines('Woodwork (built-in)', f));
       else lines.push({ group: 'Furniture & fittings (bought)', item: f.name.replace(/\s*[—–-]\s.*$/, ''), qty: 1, unit: 'nos', rate: Math.round(f.estimatedCost), basis: `${room.roomName}; ${f.material ?? ''}`.slice(0, 60) });
     }

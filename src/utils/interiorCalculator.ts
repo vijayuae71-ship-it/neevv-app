@@ -1,4 +1,4 @@
-import { sampleItem } from './sampleSpecs';
+import { ownFurniture, sampleItem } from './sampleSpecs';
 import type {
   RoomInterior,
   Layout,
@@ -478,12 +478,14 @@ function interiorBOQ(
     if (skirtH > 0) addItem('flooring', `Skirting (${skirtH} mm)`, roomLabel, perimeterFt, 'rft', Math.round(65 * Math.max(0.75, skirtH / 100)), 'Matching skirting');
 
     /* ---------- 4. WOODWORK ---------- */
+    const own = ownFurniture(room.samples);
     for (const furn of room.furniture) {
       // Only explicitly selected essentials enter the initial estimate.
       // A user can opt into any upgrade by setting defaultSelected to true.
-      if (furn.defaultSelected !== true) continue;
+      if (furn.defaultSelected !== true || own.replaced(furn)) continue;
       addItem('woodwork', furn.name, roomLabel, 1, 'nos', furn.estimatedCost, furn.material);
     }
+    for (const o of own.lines) addItem('furnishing', `${o.item.label} — your sample: ${o.label}`, roomLabel, o.qty, 'nos', o.rate, 'Customer sample price', true);
     if (smp('wood')) {
       const faces = room.furniture.filter(f => f.defaultSelected === true && f.category !== 'bathroom_fixture')
         .reduce((sum, f) => sum + (f.widthMM * f.heightMM) / 92903, 0);
