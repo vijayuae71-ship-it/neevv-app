@@ -1,4 +1,4 @@
-import { ownFurniture, sampleItem } from './sampleSpecs';
+import { fixtureReplaced, ownFurniture, sampleItem } from './sampleSpecs';
 import type {
   RoomInterior,
   Layout,
@@ -351,6 +351,8 @@ export function generateInteriorBOQ(
   layout: Layout,
   clear?: ClearDims,
   budget: InteriorBudget = 'standard',
+  /** neevv studio: a WC, basin or tap sample takes the place of the standard pieces */
+  studio = false,
 ): {
   items: InteriorBOQItem[];
   total: number;
@@ -358,11 +360,12 @@ export function generateInteriorBOQ(
 } {
   CLEAR = clear;
   BUDGET = budget;
-  try { return interiorBOQ(rooms, layout); } finally { CLEAR = undefined; BUDGET = 'standard'; }
+  try { return interiorBOQ(rooms, layout, studio); } finally { CLEAR = undefined; BUDGET = 'standard'; }
 }
 function interiorBOQ(
   rooms: RoomInterior[],
   layout: Layout,
+  studio: boolean,
 ): {
   items: InteriorBOQItem[];
   total: number;
@@ -482,10 +485,10 @@ function interiorBOQ(
     for (const furn of room.furniture) {
       // Only explicitly selected essentials enter the initial estimate.
       // A user can opt into any upgrade by setting defaultSelected to true.
-      if (furn.defaultSelected !== true || own.replaced(furn)) continue;
+      if (furn.defaultSelected !== true || own.replaced(furn) || (studio && fixtureReplaced(room.samples, furn))) continue;
       addItem('woodwork', furn.name, roomLabel, 1, 'nos', furn.estimatedCost, furn.material);
     }
-    for (const o of own.lines) addItem('furnishing', `${o.item.label} — your sample: ${o.label}`, roomLabel, o.qty, 'nos', o.rate, 'Customer sample price', true);
+    for (const o of own.lines) addItem('furnishing', `${o.label} (your sample)`, roomLabel, o.qty, 'nos', o.rate, 'Customer sample price', true);
     if (smp('wood')) {
       const faces = room.furniture.filter(f => f.defaultSelected === true && f.category !== 'bathroom_fixture')
         .reduce((sum, f) => sum + (f.widthMM * f.heightMM) / 92903, 0);
@@ -602,7 +605,7 @@ export function generateInteriorDesign(
   const { phases, totalDays } = generateExecutionPlan(rooms, dry);
 
   // BOQ
-  const { items: boqItems, total: totalCost, breakdown } = generateInteriorBOQ(rooms, layout, clear, budget);
+  const { items: boqItems, total: totalCost, breakdown } = generateInteriorBOQ(rooms, layout, clear, budget, onlyNeeded);
 
   // Update execution plan costs proportionally based on actual total
   const pct = (id: string) => PHASE_TEMPLATES.find((t) => t.id === id)!.costPctOfTotal;

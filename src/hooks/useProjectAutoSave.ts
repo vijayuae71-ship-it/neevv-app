@@ -28,6 +28,8 @@ interface UseProjectAutoSaveArgs {
 export interface ToolBrief {
   office?: OfficeRequirements;
   officeStep?: string;
+  /** the cost of the whole office, for the list of projects */
+  officeTotal?: number;
   room?: { type: string; width: number; depth: number; style: string; door: string; window: string };
 }
 

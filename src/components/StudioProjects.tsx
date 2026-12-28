@@ -37,7 +37,7 @@ export default function StudioProjects({ projects, replies, deletingId, onOpen, 
       <ul className="divide-y divide-studio-line">
         {shown.map((p) => {
           const stage = stageOf(p);
-          const cost = p.boq?.totalCost;
+          const cost = p.mode === 'office_design' ? p.toolBrief?.officeTotal : p.boq?.totalCost;
           const reply = replies.find((q) => q.projectId === p.id);
           return (
             <li key={p.id} className="grid gap-x-5 gap-y-2 py-5 lg:grid-cols-[minmax(0,1.5fr)_9.5rem_10rem_15.5rem] lg:items-center">
@@ -52,7 +52,7 @@ export default function StudioProjects({ projects, replies, deletingId, onOpen, 
               <div className={`text-[17px] font-bold ${cost ? 'text-studio-ink' : 'hidden !text-[15px] text-studio-body lg:block lg:!font-normal'}`}>{cost ? formatCostRange(cost) : 'No cost yet'}</div>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] font-semibold">
                 <button className="min-h-11 bg-studio-brand px-5 text-white hover:bg-studio-ink" onClick={() => onOpen(p)}>Open</button>
-                {p.selectedLayout && <button className="min-h-11 underline underline-offset-4 hover:text-studio-brand" onClick={() => onShare({ id: p.id, name: nameOf(p) })}>Share</button>}
+                {p.selectedLayout && p.requirements && <button className="min-h-11 underline underline-offset-4 hover:text-studio-brand" onClick={() => onShare({ id: p.id, name: nameOf(p) })}>Share</button>}
                 <button className="min-h-11 text-red-700 underline underline-offset-4 disabled:opacity-60" disabled={deletingId === p.id} aria-label={`Delete ${nameOf(p)}`}
                   onClick={() => { if (window.confirm(`Delete "${nameOf(p)}"? This cannot be undone.${reply && [reply, ...reply.before].some((x) => x.kind === 'signed') ? ' Your client has signed a version of it. Download the sign-off sheet first.' : ''}`)) onDelete(p.id); }}>{deletingId === p.id ? 'Deleting…' : 'Delete'}</button>
               </div>

@@ -1,9 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { useEdition } from '@/hooks/useEdition';
-import { cityToday, studioProjectName } from '@/utils/projectName';
-import { FrameTitle } from './StudioFrame';
+import React, { useState } from 'react';
 import { Facing, ParkingType, BudgetRange } from '../types';
 import type { OfficeRequirements, OfficeFloorProgram, OfficeStyle } from '../types';
 import { MapPin, Ruler, Building, Compass, Car, Plus, Minus, IndianRupee, Users, Palette } from 'lucide-react';
@@ -14,7 +11,7 @@ interface Props {
   initialValues?: OfficeRequirements | null;
 }
 
-const STATES = [
+export const STATES = [
   'Andhra Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat',
   'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala',
   'Madhya Pradesh', 'Maharashtra', 'Odisha', 'Punjab', 'Rajasthan',
@@ -60,8 +57,6 @@ export const OfficeRequirementForm: React.FC<Props> = ({ onSubmit, onBack, initi
   const [plotD, setPlotD] = useState(initialValues?.plotDepthFt ?? 60);
   const [facing, setFacing] = useState<Facing>(initialValues?.facing ?? 'North');
   const [city, setCity] = useState(initialValues?.city ?? 'Bangalore');
-  const studio = useEdition() === 'architect';
-  useEffect(() => { if (studio) setCity(cityToday); }, [studio]);
   const [state, setState] = useState(initialValues?.state ?? 'Karnataka');
   const [budget, setBudget] = useState<BudgetRange>(initialValues?.budget ?? 'standard');
   const [officeStyle, setOfficeStyle] = useState<OfficeStyle>(initialValues?.officeStyle ?? 'corporate');
@@ -92,7 +87,7 @@ export const OfficeRequirementForm: React.FC<Props> = ({ onSubmit, onBack, initi
   const handleSubmit = () => {
     onSubmit({
       projectType: 'office',
-      city: studio ? cityToday(city) : city,
+      city,
       state,
       plotWidthFt: plotW,
       plotDepthFt: plotD,
@@ -112,7 +107,6 @@ export const OfficeRequirementForm: React.FC<Props> = ({ onSubmit, onBack, initi
 
   return (
     <div className="p-4 space-y-5 max-w-2xl mx-auto">
-      {studio && <FrameTitle name={studioProjectName({ companyName, plotWidthFt: plotW, plotDepthFt: plotD }, 'office_design')} />}
       {/* Back button */}
       <button onClick={onBack} className="text-sm text-gray-500 hover:text-gray-700 flex items-center gap-1">
         ← Back to Home
@@ -169,8 +163,7 @@ export const OfficeRequirementForm: React.FC<Props> = ({ onSubmit, onBack, initi
                 className="input input-bordered input-sm w-full"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                onBlur={studio ? () => setCity(cityToday) : undefined}
-                placeholder={studio ? 'e.g. Bengaluru' : 'e.g. Bangalore'}
+                placeholder="e.g. Bangalore"
               />
             </div>
             <div>

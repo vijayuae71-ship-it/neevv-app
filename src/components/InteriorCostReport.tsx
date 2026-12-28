@@ -585,7 +585,7 @@ export default function InteriorCostReport({ data, rooms, layout, clear, cost }:
         {activeTab === 'rooms' && folds(by((it) => it.room), (n) => n, false)}
         {activeTab === 'categories' && folds(by((it) => it.category), (n) => word(BOQ_CATEGORY_TO_BREAKDOWN[n] ?? n), true)}
         {activeTab === 'materials' && (layout
-          ? <MaterialListTable lines={interiorMaterialList(rooms, layout, clear)} title="Materials to buy" compareTotal={data.totalCost} compareLabel="interior total" fileName="neevv-interior-materials" />
+          ? <MaterialListTable lines={interiorMaterialList(rooms, layout, clear, true)} title="Materials to buy" compareTotal={data.totalCost} compareLabel="interior total" fileName="neevv-interior-materials" />
           : <MaterialScheduleTab data={data} rooms={rooms} />)}
       </div>
     );

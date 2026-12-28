@@ -9,6 +9,8 @@ import { RATE_COVERS } from '../utils/studioPricing';
 import MaterialListTable from './MaterialListTable';
 import { FrameAction } from './StudioFrame';
 import { ScreenTitle, Tabs } from './StudioFields';
+import { downloadOfficeBOQ, OfficeCostPart } from './StudioOffice';
+import type { OfficeCost } from '../utils/officeCost';
 import { Block, CostItems, Facts, Fold, rupeeRange, rupees } from './StudioTables';
 
 type Pricing = { cityLabel: string; specLabel: string; contingencyPct: number; buildingCost: number; siteAndServicesCost: number; buildingCostPerSqFt: number; priceYear?: number };
@@ -21,11 +23,11 @@ const GROUPS: [BOQLineItem['category'], string][] = [['structural', 'Structure']
 const num = (v: number | string, digits = 1) => Number(v).toLocaleString('en-IN', { maximumFractionDigits: digits });
 
 /** BOQ and cost in neevv studio. Every figure is the engine's; this screen only lays it out. */
-export default function StudioBOQ({ boq, layout, steelByDia }: { boq: BOQ; layout: Layout; steelByDia?: { diaMm: number; totalWeightKg: number }[] }) {
+export default function StudioBOQ({ boq, layout, steelByDia, office, notPriced = [] }: { boq: BOQ; layout: Layout; steelByDia?: { diaMm: number; totalWeightKg: number }[]; /** an office: one cost for the building and the fit-out */ office?: OfficeCost; notPriced?: string[] }) {
   const [part, setPart] = useState<Part>('cost');
-  const materials = useMemo(() => buildingMaterialList(boq, steelByDia), [boq, steelByDia]);
+  const materials = useMemo(() => buildingMaterialList(office?.building ?? boq, steelByDia), [boq, office, steelByDia]);
   const pricing = (boq as BOQ & { pricing?: Pricing }).pricing;
-  const groups = GROUPS.map(([id, name]) => { const items = boq.lineItems.filter((l) => l.category === id); return { id, name, items, sum: items.reduce((s, l) => s + l.amount, 0) }; }).filter((g) => g.items.length);
+  const groups = GROUPS.map(([id, name]) => { const items = (office?.building ?? boq).lineItems.filter((l) => l.category === id); return { id, name: office ? `Building: ${name.toLowerCase()}` : name, items, sum: items.reduce((s, l) => s + l.amount, 0) }; }).filter((g) => g.items.length);
   const unexpected = boq.totalCost - groups.reduce((s, g) => s + g.sum, 0);
   const floors = `${boq.numFloors} ${boq.numFloors === 1 ? 'floor' : 'floors'}`;
   const openings = (list: BOQ['doorSchedule'] | BOQ['windowSchedule']) => (
@@ -40,11 +42,12 @@ export default function StudioBOQ({ boq, layout, steelByDia }: { boq: BOQ; layou
   );
   return (
     <div className="pb-10 text-[17px] leading-normal">
-      <FrameAction cost={formatCostRange(boq.totalCost)} note={pricing?.priceYear ? `At ${pricing.priceYear} prices` : undefined} label="Download Excel" onClick={() => downloadBuildingBOQ(boq)} />
-      <ScreenTitle title="BOQ and cost">{boq.totalBuiltUpAreaSqFt.toLocaleString('en-IN')} sq ft on {floors}{pricing?.priceYear ? `, at ${pricing.priceYear} prices in ${pricing.cityLabel}` : ''}. {RATE_COVERS}</ScreenTitle>
+      <FrameAction cost={formatCostRange(office?.total ?? boq.totalCost)} note={pricing?.priceYear ? `At ${pricing.priceYear} prices` : undefined} label="Download Excel" onClick={() => (office ? downloadOfficeBOQ(office, pricing?.priceYear) : downloadBuildingBOQ(boq))} />
+      <ScreenTitle title="BOQ and cost">{boq.totalBuiltUpAreaSqFt.toLocaleString('en-IN', office ? { maximumFractionDigits: 0 } : undefined)} sq ft on {floors}{pricing?.priceYear ? `, at ${pricing.priceYear} prices in ${pricing.cityLabel}` : ''}. {RATE_COVERS}</ScreenTitle>
       <div className="border-b border-studio-ink px-4 py-2 md:px-7"><Tabs label="Parts of the BOQ" options={PARTS} value={part} onPick={setPart} /></div>
 
-      {part === 'cost' && (<>
+      {part === 'cost' && office && <OfficeCostPart office={office} areaSqFt={boq.totalBuiltUpAreaSqFt} notPriced={notPriced} />}
+      {part === 'cost' && !office && (<>
         <Block title="Where the money goes" note="The total is an estimate, so it is shown 10% either side.">
           <Facts rows={[
             ...groups.map((g) => ({ label: g.name, value: rupees(g.sum), share: g.sum / boq.totalCost })),
@@ -76,10 +79,11 @@ export default function StudioBOQ({ boq, layout, steelByDia }: { boq: BOQ; layou
             <CostItems items={g.items.map((l) => ({ name: l.description, quantity: l.quantity, unit: l.unit, rate: l.rate, amount: l.amount, note: l.remark || undefined }))} />
           </Fold>
         ))}
-        <p className="px-4 py-5 text-[15px] text-studio-body md:px-7">To use your own rates, change them on Rates.</p>
+        {office?.parts.map((p) => <Fold key={p.id} title={p.name} note={`${p.items.length} item${p.items.length === 1 ? '' : 's'}`} sum={rupees(p.sum)}><CostItems items={p.items} /></Fold>)}
+        {!office && <p className="px-4 py-5 text-[15px] text-studio-body md:px-7">To use your own rates, change them on Rates.</p>}
       </>)}
 
-      {part === 'materials' && <MaterialListTable lines={materials} title="Materials to buy" compareTotal={boq.totalCost} compareLabel="BOQ total" fileName={`neevv-materials-${layout.plotWidthM ? Math.round(layout.plotWidthM * 3.281) : 'plan'}`} />}
+      {part === 'materials' && <MaterialListTable lines={materials} title={office ? 'Materials for the building' : 'Materials to buy'} compareTotal={(office?.building ?? boq).totalCost} compareLabel={office ? 'Building cost' : 'BOQ total'} fileName={`neevv-materials-${layout.plotWidthM ? Math.round(layout.plotWidthM * 3.281) : 'plan'}`} />}
 
       {part === 'quantities' && (<>
         <Block title="Main quantities">

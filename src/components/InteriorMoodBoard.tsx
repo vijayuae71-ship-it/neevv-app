@@ -18,6 +18,8 @@ interface Props {
   note?: string;
   /** neevv studio: what was chosen before, and where every change is kept */
   kept?: InteriorChoices | null;
+  /** neevv studio offices: fits a room's standard furniture to the plan */
+  fit?: (r: { room: RoomInterior; off: string[] }) => { room: RoomInterior; off: string[] };
   onKeep?: (now: Pick<InteriorChoices, 'style' | 'step'> & { rooms: { room: RoomInterior; off: string[] }[] }) => void;
   /** neevv studio: the look already picked in the brief */
   look?: InteriorStyle;
@@ -73,7 +75,7 @@ function ColorSwatch({ color, size = 24, onClick }: { color: string; size?: numb
    MAIN COMPONENT
    ================================================================ */
 
-export default function InteriorMoodBoard({ layout, onComplete, cost, note, kept, onKeep, look, tabs, side }: Props) {
+export default function InteriorMoodBoard({ layout, onComplete, cost, note, kept, onKeep, look, tabs, side, fit }: Props) {
   const studio = useEdition() === 'architect';
   const [subStep, setSubStep] = useState<SubStep>(kept ? (kept.done ? 'preview' : kept.step) : 'style');
   const [globalStyle, setGlobalStyle] = useState<InteriorStyle | null>(kept?.style ?? look ?? null);
@@ -92,16 +94,23 @@ export default function InteriorMoodBoard({ layout, onComplete, cost, note, kept
 
   const designableRooms = extractDesignableRooms(layout);
 
+  const fitted = (rooms: RoomInterior[]) => {
+    const out = initialExclusions(rooms);
+    if (!fit) return { rooms, out };
+    const now = rooms.map((room) => fit({ room, off: [...(out[room.roomId] ?? [])] }));
+    return { rooms: now.map((k) => k.room), out: Object.fromEntries(now.map((k) => [k.room.roomId, new Set(k.off)])) };
+  };
+
   /* ---------- Sub-step 1 handlers ---------- */
 
   const handleApplyGlobalStyle = () => {
     if (!globalStyle) return;
-    const interiors = designableRooms.map(r => buildRoomInterior(r, globalStyle));
-    setRoomInteriors(interiors);
+    const made = fitted(designableRooms.map(r => buildRoomInterior(r, globalStyle)));
+    setRoomInteriors(made.rooms);
     setAppliedStyle(globalStyle);
     setSelectedRoomIdx(0);
     setConfiguredSet(new Set());
-    setExcludedFurniture(initialExclusions(interiors));
+    setExcludedFurniture(made.out);
     setSubStep('customize');
   };
 
@@ -123,10 +132,11 @@ export default function InteriorMoodBoard({ layout, onComplete, cost, note, kept
     const rebuilt = buildRoomInterior(room, style);
     // keep special features
     rebuilt.specialFeatures = currentRoom.specialFeatures;
-    setExcludedFurniture(prev => ({ ...prev, ...initialExclusions([rebuilt]) }));
+    const made = fitted([rebuilt]);
+    setExcludedFurniture(prev => ({ ...prev, ...made.out }));
     setRoomInteriors(prev => {
       const next = [...prev];
-      next[selectedRoomIdx] = rebuilt;
+      next[selectedRoomIdx] = made.rooms[0];
       return next;
     });
   };

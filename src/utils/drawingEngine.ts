@@ -104,6 +104,8 @@ interface Context {
   req: ProjectRequirements;
   data: Data;
   boq: BOQ | null;
+  /** office furniture sheet: the furnished rooms */
+  rooms?: RoomInterior[];
   level: Level;
   frame: Frame;
   title: string;
@@ -4671,9 +4673,16 @@ export function planInteriorRoom(layout: Layout, req: ProjectRequirements, roomI
   } else if (t.startsWith('workstation') || t === 'open_office') {
     const desk = take(f => /desk cluster|workstation/i.test(f.name)); const n = desk ? countOf(desk.name) : Math.max(1, Math.floor(clear.w * clear.h / 1e6 / 4.5 / 4));
     const W = desk?.widthMM ?? 2400, D = desk?.depthMM ?? 1200, aisle = 1200, edge = 900; let placed = 0;
-    for (let y = clear.y + edge; y + D + 450 <= clear.y + clear.h - 600 && placed < n; y += D + aisle + 900)
+    // neevv studio: the chairs stay clear of the door swings too
+    const chairs = (b: Bounds) => !interior?.fitted || fits({ x: b.x, y: b.y - 450, w: b.w, h: b.h + 900 }, 0);
+    if (desk?.oneRow && clear.h >= D + 1800) // 900 to walk and sit on both sides
+      for (let x = clear.x + 450, y = clear.y + (clear.h - D) / 2; x + W <= clear.x + clear.w - 450 && placed < n; x += 100) {
+        const b = { x, y, w: W, h: D }; if (!fits(b, 750) || !chairs(b)) continue;
+        put(asItem(desk, `Workstation cluster ${placed + 1}`, 'study_table', b, 750, 'free', 'furniture', 4), { x: b.x, y: b.y - 450, w: b.w, h: b.h + 900 }); placed++; x += W + 800;
+      }
+    else for (let y = clear.y + edge; y + D + 450 <= clear.y + clear.h - 600 && placed < n; y += D + aisle + 900)
       for (let x = clear.x + edge; x + W <= clear.x + clear.w - edge && placed < n; x += W + 900) {
-        const b = { x, y: y + 450, w: W, h: D }; if (!fits(b, 750)) continue;
+        const b = { x, y: y + 450, w: W, h: D }; if (!fits(b, 750) || !chairs(b)) continue;
         put(asItem(desk, `Workstation cluster ${placed + 1}`, 'study_table', b, 750, 'free', 'furniture', 4), { x: b.x, y: b.y - 450, w: b.w, h: b.h + 900 }); placed++;
       }
     if (placed < n) omitted.push(`${n - placed} of ${n} workstation clusters (room too small)`);
@@ -5140,8 +5149,9 @@ function officeFurniture(k: Context): void {
     const t = r.source.type as string; if (t === 'passage' || t === 'staircase') continue;
     const fin = mapRoomTypeToFinish(r.source.type), area = r.source.width * r.source.depth;
     const furniture = getDefaultFurniture(fin, 'modern_minimalist', t, area).filter(f => f.defaultSelected === true);
-    const interior = { roomId: r.source.id, roomName: r.source.name, roomType: fin, style: 'modern_minimalist', furniture } as unknown as RoomInterior;
-    const plan = planInteriorRoom(k.layout, k.req, r.source.id, interior, 0);
+    const interior = k.rooms?.find(x => x.roomId === r.source.id) ?? { roomId: r.source.id, roomName: r.source.name, roomType: fin, style: 'modern_minimalist', furniture } as unknown as RoomInterior;
+    // the arrangement the room's own sheets open with
+    const plan = (k.rooms ? interiorOptions(k.layout, k.req, r.source.id, interior)[0] : undefined) ?? planInteriorRoom(k.layout, k.req, r.source.id, interior, 0);
     if (!plan) continue;
     for (const it of plan.items.filter(i => i.kind === 'upper')) drawItem(k, it, true);
     for (const it of plan.items.filter(i => i.kind !== 'upper')) {
@@ -5254,9 +5264,11 @@ export function generateProgrammaticDrawing(
   structuralResult?: any, boq?: BOQ | null, floor?: 'GF' | 'FF',
   /** interior sheets: which room, the customer's selection for it, and the chosen arrangement */
   interiorOpts?: { roomId: string; interior?: RoomInterior; option?: number },
+  /** office furniture sheet: the rooms as they are furnished; without them, the standard furniture */
+  rooms?: RoomInterior[],
 ): string {
   if (typeof document === 'undefined') throw new Error('Canvas drawing requires a browser document.');
-  if (sheetStyle() && !VECTOR_TARGET) return paintSheet(generateVectorDrawing(drawingType, layout, requirements, structuralResult, boq, floor, interiorOpts)).toDataURL('image/png');
+  if (sheetStyle() && !VECTOR_TARGET) return paintSheet(generateVectorDrawing(drawingType, layout, requirements, structuralResult, boq, floor, interiorOpts, rooms)).toDataURL('image/png');
   SYM_SCALE = 1;
   const canvas = VECTOR_TARGET ? null : document.createElement('canvas'); if (canvas) { canvas.width = SHEET_W; canvas.height = SHEET_H; }
   const c = VECTOR_TARGET ? (VECTOR_TARGET as unknown as CanvasRenderingContext2D) : canvas!.getContext('2d');
@@ -5278,7 +5290,7 @@ export function generateProgrammaticDrawing(
   const k: Context = { c, g, layout, req: requirements, data, boq: boq ?? null,
     level, frame: { x: 0, y: 0, s: 1, width: 0, height: 0 }, scale: 1,
     title: titleFor[drawing], views: [], type: drawing, sheetNo: sheetNumber(drawing, level),
-    rev: Math.max(1, Math.round(finite((layout as Layout & { revision?: number }).revision, 1))), int: intCtx };
+    rev: Math.max(1, Math.round(finite((layout as Layout & { revision?: number }).revision, 1))), int: intCtx, rooms };
   AUDIT = { labels: [], checks: [], scales: [] };
   SOFT = [];
   try {

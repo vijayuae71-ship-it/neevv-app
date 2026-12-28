@@ -1,5 +1,5 @@
 import type { BOQ, Layout, RoomInterior, FurnitureItem } from '../types';
-import { ownFurniture } from './sampleSpecs';
+import { fixtureReplaced, ownFurniture } from './sampleSpecs';
 import type { Takeoff } from './quantityTakeoff';
 import { wallTileBand, floorModule, skirtingMm, wallFinishIsTile, cleanFinishName } from './interiorSpecs';
 
@@ -102,7 +102,7 @@ function builtInLines(group: string, f: FurnitureItem): MaterialLine[] {
 }
 
 /* ───────────────────────── interior ───────────────────────── */
-export function interiorMaterialList(rooms: RoomInterior[], layout: Layout, clear?: Record<string, { width: number; depth: number }>): MaterialLine[] {
+export function interiorMaterialList(rooms: RoomInterior[], layout: Layout, clear?: Record<string, { width: number; depth: number }>, studio = false): MaterialLine[] {
   const lines: MaterialLine[] = [];
   const dims = (id: string) => clear?.[id] ?? (() => { for (const f of layout.floors) for (const r of f.rooms) if (r.id === id) return { width: r.width, depth: r.depth }; return { width: 3.5, depth: 3.2 }; })();
   for (const room of rooms) {
@@ -137,7 +137,7 @@ export function interiorMaterialList(rooms: RoomInterior[], layout: Layout, clea
     // woodwork and bought items (only what is selected, as in the drawings and BOQ)
     const own = ownFurniture(room.samples);
     for (const o of own.lines) lines.push({ group: 'Furniture & fittings (bought)', item: o.label, qty: o.qty, unit: 'nos', rate: Math.round(o.rate), basis: `${room.roomName}; your sample` });
-    for (const f of room.furniture.filter(x => x.defaultSelected === true && !own.replaced(x))) {
+    for (const f of room.furniture.filter(x => x.defaultSelected === true && !own.replaced(x) && !(studio && fixtureReplaced(room.samples, x)))) {
       if (BUILT_IN.has(f.category) && !BOUGHT.test(f.name)) lines.push(...builtInLines('Woodwork (built-in)', f));
       else lines.push({ group: 'Furniture & fittings (bought)', item: f.name.replace(/\s*[—–-]\s.*$/, ''), qty: 1, unit: 'nos', rate: Math.round(f.estimatedCost), basis: `${room.roomName}; ${f.material ?? ''}`.slice(0, 60) });
     }
@@ -145,7 +145,9 @@ export function interiorMaterialList(rooms: RoomInterior[], layout: Layout, clea
     const ep = room.electricalPoints;
     lines.push(...wiringLines('Electrical', ep.lightPoints + ep.fanPoints, ep.sockets, ep.acPoints, ep.dataPoints, ep.switches));
     // plumbing (as the interior BOQ)
-    if (room.roomType === 'bathroom') lines.push({ group: 'Plumbing fittings', item: 'CP fittings & fixtures set (bath)', qty: 1, unit: 'set', rate: 25000, basis: room.roomName });
+    const wc = studio && room.samples?.sanitary, cp = (studio && room.samples?.cp?.rate) || 0;
+    if (wc && wc.rate > 0) lines.push({ group: 'Plumbing fittings', item: wc.label, qty: wc.qty ?? 1, unit: 'set', rate: Math.round(wc.rate), basis: `${room.roomName}; your sample` });
+    if (room.roomType === 'bathroom') lines.push({ group: 'Plumbing fittings', item: cp ? room.samples!.cp.label : 'CP fittings & fixtures set (bath)', qty: 1, unit: 'set', rate: cp || 25000, basis: room.roomName });
     if (room.roomType === 'kitchen') lines.push({ group: 'Plumbing fittings', item: 'Kitchen sink + fittings', qty: 1, unit: 'set', rate: 12000, basis: room.roomName });
   }
   return merge(lines, isDiscrete);

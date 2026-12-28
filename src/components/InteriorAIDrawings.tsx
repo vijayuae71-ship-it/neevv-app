@@ -7,7 +7,7 @@ import { buildInteriorRoomPrompt, InteriorRenderType } from '../utils/interiorRe
 import { STYLE_TEMPLATES } from '../utils/interiorTemplates';
 import { Camera, RefreshCw, Download, AlertTriangle, Sparkles, Eye, ChevronRight, Pencil, X, ImagePlus } from 'lucide-react';
 import { shrinkImage, fileToDataUri } from '@/utils/imageShrink';
-import { SAMPLE_ITEMS, sampleItem, UNIT_LABEL } from '@/utils/sampleSpecs';
+import { SAMPLE_ITEMS, sampleItem, samplesFor, startQty, UNIT_LABEL } from '@/utils/sampleSpecs';
 import { designId, loadRenders, saveRenders } from '@/utils/renderHistory';
 import { useActiveProjectId } from '@/utils/activeProject';
 import { fetchProjectAssets } from '@/utils/projectAssetsClient';
@@ -212,7 +212,7 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
   const [renderCache, setRenderCache] = useState<RenderCache>({});
   /** renders are filed under the rooms and their selections (not prices), and come back after a reload */
   const design = useMemo(() => designId('interior', rooms.map(r => [r.id, r.name, r.type, r.width, r.depth]),
-    Object.values(interiorSelections).map(({ samples: _samples, ...sel }) => sel)), [rooms, interiorSelections]);
+    Object.values(interiorSelections).map(({ samples: _samples, ...sel }) => ({ ...sel, furniture: sel.furniture.map((f) => { if (!f.was) return f; const { was, ...rest } = f; return { ...rest, material: was }; }) }))), [rooms, interiorSelections]);
   const projectId = useActiveProjectId();
   useEffect(() => {
     let cancelled = false;
@@ -250,7 +250,10 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
   const [editOptions, setEditOptions] = useState<Record<string, string>>({});
   const [editFreeText, setEditFreeText] = useState('');
   /* ---------- swap a material from the customer's sample photo ---------- */
-  const [sampleTarget, setSampleTarget] = useState('floor');
+  const [pickedTarget, setSampleTarget] = useState('floor');
+  const sampleList = useMemo(() => (studio ? samplesFor(rooms.find(r => r.id === selectedRoomId)?.type ?? '', interiorSelections[selectedRoomId]?.furniture) : SAMPLE_ITEMS.filter(t => !t.replaces)),
+    [studio, rooms, selectedRoomId, interiorSelections]);
+  const sampleTarget = sampleList.some(t => t.key === pickedTarget) ? pickedTarget : 'floor';
   const [sampleImg, setSampleImg] = useState<string | null>(null);
   const [sampleNote, setSampleNote] = useState('');
   const [samplePrice, setSamplePrice] = useState('');
@@ -260,12 +263,12 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
   /** Save the sample's price to the room so the interior BOQ uses it. */
   /** Saves the sample (price, and for floors the photo and tile size used as the 3D texture). */
   const saveSamplePrice = useCallback((photoUrl?: string | null): boolean => {
-    const interior = interiorSelections[selectedRoomId], item = sampleItem(sampleTarget), typed = Number(samplePrice);
+    const interior = interiorSelections[selectedRoomId], item = sampleList.find(t => t.key === sampleTarget), typed = Number(samplePrice);
     if (!onRoomChange || !interior || !item) return false;
     const prev = interior.samples?.[item.key];
     const rate = typed > 0 ? typed : (prev?.rate ?? 0);
     if (!(rate > 0) && !photoUrl) return false;
-    const qty = item.unit === 'nos' || item.unit === 'set' || item.unit === 'rft' ? Math.max(1, Number(sampleQty) || item.defaultQty || 1) : undefined;
+    const qty = item.unit === 'nos' || item.unit === 'set' || item.unit === 'rft' ? Math.max(1, Number(sampleQty) || (studio ? startQty(item, interior.furniture) : item.defaultQty) || 1) : undefined;
     const label = sampleNote.trim() ? `${item.label} — ${sampleNote.trim().slice(0, 80)}` : item.label;
     const photo = photoUrl || (item.key === 'floor' ? prev?.photo : undefined);
     const tile = item.key === 'floor' && /^\d{2,4}x\d{2,4}$/.test(tileSize) ? tileSize : (item.key === 'floor' ? prev?.tileSize : undefined);
@@ -275,7 +278,7 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
       ? `Saved: ${item.label} at ₹${rate.toLocaleString('en-IN')} per ${UNIT_LABEL[item.unit].replace(/s$/, '')} — see ${studio ? 'Interior cost' : 'the Cost tab'}.`
       : 'Photo saved: the 3D floor now shows your tile.');
     return true;
-  }, [interiorSelections, selectedRoomId, sampleTarget, samplePrice, sampleQty, sampleNote, tileSize, onRoomChange]);
+  }, [interiorSelections, selectedRoomId, sampleTarget, samplePrice, sampleQty, sampleNote, tileSize, onRoomChange, sampleList, studio]);
   const removeSample = useCallback((key: string) => {
     const interior = interiorSelections[selectedRoomId];
     if (!onRoomChange || !interior?.samples) return;
@@ -413,7 +416,7 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
 
   /** Re-render the current image with only the chosen element changed to the customer's sample. */
   const handleSampleRerender = useCallback(async (base: string) => {
-    const t = sampleItem(sampleTarget);
+    const t = sampleList.find(x => x.key === sampleTarget);
     if (!t || !sampleImg) return;
     // a floor sample also keeps its photo, which becomes the texture of the 3D floor
     let photoUrl: string | null = null;
@@ -459,7 +462,7 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
     } catch (err: unknown) {
       setError(err instanceof Error && err.name === 'AbortError' ? 'This took too long. Please try again.' : err instanceof Error ? err.message : 'Re-render failed');
     } finally { clearTimeout(timeoutId); setLoading(false); setProgress(''); }
-  }, [sampleTarget, sampleImg, sampleNote, selectedRoomId, selectedType, samplePrice, saveSamplePrice, projectId, design, rooms, tileSize, studio]);
+  }, [sampleTarget, sampleImg, sampleNote, selectedRoomId, selectedType, samplePrice, saveSamplePrice, projectId, design, rooms, tileSize, studio, sampleList]);
 
   const handleResetEdit = useCallback(() => {
     setEditOptions({});
@@ -689,7 +692,7 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
               <label className="text-xs font-semibold text-gray-700 flex items-center gap-1"><ImagePlus size={13} className="text-amber-600" /> Use my own sample — photo of a tile, light, tap, laminate{studio ? ', sofa' : ''}…{studio && ' It changes this room only.'}</label>
               {studio && !latestRender && <p role="status" className="text-sm font-semibold">First tap Generate to make a picture of this room. Your material is then put into it.</p>}
               <div className="flex flex-wrap gap-1.5">
-                {SAMPLE_ITEMS.filter(t => studio || !t.replaces).map(t => (
+                {sampleList.map(t => (
                   <button key={t.key} onClick={() => { setSampleTarget(t.key); setSamplePrice(''); setSampleQty(''); setSavedMsg(null); }}
                     className={`px-2.5 py-1 rounded-full text-xs border ${sampleTarget === t.key ? 'text-white border-transparent' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-500'}`}
                     style={sampleTarget === t.key ? { backgroundColor: BRAND_GREEN } : undefined}>{t.label}</button>
@@ -706,7 +709,7 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
               <input className="w-full text-xs border border-gray-300 rounded-lg px-2 py-1.5" placeholder="Optional: size / finish, e.g. 600×1200 matte, brand & code"
                 value={sampleNote} onChange={e => setSampleNote(e.target.value)} maxLength={300} />
               {(() => {
-                const it = sampleItem(sampleTarget);
+                const it = sampleList.find(t => t.key === sampleTarget);
                 if (!it || !onRoomChange) return null;
                 const perPiece = it.unit !== 'sqft';
                 return (
@@ -720,12 +723,12 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
                         value={tileSize} onChange={e => setTileSize(e.target.value.trim())} />
                     </label>}
                     {perPiece && <label className="text-[11px] text-gray-600">Quantity ({UNIT_LABEL[it.unit]})
-                      <input type="number" min={1} className="block w-20 text-sm border border-gray-300 rounded-lg px-2 py-1 mt-0.5" placeholder={String(it.defaultQty ?? 1)}
+                      <input type="number" min={1} className="block w-20 text-sm border border-gray-300 rounded-lg px-2 py-1 mt-0.5" placeholder={String(studio ? startQty(it, interiorSelections[selectedRoomId]?.furniture) : it.defaultQty ?? 1)}
                         value={sampleQty} onChange={e => { setSampleQty(e.target.value); setSavedMsg(null); }} />
                     </label>}
                     <button className="text-xs border border-gray-400 rounded-lg px-3 py-1.5 bg-white hover:bg-gray-50 disabled:opacity-50"
                       disabled={!(Number(samplePrice) > 0)} onClick={() => saveSamplePrice()}>Update BOQ with this price</button>
-                    <p className="w-full text-[11px] text-gray-500">{it.boqNote} Price is saved for this room even without a photo.{sampleTarget !== 'floor' && ' The 3D room view shows only floor samples for now; this one appears in the render and the cost.'}</p>
+                    <p className="w-full text-[11px] text-gray-500">{studio && it.studioNote || it.boqNote} Price is saved for this room even without a photo.{sampleTarget !== 'floor' && ' The 3D room view shows only floor samples for now; this one appears in the render and the cost.'}</p>
                   </div>
                 );
               })()}

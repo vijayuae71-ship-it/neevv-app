@@ -1,5 +1,6 @@
 'use client';
 
+import { fitOffice, fitRoom } from '@/utils/fitOffice';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Layout, ProjectRequirements, RoomInterior, InteriorDesignData, InteriorStyle } from '../types';
 import { generateInteriorDesign } from '../utils/interiorCalculator';
@@ -63,14 +64,17 @@ const STUDIO_ABOUT: Partial<Record<InteriorTab, string>> = {
 };
 const COST_ABOUT: Record<string, string> = {
   new_build: ' This is on top of the building cost.',
-  office_design: ' The BOQ has its own fit-out estimate, so do not add the two together.',
+  office_design: ' It is part of the whole office cost, so do not add it again.',
 };
 
 export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabel, tab, onTabChange, cost, choices, onChoices, flow = 'new_build', look }) => {
   const studio = useEdition() === 'architect';
   const [ownRooms, setOwnRooms] = useState<RoomInterior[] | null>(null);
   // neevv studio: one record in the project feeds the rooms, the drawings and the cost
-  const kept = useMemo(() => (studio ? fitInterior(choices, layout, flow, look) ?? (look ? startInterior(layout, flow, look, look) : null) : null), [studio, choices, layout, flow, look]);
+  const kept = useMemo(() => {
+    const c = studio ? fitInterior(choices, layout, flow, look) ?? (look ? startInterior(layout, flow, look, look) : null) : null;
+    return c && flow === 'office_design' ? fitOffice(c, layout, requirements) : c;
+  }, [studio, choices, layout, flow, look, requirements]);
   useEffect(() => { if (studio && kept && kept !== choices) onChoices?.(kept); }, [studio, kept, choices, onChoices]);
   const keptRooms = useMemo(() => (kept?.done ? finalRooms(kept) : null), [kept]);
   const rooms = studio ? keptRooms : ownRooms;
@@ -138,7 +142,7 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabe
   const total = interiorData && <p className="text-[15px] text-studio-body">Interiors, {((n) => `${n} room${n === 1 ? '' : 's'}`)(interiorData.rooms?.length ?? rooms!.length)}<b className="block text-[19px] tabular-nums text-studio-ink">{rupeeRange(interiorData.totalCost)}</b></p>;
   const changed = kept?.check.length ? `The plan changed, so these rooms start from the style again: ${kept.check.join(', ')}.` : '';
   if (studio && (activeTab === 'moodboard' || (!rooms && activeTab !== 'restyle')))
-    return <InteriorMoodBoard key="studio" layout={layout} onComplete={handleMoodBoardComplete} cost={cost} kept={kept} look={look} tabs={rooms ? parts : undefined} side={rooms ? total : undefined}
+    return <InteriorMoodBoard key="studio" layout={layout} onComplete={handleMoodBoardComplete} cost={cost} kept={kept} fit={flow === 'office_design' ? (r) => fitRoom(r, layout, requirements) : undefined} look={look} tabs={rooms ? parts : undefined} side={rooms ? total : undefined}
       onKeep={(now) => onChoices?.((c) => {
         const base = fitInterior(c, layout, flow, look) ?? startInterior(layout, flow, now.style, look);
         // sample prices are set on the pictures, not here
