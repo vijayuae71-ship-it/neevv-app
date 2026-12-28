@@ -272,7 +272,7 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
     const sample = { label, rate, ...(qty ? { qty } : {}), ...(photo ? { photo } : {}), ...(tile ? { tileSize: tile } : {}) };
     onRoomChange({ ...interior, samples: { ...(interior.samples ?? {}), [item.key]: sample } });
     setSavedMsg(rate > 0
-      ? `Saved: ${item.label} at ₹${rate.toLocaleString('en-IN')} per ${UNIT_LABEL[item.unit].replace(/s$/, '')} — see the Cost tab.`
+      ? `Saved: ${item.label} at ₹${rate.toLocaleString('en-IN')} per ${UNIT_LABEL[item.unit].replace(/s$/, '')} — see ${studio ? 'Interior cost' : 'the Cost tab'}.`
       : 'Photo saved: the 3D floor now shows your tile.');
     return true;
   }, [interiorSelections, selectedRoomId, sampleTarget, samplePrice, sampleQty, sampleNote, tileSize, onRoomChange]);
@@ -428,7 +428,7 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
     setLoading(true); setError(null); setProgress(`Re-rendering with your ${t.label.toLowerCase()}…`);
     const prompt = `You are editing an interior design render for a customer.
 Image 1 is the current render of the room. Image 2 is a photo of the customer's chosen sample (${t.label}).
-Edit image 1: replace ONLY ${t.change} with the product / material shown in image 2. Match its colour, pattern, veining, texture, sheen and finish as closely as possible${sampleNote.trim() ? `. Customer's note: ${sampleNote.trim().slice(0, 300)}` : ''}.
+Edit image 1: replace ONLY ${studio && t.studioChange || t.change} with the product / material shown in image 2. Match its colour, pattern, veining, texture, sheen and finish as closely as possible${sampleNote.trim() ? `. Customer's note: ${sampleNote.trim().slice(0, 300)}` : ''}.
 Keep everything else exactly as in image 1: the same camera angle and framing, room layout, walls, openings, furniture, other materials, and lighting mood. Keep realistic scale (e.g. tile size and grout lines in proportion to the room). Do not add text or watermarks. Output one photorealistic image.`;
     // keep the edited image the same shape as the render being edited
     const aspectRatio = await new Promise<string | undefined>((resolve) => {
@@ -459,7 +459,7 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
     } catch (err: unknown) {
       setError(err instanceof Error && err.name === 'AbortError' ? 'This took too long. Please try again.' : err instanceof Error ? err.message : 'Re-render failed');
     } finally { clearTimeout(timeoutId); setLoading(false); setProgress(''); }
-  }, [sampleTarget, sampleImg, sampleNote, selectedRoomId, selectedType, samplePrice, saveSamplePrice, projectId, design, rooms, tileSize]);
+  }, [sampleTarget, sampleImg, sampleNote, selectedRoomId, selectedType, samplePrice, saveSamplePrice, projectId, design, rooms, tileSize, studio]);
 
   const handleResetEdit = useCallback(() => {
     setEditOptions({});
@@ -686,10 +686,10 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
 
             {/* Customer's own sample photo */}
             <div ref={sampleRef} className="bg-white border border-amber-200 rounded-lg p-3 space-y-2">
-              <label className="text-xs font-semibold text-gray-700 flex items-center gap-1"><ImagePlus size={13} className="text-amber-600" /> Use my own sample — photo of a tile, light, tap, laminate…</label>
+              <label className="text-xs font-semibold text-gray-700 flex items-center gap-1"><ImagePlus size={13} className="text-amber-600" /> Use my own sample — photo of a tile, light, tap, laminate{studio ? ', sofa' : ''}…{studio && ' It changes this room only.'}</label>
               {studio && !latestRender && <p role="status" className="text-sm font-semibold">First tap Generate to make a picture of this room. Your material is then put into it.</p>}
               <div className="flex flex-wrap gap-1.5">
-                {SAMPLE_ITEMS.map(t => (
+                {SAMPLE_ITEMS.filter(t => studio || !t.replaces).map(t => (
                   <button key={t.key} onClick={() => { setSampleTarget(t.key); setSamplePrice(''); setSampleQty(''); setSavedMsg(null); }}
                     className={`px-2.5 py-1 rounded-full text-xs border ${sampleTarget === t.key ? 'text-white border-transparent' : 'bg-white text-gray-600 border-gray-300 hover:border-gray-500'}`}
                     style={sampleTarget === t.key ? { backgroundColor: BRAND_GREEN } : undefined}>{t.label}</button>

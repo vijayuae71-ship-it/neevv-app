@@ -48,6 +48,17 @@ ok(rooms.length > 0, `designable rooms built (${rooms.length})`);
   ok(WET.every((x) => ids(generateInteriorDesign(rooms, layout, undefined, 'standard', true)).includes(x)), 'a home with a kitchen keeps them');
 }
 
+// neevv studio: the client's own furniture replaces the standard piece, it is not added on top
+{
+  const hall = rooms.find((r) => r.furniture.some((f) => f.defaultSelected === true && /sofa/i.test(f.name)));
+  const std = generateInteriorBOQ([hall], layout), own = generateInteriorBOQ([{ ...hall, samples: { sofa: { label: 'Sofa', rate: 90000, qty: 2 } } }], layout, undefined, 'luxury');
+  const sofas = (b) => b.items.filter((i) => /sofa/i.test(i.description));
+  ok(sofas(std).length > 0 && sofas(own).length === 1, 'own sofa replaces the standard sofa');
+  ok(sofas(own)[0]?.amount === 180000, 'own sofa costs its price × quantity at any budget');
+  const plain = generateInteriorBOQ([{ ...hall, samples: { rug: { label: 'Rug', rate: 12000 } } }], layout);
+  ok(plain.items.length === std.items.length + 1, 'a rug is added, and nothing is taken away');
+}
+
 const totals = {};
 for (const b of ['economy', 'standard', 'premium', 'luxury']) {
   totals[b] = generateInteriorBOQ(rooms, layout, undefined, b).total;
