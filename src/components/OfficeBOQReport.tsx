@@ -4,6 +4,9 @@ import React, { useState } from 'react';
 import { Layout, OfficeRequirements } from '../types';
 import { downloadBOQExcel } from '@/utils/boqExcel';
 import { OfficeBOQ, OfficeBOQLineItem, calculateOfficeBOQ } from '../utils/officeBoqCalculator';
+import { formatCostRange } from '@/utils/projectEstimate';
+import { BUDGET_OPTIONS } from './OfficeRequirementForm';
+import { ScreenTitle } from './StudioFields';
 import { IndianRupee, Download, ChevronDown, ChevronUp, Building } from 'lucide-react';
 
 interface Props {
@@ -65,6 +68,25 @@ const SummaryStat = ({ label, value }: { label: string; value: string }) => (
     <p className="mt-1 text-lg font-semibold text-gray-900">{value}</p>
   </div>
 );
+
+/** neevv studio: the heading of the office BOQ, with the two estimates and what they come to together. */
+export function OfficeCostTitle({ layout, officeReq, building }: Props & { building?: number }) {
+  const fit = calculateOfficeBOQ(layout, officeReq);
+  const chosen = BUDGET_OPTIONS.find((b) => b.value === officeReq.budget);
+  const [low, high] = (chosen?.label.match(/\d+/g) ?? []).map(Number);
+  const side = low && fit.costPerSqFt < low ? 'below' : high && fit.costPerSqFt > high ? 'above' : null;
+  const rows: [string, number][] = [...(building ? [['Building', building] as [string, number]] : []), ['Office fit-out', fit.totalCost]];
+  return (
+    <ScreenTitle title="BOQ">
+      <dl className="max-w-[520px] tabular-nums text-studio-ink">
+        {rows.map(([name, n]) => <div key={name} className="flex justify-between gap-5 border-t border-studio-line py-2.5"><dt>{name}</dt><dd>{formatCostRange(n)}</dd></div>)}
+        {building ? <div className="flex justify-between gap-5 border-t border-studio-ink py-2.5 font-bold"><dt>Together</dt><dd>{formatCostRange(building + fit.totalCost)}</dd></div> : null}
+      </dl>
+      {building ? <p className="mt-2">Floor finishes, painting, wiring and washroom fittings are in both lists. Take them out of one before you quote.</p> : null}
+      {side && chosen && <p role="status" className="mt-2 font-semibold text-studio-ink">The fit-out comes to ₹{Math.round(fit.costPerSqFt).toLocaleString('en-IN')}/sq ft, {side} the {chosen.desc} range you chose (₹{low.toLocaleString('en-IN')}{high ? ` to ${high.toLocaleString('en-IN')}` : ' and up'}).</p>}
+    </ScreenTitle>
+  );
+}
 
 export function OfficeBOQReport({ layout, officeReq }: Props) {
   const [boq] = useState<OfficeBOQ>(() => calculateOfficeBOQ(layout, officeReq));

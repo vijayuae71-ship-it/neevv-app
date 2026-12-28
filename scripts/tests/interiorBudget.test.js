@@ -13,7 +13,7 @@ const OUT = fs.mkdtempSync(pathMod.join(os.tmpdir(), 'neevv-budget-'));
 execSync(`npx tsc --outDir ${OUT} --module commonjs --target es2019 --skipLibCheck --esModuleInterop --moduleResolution node --resolveJsonModule src/utils/layoutGenerator.ts src/utils/interiorChoices.ts src/utils/interiorCalculator.ts src/utils/interiorTemplates.ts`, { stdio: 'inherit', cwd: ROOT });
 
 const { generateLayoutsDetailed } = require(pathMod.join(OUT, 'utils/layoutGenerator.js'));
-const { generateInteriorBOQ, BUDGET_RATE_FACTOR } = require(pathMod.join(OUT, 'utils/interiorCalculator.js'));
+const { generateInteriorBOQ, generateInteriorDesign, BUDGET_RATE_FACTOR } = require(pathMod.join(OUT, 'utils/interiorCalculator.js'));
 const T = require(pathMod.join(OUT, 'utils/interiorTemplates.js'));
 
 const mod = { exports: require(pathMod.join(OUT, 'utils/interiorChoices.js')) };
@@ -34,6 +34,19 @@ ok(layouts.length > 0, '2 BHK layout generated');
 const layout = layouts[0];
 const rooms = extractDesignableRooms(layout).map((r) => buildRoomInterior(r, 'modern_minimalist'));
 ok(rooms.length > 0, `designable rooms built (${rooms.length})`);
+
+// neevv studio's work plan lists only the work the rooms need, and still carries the whole cost
+{
+  const WET = ['P4', 'P10', 'P13'], ids = (d) => d.executionPlan.map((p) => p.id);
+  const bed = rooms.filter((r) => /bedroom/.test(r.roomType)).slice(0, 1);
+  const home = generateInteriorDesign(bed, layout), studio = generateInteriorDesign(bed, layout, undefined, 'standard', true);
+  ok(WET.every((x) => ids(home).includes(x)) && ids(home).length === 15, 'homeowner work plan is unchanged');
+  ok(WET.every((x) => !ids(studio).includes(x)) && ids(studio).length === 12, 'studio bedroom has no countertop or plumbing work');
+  ok(near(studio.executionPlan.reduce((n, p) => n + p.estimatedCost, 0), studio.totalCost, 12), 'studio jobs add up to the interior cost');
+  ok(studio.totalCost === home.totalCost, 'interior cost itself does not move');
+  ok(studio.executionPlan.every((p) => p.dependencies.every((d) => ids(studio).includes(d))), 'no job waits for one that is not listed');
+  ok(WET.every((x) => ids(generateInteriorDesign(rooms, layout, undefined, 'standard', true)).includes(x)), 'a home with a kitchen keeps them');
+}
 
 const totals = {};
 for (const b of ['economy', 'standard', 'premium', 'luxury']) {

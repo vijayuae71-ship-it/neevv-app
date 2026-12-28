@@ -59,7 +59,11 @@ const STUDIO_ABOUT: Partial<Record<InteriorTab, string>> = {
   ai_renders: 'A picture of a room as you set it. It shows the look only.',
   restyle: 'Upload a photo of a real room and see it in another style.',
   timeline: 'The order of work and the days for each trade.',
-  cost: 'Finishes, furniture and labour inside the rooms. This is on top of the building cost.',
+  cost: 'Finishes, furniture and labour inside the rooms.',
+};
+const COST_ABOUT: Record<string, string> = {
+  new_build: ' This is on top of the building cost.',
+  office_design: ' The BOQ has its own fit-out estimate, so do not add the two together.',
 };
 
 export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabel, tab, onTabChange, cost, choices, onChoices, flow = 'new_build', look }) => {
@@ -84,8 +88,8 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabe
   const interiorData = useMemo<InteriorDesignData | null>(() => {
     if (!rooms) return null;
     // quantities on the finished (clear) room size — the same figures the interior sheets show
-    return generateInteriorDesign(rooms, layout, clearDims, budget);
-  }, [rooms, layout, clearDims, budget]);
+    return generateInteriorDesign(rooms, layout, clearDims, budget, studio);
+  }, [rooms, layout, clearDims, budget, studio]);
 
   /* sample prices follow the saved project: loaded when it opens, saved after each change.
      Saving waits until the load has finished, so stored prices are never overwritten by an empty set. */
@@ -149,7 +153,7 @@ export const InteriorDesign: React.FC<Props> = ({ layout, requirements, roomLabe
       <div className="pb-10 text-[17px] leading-normal">
         {activeTab !== 'drawings' && activeTab !== 'cost' && <FrameAction cost={cost} label={rooms ? 'Interior cost' : 'Choose a style'} goesNext={!!rooms && STUDIO_INTERIOR_TABS[STUDIO_INTERIOR_TABS.findIndex((t) => t.id === activeTab) + 1]?.id === 'cost'} onClick={() => setActiveTab(rooms ? 'cost' : 'moodboard')} />}
         <ScreenTitle title={STUDIO_INTERIOR_TABS.find((t) => t.id === activeTab)!.label}
-          side={activeTab !== 'restyle' ? total : undefined}>{STUDIO_ABOUT[activeTab]}</ScreenTitle>
+          side={activeTab !== 'restyle' ? total : undefined}>{STUDIO_ABOUT[activeTab]}{activeTab === 'cost' && COST_ABOUT[flow]}</ScreenTitle>
         {parts}
         {changed && activeTab !== 'restyle' && <p role="status" className="border-b border-studio-ink px-4 py-3 font-semibold md:px-7">{changed} <button type="button" onClick={() => setActiveTab('moodboard')} className="min-h-11 underline underline-offset-4 hover:text-studio-brand">Check them</button></p>}
         {activeTab === 'drawings' && rooms && <InteriorDrawings layout={layout} rooms={rooms} requirements={requirements} onRoomChange={change} cost={cost} />}

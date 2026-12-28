@@ -34,7 +34,7 @@ import { useAuth } from '@/hooks/useAuth';
 import DrawingUpload from '@/components/DrawingUpload';
 import { OfficeRequirementForm } from '@/components/OfficeRequirementForm';
 import { computeOfficeLayout } from '@/utils/computeOfficeLayout';
-import { OfficeBOQReport } from '@/components/OfficeBOQReport';
+import { OfficeBOQReport, OfficeCostTitle } from '@/components/OfficeBOQReport';
 import { RateSheet } from '@/components/RateSheet';
 import StudioRates from '@/components/StudioRates';
 import { LandingPage } from '@/components/LandingPage';
@@ -1031,13 +1031,16 @@ function HomePageInner() {
 
     /* the left menu, the same as in a home design */
     const officeIdx = officeSteps.indexOf(officeStep);
+    // neevv studio: Layouts needs the brief, and the steps after it need a chosen plan
+    const officeOpen = (i: number) => !studio || (i < 1 || (layouts.length > 0 && (i < 2 || !!selectedLayout)));
     const officeNavItems: NavItem[] = officeSteps.map((x, i) => ({
       id: x,
       label: officeStepLabels[x].replace(/^\S+\s/, ''),
-      state: x === officeStep ? 'current' : i > officeIdx + 1 ? 'locked' : i < officeIdx ? 'done' : 'open',
+      state: x === officeStep ? 'current' : i > officeIdx + 1 || !officeOpen(i) ? 'locked' : i < officeIdx ? 'done' : 'open',
       children: x === 'interior' ? interiorTabs.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
     }));
     const handleOfficeNav = (id: string, childId?: string) => {
+      if (!officeOpen(officeSteps.indexOf(id as typeof officeSteps[number]))) return;
       if (childId) setInteriorTab(childId as InteriorTab);
       if (officeSteps.indexOf(id as typeof officeSteps[number]) <= officeIdx + 1) setOfficeStep(id as typeof officeSteps[number]);
     };
@@ -1108,11 +1111,12 @@ function HomePageInner() {
 
           {officeStep === 'boq' && selectedLayout && officeRequirements && (
             <div>
+              {studio && <OfficeCostTitle layout={selectedLayout} officeReq={officeRequirements} building={boq?.totalCost} />}
               {boq && <>
                 <div className="px-4 pt-4 text-sm font-semibold text-gray-700">Building construction BOQ — quantities from the drawings (structure, masonry, finishes, MEP)</div>
                 <BOQReport boq={boq} layout={selectedLayout} />
               </>}
-              <div className="px-4 pt-6 text-sm font-semibold text-gray-700 border-t border-gray-200 mt-4">Office fit-out estimate — furniture, partitions, HVAC, data, fire safety, signage (in addition to construction)</div>
+              <div className="px-4 pt-6 text-sm font-semibold text-gray-700 border-t border-gray-200 mt-4">Office fit-out estimate — furniture, partitions, HVAC, data, fire safety, signage{studio ? '' : ' (in addition to construction)'}</div>
               <OfficeBOQReport layout={selectedLayout} officeReq={officeRequirements} />
             </div>
           )}
