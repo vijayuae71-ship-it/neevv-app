@@ -246,6 +246,7 @@ const InteriorAIDrawings: React.FC<Props> = ({ layout, interiorSelections, moodB
 
   /* ---------- edit design state ---------- */
   const [editPanelOpen, setEditPanelOpen] = useState(false);
+  const sampleRef = useRef<HTMLDivElement>(null);
   const [editOptions, setEditOptions] = useState<Record<string, string>>({});
   const [editFreeText, setEditFreeText] = useState('');
   /* ---------- swap a material from the customer's sample photo ---------- */
@@ -590,8 +591,15 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
             All 3
           </button>
 
+          {studio && (
+            <button type="button" disabled={loading} className="text-sm px-3 py-1 rounded-lg flex items-center gap-1 border border-gray-300 disabled:opacity-80"
+              onClick={() => { setEditPanelOpen(true); setTimeout(() => sampleRef.current?.scrollIntoView({ block: 'start' }), 50); }}>
+              <ImagePlus size={13} /> Try your own material
+            </button>
+          )}
+
           {/* Edit Design button — only shows after renders exist */}
-          {hasAnyRender && (
+          {(hasAnyRender || (studio && editPanelOpen)) && (
             <button
               className={`text-sm px-3 py-1 rounded-lg flex items-center gap-1 transition-colors ${
                 editPanelOpen
@@ -677,8 +685,9 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
             ))}
 
             {/* Customer's own sample photo */}
-            <div className="bg-white border border-amber-200 rounded-lg p-3 space-y-2">
+            <div ref={sampleRef} className="bg-white border border-amber-200 rounded-lg p-3 space-y-2">
               <label className="text-xs font-semibold text-gray-700 flex items-center gap-1"><ImagePlus size={13} className="text-amber-600" /> Use my own sample — photo of a tile, light, tap, laminate…</label>
+              {studio && !latestRender && <p role="status" className="text-sm font-semibold">First tap Generate to make a picture of this room. Your material is then put into it.</p>}
               <div className="flex flex-wrap gap-1.5">
                 {SAMPLE_ITEMS.map(t => (
                   <button key={t.key} onClick={() => { setSampleTarget(t.key); setSamplePrice(''); setSampleQty(''); setSavedMsg(null); }}
@@ -744,7 +753,7 @@ Keep everything else exactly as in image 1: the same camera angle and framing, r
                   </div>
                 );
               })()}
-              {!latestRender && <p className="text-[11px] text-gray-500">Generate a render of this view first; your sample is applied to it.</p>}
+              {!studio && !latestRender && <p className="text-[11px] text-gray-500">Generate a render of this view first; your sample is applied to it.</p>}
               <p className="text-[11px] text-gray-400">Only the chosen item changes in the picture; layout, furniture and camera stay the same. The look is AI-generated — confirm the actual product, size and price with your supplier.</p>
             </div>
 
