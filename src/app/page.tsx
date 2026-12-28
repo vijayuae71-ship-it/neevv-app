@@ -20,6 +20,8 @@ import { IsometricView } from '@/components/IsometricView';
 import { setActiveProjectId } from '@/utils/activeProject';
 import { WorkingDrawings } from '@/components/WorkingDrawings';
 import StudioBOQ from '@/components/StudioBOQ';
+import { StudioOfficeBrief, StudioOfficeLayouts } from '@/components/StudioOffice';
+import { notFitted, officeAsProject, officeCost, officePlans, officeRooms } from '@/utils/officeCost';
 import { BOQReport } from '@/components/BOQReport';
 import { INTERIOR_TABS, STUDIO_INTERIOR_TABS, type InteriorTab, InteriorDesign } from '@/components/InteriorDesign';
 import { VerificationReport } from '@/components/VerificationReport';
@@ -34,7 +36,7 @@ import { useAuth } from '@/hooks/useAuth';
 import DrawingUpload from '@/components/DrawingUpload';
 import { OfficeRequirementForm } from '@/components/OfficeRequirementForm';
 import { computeOfficeLayout } from '@/utils/computeOfficeLayout';
-import { OfficeBOQReport, OfficeCostTitle } from '@/components/OfficeBOQReport';
+import { OfficeBOQReport } from '@/components/OfficeBOQReport';
 import { RateSheet } from '@/components/RateSheet';
 import StudioRates from '@/components/StudioRates';
 import { LandingPage } from '@/components/LandingPage';
@@ -161,13 +163,24 @@ function HomePageInner() {
     setValidationPassed(report.errorCount === 0 && report.blockedCount === 0);
   }, []);
 
+  // neevv studio: an office has one cost, for the building, the rooms and the services together
+  const officeProject = useMemo(() => (officeRequirements ? { ...officeAsProject(officeRequirements), ...(studio && officeRequirements.companyName ? { projectName: officeRequirements.companyName } : {}) } : null), [officeRequirements, studio]);
+  const officeWork = useMemo(() => {
+    if (!studio || mode !== 'office_design' || !officeRequirements || !officeProject || !selectedLayout || !boq) return null;
+    try {
+      const { rooms, data } = officeRooms(interior, selectedLayout, officeProject), cost = officeCost(selectedLayout, officeRequirements, boq, data);
+      return { rooms, cost, total: cost.total, notPriced: notFitted(selectedLayout, officeRequirements) };
+    } catch (e) { console.error('Office cost failed:', e); return null; }
+  }, [studio, mode, officeRequirements, officeProject, selectedLayout, boq, interior]);
+  const officeTotal = officeWork?.total;
+
   // neevv studio: the office and single room tools have their own brief, saved so that they reopen as they were
   const toolBrief = useMemo<ToolBrief | undefined>(() => {
     if (!studio) return undefined;
-    if (mode === 'office_design' && officeRequirements) return { office: officeRequirements, officeStep };
+    if (mode === 'office_design' && officeRequirements) return { office: officeRequirements, officeStep, ...(officeTotal ? { officeTotal } : {}) };
     if (mode === 'room_design' && roomDesignType) return { room: { type: roomDesignType, width: roomDesignWidth, depth: roomDesignDepth, style: roomDesignStyle, door: roomDoorWall, window: roomWindowWall } };
     return undefined;
-  }, [studio, mode, officeRequirements, officeStep, roomDesignType, roomDesignWidth, roomDesignDepth, roomDesignStyle, roomDoorWall, roomWindowWall]);
+  }, [studio, mode, officeRequirements, officeStep, officeTotal, roomDesignType, roomDesignWidth, roomDesignDepth, roomDesignStyle, roomDoorWall, roomWindowWall]);
   const projectFacts = mode === 'office_design' ? officeRequirements : requirements;
   const { projectId: autoSaveProjectId, saving: autoSaving, lastSaved, saveNow, setCloudProjectId, resetCloudProject } = useProjectAutoSave({
     mode,
@@ -273,6 +286,8 @@ function HomePageInner() {
           if (data.interior) setInterior(data.interior);
           if (inStudio() && data.interiorTab) setInteriorTab(data.interiorTab);
 
+          // an office has its own brief; its sheets need the structure too
+          if (inStudio() && data.mode === 'office_design' && data.selectedLayout && data.officeRequirements) runStructuralDesign(data.selectedLayout, officeAsProject(data.officeRequirements));
           // A saved project with a locked layout and city/state data was designed with
           // the structural engine's numbers (columns, slab thickness, BOQ steel/concrete).
           // Re-run it on restore instead of leaving structuralResult/bbsResult null,
@@ -502,11 +517,14 @@ function HomePageInner() {
 
   const handleOfficeSubmit = (req: OfficeRequirements) => {
     setOfficeRequirements(req);
-    const result = computeOfficeLayout(req);
-    setLayouts(result.layouts);
-    setSelectedLayout(null);
-    setBOQ(null);
-    setMotherLayoutLocked(false);
+    const plans = studio ? officePlans(req) : computeOfficeLayout(req).layouts;
+    setLayouts(plans);
+    // the same plan again keeps what was chosen
+    if (!(studio && selectedLayout && officeRequirements && JSON.stringify(req) === JSON.stringify(officeRequirements))) {
+      setSelectedLayout(null);
+      setBOQ(null);
+      setMotherLayoutLocked(false);
+    }
     setOfficeStep('layouts');
   };
 
@@ -521,13 +539,6 @@ function HomePageInner() {
     setLayouts([singleRoomLayout]);
     setStep('interior');
   };
-
-  /** The office brief in the shape the drawing, structure and BOQ engines take. */
-  const officeAsProject = (o: OfficeRequirements): ProjectRequirements => ({
-    city: o.city, state: o.state, plotWidthFt: o.plotWidthFt, plotDepthFt: o.plotDepthFt, facing: o.facing,
-    vastuCompliance: false, parkingType: o.parkingType, budget: o.budget, architecturalStyle: 'modern_minimalist',
-    floors: o.floors.map(f => ({ floorLabel: f.floorLabel, bedrooms: 0, halls: 0, kitchens: 0, hasDining: false, hasPuja: false })),
-  });
 
   const openToolBrief = (b?: ToolBrief) => {
     if (b?.office) { setOfficeRequirements(b.office); setOfficeStep((b.officeStep as typeof officeStep) ?? 'requirements'); }
@@ -547,7 +558,7 @@ function HomePageInner() {
       const sr = engineResult?.structuralResult ?? null;
       setBOQ(studio ? studioBOQ(layout, req, sr, engineResult?.bbsResult) : sr ? calculateBOQ(layout, customRates?.materials ?? [], req.floors.length, sr, engineResult?.bbsResult ?? undefined, { city: req.city, budget: req.budget, designStyle: req.designStyle }) : calculateBOQ(layout, req.floors.length, customRates));
     }
-    setOfficeStep('drawings');
+    if (!studio) setOfficeStep('drawings'); // studio: the choice is marked first, as for a home
   };
 
   // One save path only: the same cloud record the auto-save keeps (no duplicate projects,
@@ -801,7 +812,7 @@ function HomePageInner() {
           setGeneratedDrawingTypes(project.generatedDrawingTypes ?? []);
           setClientNote(project.clientNote ?? '');
           setInterior(project.interior ?? null);
-          if (studio) { setInteriorTab('moodboard'); openToolBrief(project.toolBrief); }
+          if (studio) { setInteriorTab('moodboard'); openToolBrief(project.toolBrief); if (project.mode === 'office_design' && project.toolBrief?.office) setLayouts(officePlans(project.toolBrief.office)); }
 
           const restoredMode = (project.mode || 'new_build') as AppMode;
           setMode(restoredMode === 'dashboard' ? 'new_build' : restoredMode);
@@ -1029,34 +1040,35 @@ function HomePageInner() {
       boq: '💰 BOQ',
     };
 
+    const officeName = (x: string) => (studio && x === 'requirements' ? 'Brief' : officeStepLabels[x].replace(/^\S+\s/, ''));
     /* the left menu, the same as in a home design */
     const officeIdx = officeSteps.indexOf(officeStep);
     // neevv studio: Layouts needs the brief, and the steps after it need a chosen plan
     const officeOpen = (i: number) => !studio || (i < 1 || (layouts.length > 0 && (i < 2 || !!selectedLayout)));
     const officeNavItems: NavItem[] = officeSteps.map((x, i) => ({
       id: x,
-      label: officeStepLabels[x].replace(/^\S+\s/, ''),
-      state: x === officeStep ? 'current' : i > officeIdx + 1 || !officeOpen(i) ? 'locked' : i < officeIdx ? 'done' : 'open',
+      label: officeName(x),
+      state: x === officeStep ? 'current' : (!studio && i > officeIdx + 1) || !officeOpen(i) ? 'locked' : i < officeIdx && (!studio || i < 2) ? 'done' : 'open',
       children: x === 'interior' ? interiorTabs.map(t => ({ id: t.id, label: t.label, active: t.id === interiorTab })) : undefined,
     }));
     const handleOfficeNav = (id: string, childId?: string) => {
       if (!officeOpen(officeSteps.indexOf(id as typeof officeSteps[number]))) return;
       if (childId) setInteriorTab(childId as InteriorTab);
-      if (officeSteps.indexOf(id as typeof officeSteps[number]) <= officeIdx + 1) setOfficeStep(id as typeof officeSteps[number]);
+      if (studio || officeSteps.indexOf(id as typeof officeSteps[number]) <= officeIdx + 1) setOfficeStep(id as typeof officeSteps[number]);
     };
-    const officeHere = officeStep === 'interior' ? (interiorTabs.find(t => t.id === interiorTab)?.label ?? 'Interiors') : officeStepLabels[officeStep].replace(/^\S+\s/, '');
+    const officeHere = officeStep === 'interior' ? (interiorTabs.find(t => t.id === interiorTab)?.label ?? 'Interiors') : officeName(officeStep);
     const officeMove = (dir: 1 | -1): NavMove | undefined => {
       if (officeStep === 'interior') { const t = tabMove(dir); if (t) return t; }
       const to = officeSteps[officeIdx + dir];
       // the form has its own button; the steps after Layouts need a chosen layout
       if (!to || officeStep === 'requirements' || (studio && officeStep === 'layouts' && dir > 0) || (officeIdx + dir > 1 && !selectedLayout)) return undefined;
-      return { label: officeStepLabels[to].replace(/^\S+\s/, ''), go: () => { if (to === 'interior') setInteriorTab(interiorTabs[dir > 0 ? 0 : interiorTabs.length - 1].id); setOfficeStep(to); } };
+      return { label: officeName(to), go: () => { if (to === 'interior') setInteriorTab(interiorTabs[dir > 0 ? 0 : interiorTabs.length - 1].id); setOfficeStep(to); } };
     };
 
     const officeScreen = (
         <div ref={stepAreaRef} className="flex-1 overflow-y-auto">
           {officeStep === 'requirements' && (
-            <OfficeRequirementForm
+            studio ? <StudioOfficeBrief initialValues={officeRequirements} onSubmit={handleOfficeSubmit} /> : <OfficeRequirementForm
               onSubmit={handleOfficeSubmit}
               onBack={handleNewProject}
               initialValues={officeRequirements}
@@ -1064,7 +1076,7 @@ function HomePageInner() {
           )}
 
           {officeStep === 'layouts' && layouts.length > 0 && officeRequirements && (
-            <LayoutSelector
+            studio ? <StudioOfficeLayouts layouts={layouts} chosen={selectedLayout} office={officeRequirements} cost={officeTotal} onChoose={handleOfficeLayoutSelect} onNext={() => setOfficeStep('drawings')} /> : <LayoutSelector
               layouts={layouts}
               onSelect={handleOfficeLayoutSelect}
               vastuEnabled={false}
@@ -1091,7 +1103,11 @@ function HomePageInner() {
             />
           )}
 
-          {officeStep === 'drawings' && selectedLayout && officeRequirements && (
+          {officeStep === 'drawings' && selectedLayout && officeProject && officeWork && (
+            <StudioDrawings layout={selectedLayout} letter={layouts.length > 1 ? 'ABC'[layouts.findIndex((l) => sameLayout(l, selectedLayout))] : undefined} requirements={officeProject} boq={boq} structuralResult={structuralResult} bbsResult={bbsResult} drawn={generatedDrawingTypes} onDrawn={handleDrawingGenerated}
+              projectId={autoSaveProjectId} office={officeWork} onBusiness={() => { setDashSection('business'); setMode('dashboard'); }} />
+          )}
+          {!studio && officeStep === 'drawings' && selectedLayout && officeRequirements && (
             <div>
               <WorkingDrawings layout={selectedLayout} requirements={officeAsProject(officeRequirements)} boq={boq} structuralResult={structuralResult} bbsResult={bbsResult} />
               <div className="p-4 text-center border-t border-gray-200 bg-gray-50">
@@ -1106,17 +1122,19 @@ function HomePageInner() {
           )}
 
           {officeStep === 'interior' && selectedLayout && officeRequirements && (
-            <InteriorDesign layout={selectedLayout} requirements={officeAsProject(officeRequirements)} tab={interiorTab} onTabChange={setInteriorTab} choices={interior} onChoices={setInterior} flow="office_design" />
+            <InteriorDesign layout={selectedLayout} requirements={officeProject!} cost={officeTotal ? formatCostRange(officeTotal) : undefined} tab={interiorTab} onTabChange={setInteriorTab} choices={interior} onChoices={setInterior} flow="office_design" />
           )}
 
-          {officeStep === 'boq' && selectedLayout && officeRequirements && (
+          {officeStep === 'boq' && selectedLayout && boq && officeWork && (
+            <StudioBOQ boq={boq} layout={selectedLayout} office={officeWork.cost} notPriced={officeWork.notPriced} steelByDia={(bbsResult as unknown as { summary?: { byDiameter?: { diaMm: number; totalWeightKg: number }[] } } | null)?.summary?.byDiameter} />
+          )}
+          {!studio && officeStep === 'boq' && selectedLayout && officeRequirements && (
             <div>
-              {studio && <OfficeCostTitle layout={selectedLayout} officeReq={officeRequirements} building={boq?.totalCost} />}
               {boq && <>
                 <div className="px-4 pt-4 text-sm font-semibold text-gray-700">Building construction BOQ — quantities from the drawings (structure, masonry, finishes, MEP)</div>
                 <BOQReport boq={boq} layout={selectedLayout} />
               </>}
-              <div className="px-4 pt-6 text-sm font-semibold text-gray-700 border-t border-gray-200 mt-4">Office fit-out estimate — furniture, partitions, HVAC, data, fire safety, signage{studio ? '' : ' (in addition to construction)'}</div>
+              <div className="px-4 pt-6 text-sm font-semibold text-gray-700 border-t border-gray-200 mt-4">Office fit-out estimate — furniture, partitions, HVAC, data, fire safety, signage (in addition to construction)</div>
               <OfficeBOQReport layout={selectedLayout} officeReq={officeRequirements} />
             </div>
           )}

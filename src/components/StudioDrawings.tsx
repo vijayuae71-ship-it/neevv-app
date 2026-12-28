@@ -2,7 +2,7 @@
 
 import { CAD_RULE } from '@/utils/studioWords';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { BOQ, Layout, ProjectRequirements } from '../types';
+import type { BOQ, Layout, ProjectRequirements, RoomInterior } from '../types';
 import { useSheetStyle } from '@/hooks/useSheetStyle';
 import { authFetch } from '@/utils/authFetch';
 import { useAuth } from '@/hooks/useAuth';
@@ -26,6 +26,9 @@ import { aiDrawingMap, sheetNotes, type DrawingType } from './WorkingDrawings';
 const OWN_NOTES: Partial<Record<DrawingType, string>> = {
   waterTank: 'Underground sump in section and plan, and the ready-made overhead tank on its stand, with pipes and valves. Sizes come from the number of people.',
   waterproofing: 'Roof edge and outlet, and the sunken bath floor, layer by layer: membrane, screed and tiles. The order of work includes the 48-hour water test.',
+  officeFurniture: 'Every room with its furniture, the same pieces as in Interiors, and a count of each.',
+  hvac: 'Cooling load of each room, ceiling and wall units, exhaust fans and pipe routes. The counts are the ones priced in the BOQ.',
+  fireSafety: 'Sprinklers, smoke detectors, extinguishers, alarms, exit signs and escape routes. The counts are the ones priced in the BOQ.',
   stp: 'Order of the tanks in a sewage treatment plant. A diagram, not to scale; needed only where the authority asks for treatment on the plot.',
 };
 
@@ -34,10 +37,11 @@ const NAMES: Partial<Record<DrawingType, string>> = {
   excavation: 'Excavation', foundation: 'Foundation layout', footingDetail: 'Foundation details', rccDetail: 'Beams and slabs', reinforcement: 'Column schedule',
   barBending: 'Bar bending schedule', section: 'Section 1-1', sectionBB: 'Section 2-2', wetAreas: 'Toilets and kitchen', typicalDetails: 'Typical details',
   elevation: 'Front elevation', sideElevation: 'Side and rear elevations', brickwork: 'Brickwork', electrical: 'Electrical', plumbing: 'Plumbing', tiling: 'Tiling',
+  officeFurniture: 'Furniture', hvac: 'Air conditioning', fireSafety: 'Fire safety and escape',
   staircase: 'Staircase', waterTank: 'Water tanks', waterproofing: 'Waterproofing', stp: 'Sewage treatment',
 };
 /** sheets with one large drawing and the notes in a column at the right */
-const ONE_DRAWING: DrawingType[] = ['sitePlan', 'workingPlan', 'terracePlan', 'elevation', 'section', 'sectionBB', 'excavation', 'foundation', 'rccDetail', 'brickwork', 'electrical', 'plumbing', 'tiling'];
+const ONE_DRAWING: DrawingType[] = ['sitePlan', 'workingPlan', 'terracePlan', 'elevation', 'section', 'sectionBB', 'excavation', 'foundation', 'rccDetail', 'brickwork', 'electrical', 'plumbing', 'tiling', 'officeFurniture', 'hvac', 'fireSafety'];
 const LOOKS: DrawingType[] = ['elevation', 'sideElevation'];
 const FLOORS = ['Ground floor', 'First floor'];
 
@@ -52,23 +56,26 @@ interface Props {
   /** sheets already counted for this layout */
   drawn: string[];
   onDrawn: (key: string) => void;
-  onLookChange: (seed: DesignSeed) => void;
+  onLookChange?: (seed: DesignSeed) => void;
+  /** an office: its furnished rooms, and the cost of the whole office */
+  office?: { rooms: RoomInterior[]; total: number };
   onBusiness: () => void;
   projectId: string | null;
 }
 
 /** Every sheet of the draft set. The engine draws them from the chosen plan, so there is nothing to generate first. */
-export default function StudioDrawings({ layout, letter, requirements: r, boq, structuralResult, bbsResult, drawn, onDrawn, onLookChange, onBusiness, projectId }: Props) {
+export default function StudioDrawings({ layout, letter, requirements: r, boq, structuralResult, bbsResult, drawn, onDrawn, onLookChange, onBusiness, projectId, office }: Props) {
+  const furnished = office?.rooms, isOffice = !!office;
   const structure = useMemo(() => (structuralResult ? { ...structuralResult, ...(bbsResult?.entries ? { bbsEntries: bbsResult.entries, bbsSummary: bbsResult.summary } : {}) } : undefined), [structuralResult, bbsResult]);
   const sheets = useMemo(() => {
-    const all = sheetIndex(Math.max(1, r.floors?.length || layout.floors.length));
+    const all = sheetIndex(Math.max(1, r.floors?.length || layout.floors.length), isOffice);
     return all.map((s) => {
       const id = (Object.keys(aiDrawingMap) as DrawingType[]).find((k) => aiDrawingMap[k] === s.type)!;
-      const perFloor = all.filter((o) => o.type === s.type).length > 1 || ['workingPlan', 'electrical', 'plumbing', 'tiling', 'brickwork'].includes(id);
+      const perFloor = all.filter((o) => o.type === s.type).length > 1 || ['workingPlan', 'electrical', 'plumbing', 'tiling', 'brickwork', 'officeFurniture', 'hvac', 'fireSafety'].includes(id);
       const twoFloors = all.filter((o) => o.type === s.type).length > 1;
       return { ...s, id, key: perFloor ? `${id}-${s.level ? 'FF' : 'GF'}` : id, floor: (s.level ? 'FF' : 'GF') as 'GF' | 'FF', twoFloors, name: `${NAMES[id] ?? s.title}${twoFloors ? `, ${FLOORS[s.level].toLowerCase()}` : ''}` };
     });
-  }, [r.floors, layout.floors.length]);
+  }, [r.floors, layout.floors.length, isOffice]);
 
   const [at, setAt] = useState(() => Math.max(0, sheets.findIndex((s) => s.id === 'workingPlan')));
   const sheet = sheets[Math.min(at, sheets.length - 1)];
@@ -111,14 +118,14 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
       for (const s of sheets) {
         await new Promise((next) => setTimeout(next, 0));
         if (!live) return;
-        try { done.push(generateVectorDrawing(s.type, layout, r, structure, boq, s.floor)); } catch (e) { console.error('Sheet failed:', s.no, e); missing.push(s.no); }
+        try { done.push(generateVectorDrawing(s.type, layout, r, structure, boq, s.floor, undefined, furnished)); } catch (e) { console.error('Sheet failed:', s.no, e); missing.push(s.no); }
       }
       if (!live) return;
       setVectors(done); setUndrawn(missing);
       for (const s of sheets) if (!missing.includes(s.no) && !latest.current.drawn.includes(s.key)) latest.current.onDrawn(s.key);
     })();
     return () => { live = false; };
-  }, [sheets, layout, r, structure, boq, look]);
+  }, [sheets, layout, r, structure, boq, look, furnished]);
   const ready = vectors.length > 0;
   useEffect(() => {
     if (!projectId || !ready) return;
@@ -130,12 +137,12 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
     if (readable || !look) return;
     setPicture(null);
     const t = setTimeout(() => {
-      try { const one = ONE_DRAWING.includes(sheet.id), v = (cropped && narrow && one ? generatePhoneDrawing : generateVectorDrawing)(sheet.type, layout, r, structure, boq, sheet.floor); setPicture({ of: sheet.key, uri: paintSheet(v, cropped || !narrow ? 2 : 1.5, cropped ? drawingArea(v, one) : undefined).toDataURL('image/png') }); } catch { setPicture({ of: sheet.key, uri: '' }); }
+      try { const one = ONE_DRAWING.includes(sheet.id), v = (cropped && narrow && one ? generatePhoneDrawing : generateVectorDrawing)(sheet.type, layout, r, structure, boq, sheet.floor, undefined, furnished); setPicture({ of: sheet.key, uri: paintSheet(v, cropped || !narrow ? 2 : 1.5, cropped ? drawingArea(v, one) : undefined).toDataURL('image/png') }); } catch { setPicture({ of: sheet.key, uri: '' }); }
     }, 20);
     return () => clearTimeout(t);
-  }, [readable, sheet, layout, r, structure, boq, look, cropped, narrow]);
+  }, [readable, sheet, layout, r, structure, boq, look, cropped, narrow, furnished]);
 
-  const project = studioProjectName(r), tag = version?.sent ? `version ${version.no} ` : 'draft ';
+  const project = studioProjectName(r, isOffice ? 'office_design' : undefined), tag = version?.sent ? `version ${version.no} ` : 'draft ';
   async function download(kind: 'pdf' | 'dxf') {
     setBusy(kind); setFailed(false);
     try {
@@ -151,7 +158,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
 
   return (
     <div className="flex min-h-full flex-col text-[17px] leading-normal">
-      <FrameAction cost={boq ? formatCostRange(boq.totalCost) : undefined} label={busy === 'pdf' ? 'Preparing…' : 'Download draft set'} onClick={() => download('pdf')} disabled={!ready || !!busy} />
+      <FrameAction cost={office ? formatCostRange(office.total) : boq ? formatCostRange(boq.totalCost) : undefined} label={busy === 'pdf' ? 'Preparing…' : 'Download draft set'} onClick={() => download('pdf')} disabled={!ready || !!busy} />
       <ScreenTitle title={`${sheets.length} sheets, ready for your red pen`}><p>They all follow {letter ? `layout ${letter}` : 'the layout you chose'}. Review and complete each one before you issue it.</p>{version && <p className="mt-1 font-semibold">{version.sent ? `These are the drawings of ${sheetVersion(version).line.replace('Version', 'version')}${version.signedAt ? `, signed by your client on ${versionDay(version.signedAt)}` : ''}.` : `${sheetVersion(version).line}.`}</p>}</ScreenTitle>
       {failed && <p role="alert" className="border-b border-studio-ink px-4 py-3 font-semibold text-[#9E2F22] md:px-7">The files could not be made. Please try again.</p>}
       {undrawn.length > 0 && <p role="alert" className="border-b border-studio-ink px-4 py-3 font-semibold text-[#9E2F22] md:px-7">These sheets could not be drawn and are left out of the set: {undrawn.join(', ')}.</p>}
@@ -198,7 +205,7 @@ export default function StudioDrawings({ layout, letter, requirements: r, boq, s
                 <tbody>{rooms.map((x) => <tr key={x.id} className="border-t border-studio-line"><td className="py-[7px] pr-2">{x.name}</td><td className="whitespace-nowrap py-[7px] text-right">{x.clear.w} × {x.clear.h}</td><td className="py-[7px] pl-3 text-right">{x.area.toFixed(1)}</td></tr>)}</tbody>
               </table>
             ) : (<><h2 className="!text-[17px] font-bold !tracking-normal">About this sheet</h2><p className="mt-2 text-base text-studio-body">{OWN_NOTES[sheet.id] ?? sheetNotes(r)[sheet.id]}</p></>)}
-            {LOOKS.includes(sheet.id) && <div className="mt-5"><ElevationLookPicker seed={layout.designSeed} onChange={onLookChange} /></div>}
+            {onLookChange && LOOKS.includes(sheet.id) && <div className="mt-5"><ElevationLookPicker seed={layout.designSeed} onChange={onLookChange} /></div>}
             <p className="mt-6 text-studio-body">{CAD_RULE} DXF opens at true size in AutoCAD, BricsCAD and LibreCAD, so you can set the final scale there.</p>
             <button type="button" className={`mt-3 ${second}`} onClick={() => download('dxf')} disabled={!ready || !!busy}>{busy === 'dxf' ? 'Preparing…' : 'Download DXF files'}</button>
           </div>

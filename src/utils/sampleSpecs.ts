@@ -52,7 +52,7 @@ export const SAMPLE_ITEMS: SampleItem[] = [
 const pieces = (f: Piece) => Number((/×\s*(\d+)\s*$/.exec(f.name) ?? /set of (\d+)/i.exec(f.name))?.[1] ?? 1);
 /** The quantity to start from: what the room has now. */
 export const startQty = (item: SampleItem, furniture: Piece[] = []) =>
-  (item.replaces ? furniture.filter(item.replaces).reduce((n, f) => n + pieces(f), 0) : 0) || (item.defaultQty ?? 1);
+  (item.key === 'sanitary' ? furniture.filter((f) => /^Toilet \/ WC ×/.test(f.name)).reduce((n, f) => n + pieces(f), 0) : item.replaces ? furniture.filter(item.replaces).reduce((n, f) => n + pieces(f), 0) : 0) || (item.defaultQty ?? 1);
 
 const OFFICE_ROOM = /^(workstation|cabin|conference|board|reception|waiting|pantry|cafeteria|break_room|server|electrical|ahu|washroom)/;
 /** neevv studio: the samples that make sense in a room, in the words of a home or an office. */

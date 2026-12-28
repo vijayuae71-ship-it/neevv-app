@@ -23,6 +23,8 @@ export type RoomType =
 
 export interface FloorProgram {
   floorLabel: string;
+  /** an office: desks asked for in the open office */
+  desks?: number;
   bedrooms: number;
   halls: number;
   kitchens: number;
@@ -345,6 +347,8 @@ export interface FurnitureItem {
   color: string;
   /** neevv studio: the style's finish this piece first had. Pictures stay filed under it. */
   was?: string;
+  /** neevv studio: office desks set in one row down the middle of a shallow room */
+  oneRow?: boolean;
 }
 
 export interface RoomInterior {
@@ -370,6 +374,8 @@ export interface RoomInterior {
   /** Customer edits (Edit on the interior drawings). Unset = the room type's default. */
   /** Wall tiles: height in mm from the floor (kitchen: from the counter top). 0 = none; ≥ ceiling height = full height. */
   wallTileHeightMm?: number;
+  /** neevv studio: the standard furniture was fitted to this room, once */
+  fitted?: boolean;
   /** Floor tile / plank module, e.g. '600x600', '800x800', '1200x600', '300x300', '1200x200'. */
   floorTileSize?: string;
   /** Skirting height in mm (0 = none). Ignored where the walls are tiled to the floor. */
