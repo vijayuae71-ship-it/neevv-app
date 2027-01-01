@@ -3,6 +3,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { useEdition } from '@/hooks/useEdition';
 import { Layout, ProjectRequirements } from '../types';
+import { loadModelViewer, loadThree } from '@/utils/load3d';
 import { buildScene } from '../utils/sceneBuilder';
 import { tagToProject } from '@/utils/projectAssetsClient';
 import { FLOOR_TO_FLOOR_MM, PLINTH_HEIGHT_MM, mainDoorCentreM } from '../utils/buildingModel';
@@ -85,10 +86,11 @@ export const ModelARView: React.FC<Props> = ({ layout, requirements, structuralR
     const loadScript = (src: string) => new Promise<void>((resolve, reject) => {
       const el = document.createElement('script'); el.src = src; el.onload = () => resolve(); el.onerror = () => reject(new Error('load failed')); document.head.appendChild(el);
     });
+    void loadModelViewer().catch((e) => console.error(e));
     (async () => {
       try {
         setSrcs({}); setModelError(null); setIsLoaded(false); setArStatus({ state: 'preparing' });
-        const THREE = await waitFor(() => (window as any).THREE);
+        const THREE = await loadThree();
         if (!THREE.GLTFExporter) await loadScript('/vendor/three-0.128.0/GLTFExporter.js');
         const toGlb = (obj: any) => new Promise<ArrayBuffer>((resolve, reject) => { try { new THREE.GLTFExporter().parse(obj, resolve, { binary: true, onlyVisible: true }); } catch (e) { reject(e); } });
         const clean = (scene: any, extra?: (o: any) => boolean) => {

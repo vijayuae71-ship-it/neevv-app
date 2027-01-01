@@ -133,6 +133,8 @@ function Flow({ names, children }: { names: string[]; children: React.ReactNode 
 /** The build film. It loads and plays only while it is on screen, and waits for a tap when less motion is asked for. */
 function BuildFilm() {
   const film = useRef<HTMLVideoElement>(null);
+  const [poster, setPoster] = useState<string>(); // far down the page, so it waits for the first screen
+  useEffect(() => setPoster('/hero-poster.webp'), []);
   useEffect(() => {
     const v = film.current;
     if (!v || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -146,7 +148,7 @@ function BuildFilm() {
   }, []);
   return (
     <figure className="min-w-0">
-      <video ref={film} src="/landing/final-timelapse.mp4" poster="/hero-poster.jpg" muted loop playsInline controls preload="none" aria-label="A house being built, from the foundation to a furnished living room" className="block aspect-video w-full bg-studio-ink object-cover" />
+      <video ref={film} src="/landing/final-timelapse.mp4" poster={poster} muted loop playsInline controls preload="none" aria-label="A house being built, from the foundation to a furnished living room" className="block aspect-video w-full bg-studio-ink object-cover" />
       <figcaption className="mt-2 text-[15px] text-studio-body">An AI film of another house being built.</figcaption>
     </figure>
   );
@@ -251,7 +253,7 @@ export default function StudioPage({ onStart, tried, onTry, header }: { onStart:
               <div className="relative hidden aspect-[4/3] border-t border-studio-ink min-[760px]:block md:aspect-auto md:min-h-[340px] md:border-l md:border-t-0 lg:min-h-[400px]">
                 <picture>
                   <source media="(max-width: 759px)" srcSet="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" />{/* not shown on phones, so not downloaded there */}
-                  <img src="/studio/hero-meeting.webp" width={1600} height={1397} fetchPriority="high" alt="An architect shows a client a floor plan on a tablet at a studio desk" className="absolute inset-0 h-full w-full object-cover object-[60%_30%]" />
+                  <img src="/studio/hero-meeting.webp" srcSet="/studio/hero-meeting-760.webp 760w, /studio/hero-meeting-1140.webp 1140w, /studio/hero-meeting.webp 1600w" sizes="(min-width: 760px) 45vw, 1px" width={1600} height={1397} fetchPriority="high" alt="An architect shows a client a floor plan on a tablet at a studio desk" className="absolute inset-0 h-full w-full object-cover object-[60%_30%]" />
                 </picture>
               </div>
             </div>

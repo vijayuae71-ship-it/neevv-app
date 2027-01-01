@@ -35,26 +35,31 @@ function takeArrivingRole(): AccountRole | null {
   return role as AccountRole;
 }
 
-type GateStatus = 'checking' | 'ask' | 'ready' | 'redirecting';
+/** `early`: a front page of neevv.in before the sign-in is checked. The question is there already; a browser that answered it sees the logo (see globals.css). */
+type GateStatus = 'early' | 'checking' | 'ask' | 'ready' | 'redirecting';
 
 /**
  * Runs before the site shows. neevv.in asks "Who are you?" once (guests: kept in this browser;
  * signed-in: saved to the account). Architects go to architects.neevv.in. architects.neevv.in never asks.
  */
-export function useRoleGate() {
+export function useRoleGate(front?: Edition) {
   const { user, loading } = useAuth();
   // Anonymous visitors are guests here: the role is saved to an account only after a real sign-in.
   const isSignedIn = !!user && !user.isAnonymous;
   const edition = useEdition();
-  const [status, setStatus] = useState<GateStatus>('checking');
+  const [status, setStatus] = useState<GateStatus>(front === 'architect' ? 'ready' : front === 'personal' ? 'early' : 'checking');
   const [target, setTarget] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // True once a redirect or link brought the person here with an answer: never send them back.
   const arrived = useRef(false);
+  // An answer tapped while the sign-in was still being checked.
+  const early = useRef<AccountRole | null>(null);
 
   useEffect(() => {
     if (loading) return;
+    try { if (isSignedIn) window.localStorage.setItem('neevv_signed_in', '1'); else window.localStorage.removeItem('neevv_signed_in'); } catch { /* storage can be blocked */ }
+    const answer = early.current; early.current = null; setSaving(false);
     if (takeArrivingRole()) arrived.current = true;
     if (arrived.current) { setStatus('ready'); return; }
     if (!isSignedIn) {
@@ -65,6 +70,7 @@ export function useRoleGate() {
         if (t) { setTarget(t); setStatus('redirecting'); } else setStatus('ready');
         return;
       }
+      if (answer) { void choose(answer); return; }
       setStatus(edition === 'personal' ? 'ask' : 'ready');
       return;
     }
@@ -78,7 +84,9 @@ export function useRoleGate() {
           if (t) { setTarget(t); setStatus('redirecting'); } else setStatus('ready');
           return;
         }
-        setStatus(edition === 'personal' && d.signedIn && !d.role ? 'ask' : 'ready');
+        const ask = edition === 'personal' && d.signedIn && !d.role;
+        if (ask && answer) { setStatus('ask'); void choose(answer); return; }
+        setStatus(ask ? 'ask' : 'ready');
       })
       .catch(() => { if (!cancelled) setStatus('ready'); });
     return () => { cancelled = true; };
@@ -90,6 +98,7 @@ export function useRoleGate() {
 
   const choose = async (role: AccountRole) => {
     setError(null);
+    if (loading) { early.current = role; setSaving(true); return; }
     if (!isSignedIn) {
       window.localStorage.setItem(GUEST_ROLE_KEY, role);
       const t = siteFor(sectionFor(role), edition, role);
@@ -118,10 +127,9 @@ type Gate = ReturnType<typeof useRoleGate>;
 /** Shown in place of the site until the role is known: a plain screen with the question, or the logo while checking. */
 export function RoleGate({ gate }: { gate: Gate }) {
   const logo = <img src={BRAND_LOGO_URL} alt="neevv" className="h-8 mx-auto" />;
-  if (gate.status !== 'ask') {
-    return <div className="min-h-screen flex items-center justify-center bg-sand">{logo}</div>;
-  }
-  return (
+  const wait = <div className="gate-wait min-h-screen flex items-center justify-center bg-sand">{logo}</div>;
+  if (gate.status !== 'ask' && gate.status !== 'early') return wait;
+  const question = (
     <div className="min-h-screen bg-sand flex items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl border border-gray-100" role="dialog" aria-modal="true" aria-labelledby="role-question-title">
         <div className="flex justify-center mb-4">{logo}</div>
@@ -144,6 +152,8 @@ export function RoleGate({ gate }: { gate: Gate }) {
       </div>
     </div>
   );
+  const early = gate.status === 'early';
+  return <div className={early ? 'gate-early' : undefined}>{early ? wait : null}{question}</div>;
 }
 
 /** "Change role" for the dashboard: shows the current answer and reopens the four choices. */

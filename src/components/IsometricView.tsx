@@ -1,5 +1,6 @@
 'use client';
 
+import { loadThree } from '@/utils/load3d';
 import { downloadBlenderPackage } from '@/utils/blenderExport';
 import { clearSizeMm } from '../utils/buildingModel';
 import React, { useRef, useEffect, useState } from 'react';
@@ -92,29 +93,11 @@ export const IsometricView: React.FC<Props> = ({ layout, requirements, structura
   useEffect(() => {
     if (viewMode !== '3d') return;
 
-    // Wait for THREE and OrbitControls to be available (CDN scripts may still be loading) (CDN scripts may still be loading)
-    const waitForThree = () => {
-      return new Promise<any>((resolve, reject) => {
-        let attempts = 0;
-        const check = () => {
-          const T = (window as any).THREE;
-          if (T && T.OrbitControls) {
-            resolve(T);
-          } else if (++attempts >= 100) {
-            reject(new Error('Three.js failed to load'));
-          } else {
-            setTimeout(check, 100);
-          }
-        };
-        check();
-      });
-    };
-
     let cancelled = false;
-    waitForThree().then((THREE) => {
+    loadThree().then((THREE) => {
       if (cancelled || !containerRef.current) return;
       initScene(THREE);
-    });
+    }).catch((e) => console.error(e));
 
     return () => { cancelled = true; cleanup(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
