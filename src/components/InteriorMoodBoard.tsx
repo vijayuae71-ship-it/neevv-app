@@ -47,11 +47,11 @@ const fmt = (n: number) =>
 
 /** Photo shown on each style card. A style without an entry shows no photo. */
 const STYLE_PHOTOS: Partial<Record<InteriorStyle, string>> = {
-  modern_minimalist: '/style-photos/modern_minimalist.jpg',
-  contemporary_indian: '/style-photos/contemporary_indian.jpg',
-  traditional: '/style-photos/traditional.jpg',
+  modern_minimalist: '/style-photos/modern_minimalist.webp',
+  contemporary_indian: '/style-photos/contemporary_indian.webp',
+  traditional: '/style-photos/traditional.webp',
 };
-const STUDIO_PHOTOS: typeof STYLE_PHOTOS = { ...STYLE_PHOTOS, industrial: '/style-photos/industrial.jpg' };
+const STUDIO_PHOTOS: typeof STYLE_PHOTOS = { ...STYLE_PHOTOS, industrial: '/style-photos/industrial.webp' };
 
 function initialExclusions(interiors: RoomInterior[]): Record<string, Set<string>> {
   const out: Record<string, Set<string>> = {};

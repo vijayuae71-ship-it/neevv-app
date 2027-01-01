@@ -32,6 +32,8 @@ const nextConfig = {
       headers: [
         { key: 'Content-Security-Policy', value: SELF_ONLY },
         { key: 'Content-Security-Policy-Report-Only', value: WATCHED },
+        // every neevv.in address must use HTTPS, subdomains included
+        { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
         { key: 'X-Frame-Options', value: 'DENY' },
         { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
         { key: 'X-Content-Type-Options', value: 'nosniff' },

@@ -20,7 +20,7 @@ export function getTitleBlockBrand(x: number, y: number, blockW: number): string
 }
 
 /** The same logo as a static file (use for <img>; keeps the page HTML light). */
-export const BRAND_LOGO_URL = '/brand-logo.png';
+export const BRAND_LOGO_URL = '/brand-logo.webp';
 
 /**
  * Business contact details shown in the footer and on the Privacy and Terms pages.

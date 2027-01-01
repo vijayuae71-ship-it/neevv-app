@@ -62,10 +62,6 @@ export default function RootLayout({
       <head><script dangerouslySetInnerHTML={{ __html: FIRST_PAINT }} /></head>
       <body className="bg-sand text-gray-900">
         {/* Google Analytics */}
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-E8FLZYV3NF"
-          strategy="afterInteractive"
-        />
         <Script id="google-analytics" strategy="afterInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
@@ -74,6 +70,11 @@ export default function RootLayout({
             gtag('config', 'G-E8FLZYV3NF');
           `}
         </Script>
+        {/* Google's file waits until the page is loaded; visits and events queue above until then */}
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=G-E8FLZYV3NF"
+          strategy="lazyOnload"
+        />
         {/* SEO structured data */}
         <Script
           id="structured-data"
