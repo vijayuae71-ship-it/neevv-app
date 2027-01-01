@@ -18,6 +18,7 @@ import { ScreenTitle, Tabs } from './StudioFields';
 import { rupeeRange } from './StudioTables';
 import InteriorCostReport from './InteriorCostReport';
 import { useActiveProjectId } from '@/utils/activeProject';
+import { INTERIOR_TABS, STUDIO_INTERIOR_TABS, type InteriorTab } from '@/utils/interiorTabs';
 import { fetchProjectSamples, saveProjectSamples } from '@/utils/projectSamplesClient';
 
 interface Props {
@@ -38,23 +39,6 @@ interface Props {
   look?: InteriorStyle;
 }
 
-export type InteriorTab = 'moodboard' | 'drawings' | 'ai_renders' | 'restyle' | 'timeline' | 'cost';
-
-/** the tabs, in order (the page's left menu lists the same ones) */
-export const INTERIOR_TABS: { id: InteriorTab; label: string }[] = [
-  { id: 'moodboard', label: 'Mood Board' },
-  { id: 'drawings', label: 'Interior Drawings' },
-  { id: 'ai_renders', label: 'Renders' },
-  { id: 'restyle', label: 'Restyle My Rooms' },
-  { id: 'timeline', label: 'Execution Plan' },
-  { id: 'cost', label: 'Cost Estimation' },
-];
-
-/** the same tabs as neevv studio names them */
-export const STUDIO_INTERIOR_TABS: { id: InteriorTab; label: string }[] = [
-  { id: 'moodboard', label: 'Styles and rooms' }, { id: 'drawings', label: 'Room drawings' }, { id: 'ai_renders', label: 'AI pictures' },
-  { id: 'restyle', label: 'Restyle a photo' }, { id: 'timeline', label: 'Work plan' }, { id: 'cost', label: 'Interior cost' },
-];
 const STUDIO_ABOUT: Partial<Record<InteriorTab, string>> = {
   drawings: 'Six sheets for each room, drawn from the plan and your choices. They are drafts for your review.',
   ai_renders: 'A picture of a room as you set it. It shows the look only.',

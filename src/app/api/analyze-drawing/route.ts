@@ -43,7 +43,7 @@ const SCHEMA = {
 };
 
 /** The site's pages call this route on the Cloud Run address directly (past Hosting's 60 s limit), so allow those origins. */
-const ALLOWED_ORIGIN = /^https:\/\/((www\.)?neevv\.in|[\w-]+\.web\.app|[\w-]+\.firebaseapp\.com)$|^http:\/\/localhost(:\d+)?$/;
+const ALLOWED_ORIGIN = /^https:\/\/((www\.|architects\.)?neevv\.in|neev-491312\.(web\.app|firebaseapp\.com))$|^http:\/\/localhost(:\d+)?$/;
 function withCors(request: NextRequest, res: NextResponse): NextResponse {
   const origin = request.headers.get('origin');
   if (origin && ALLOWED_ORIGIN.test(origin)) {

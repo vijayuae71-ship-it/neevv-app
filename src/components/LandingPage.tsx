@@ -271,7 +271,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="absolute inset-0" aria-hidden="true">
               <video
                 src="/landing/final-timelapse.mp4"
-                poster="/hero-poster.jpg"
+                poster="/hero-poster.webp"
                 className="absolute right-0 top-0 h-full w-[65%] object-cover object-center hidden md:block"
                 autoPlay muted loop playsInline preload="metadata"
                 aria-label="Timelapse from foundation to a furnished, lit home"
@@ -283,7 +283,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           {/* phones: the house sits above the words, clear and uncovered */}
             <video
               src="/landing/final-timelapse.mp4"
-              poster="/hero-poster.jpg"
+              poster="/hero-poster.webp"
               className="md:hidden w-full h-56 object-cover object-center"
               autoPlay muted loop playsInline preload="metadata"
               aria-label="Timelapse from foundation to a furnished, lit home"
@@ -418,7 +418,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="snap-center flex-shrink-0 w-[280px] md:w-[300px]">
                     <ClickToPlayVideo
                       src="/interior-timelapse.mp4"
-                      poster="/interior-poster.jpg"
+                      poster="/interior-poster.webp"
                       className="aspect-[4/3] border border-gray-200 shadow-sm hover:shadow-lg transition-all duration-300"
                       label="Interior transformation"
                     />

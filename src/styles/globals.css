@@ -156,3 +156,10 @@ html.studio .studio-plain .btn-accent { background-color: var(--studio-action); 
 html.studio .studio-plain :is(.opacity-60, .opacity-70, .opacity-80) { opacity: 1; color: var(--color-studio-body); }
 html.studio .studio-plain .rounded-full:is(button, span):not(.animate-spin) { border-radius: 0; }
 html.studio .studio-plain aside .rounded-lg.border { border: 0; padding: 0; }
+
+/* Before the scripts are ready (see src/utils/firstPaint.ts) */
+.gate-early > .gate-wait { display: none; }
+html.role-known .gate-early > .gate-wait { display: flex; }
+html.role-known .gate-early > :not(.gate-wait) { display: none; }
+html.resuming .studio-landing { visibility: hidden; }
+button[aria-busy='true'] { opacity: 0.6; }

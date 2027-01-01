@@ -4,8 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Layout, ProjectRequirements } from '../types';
 import { CheckCircle, AlertTriangle, ArrowRight, Loader2 } from 'lucide-react';
 import { authFetch } from '@/utils/authFetch';
-import { generateDesignSeed } from '../utils/drawingPrompts';
-import { extractOpeningsSchedule } from '../utils/openingsExtractor';
+import { prepareLayout } from '../utils/prepareLayout';
 import { PlanSketch } from './PlanSketch';
 
 export interface PlannerSummary {
@@ -80,9 +79,6 @@ SPELLING: SCHEDULE, REINFORCEMENT, WATERPROOFING, CALCULATION, ABBREVIATION, STA
 IMPORTANT: Use building footprint (post-setback dimensions), not raw plot size for the plan outline.
 The Schedule of Openings table MUST appear clearly on every layout — position it in an empty area of the drawing.`;
 }
-
-/** The plan as it is locked: with its design seed and its schedule of openings. */
-export const prepareLayout = (layout: Layout): Layout => ({ ...layout, designSeed: generateDesignSeed(), openingsSchedule: layout.openingsSchedule ?? extractOpeningsSchedule(layout) });
 
 export const LayoutSelector: React.FC<Props> = ({ layouts, onSelect, vastuEnabled, requirements, layoutLocked = false, planner, onApplyAlternative, onEditRequirements }) => {
   const isComputed = (l: Layout) => !!l.plannerVersion;

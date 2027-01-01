@@ -1,5 +1,6 @@
 'use client';
 
+import { loadThree } from '@/utils/load3d';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useEdition } from '@/hooks/useEdition';
 import { Layout, ProjectRequirements, Room } from '../types';
@@ -184,8 +185,9 @@ export const WalkThrough: React.FC<Props> = ({ layout, requirements }) => {
       return true;
     };
     let tries = 0;
-    const wait = () => { if (disposed) return; if (start()) return; if (++tries > 100) { setError('3D engine did not load. Please refresh the page.'); return; } setTimeout(wait, 100); };
-    wait();
+    const failed = () => { if (!disposed) setError('3D engine did not load. Please refresh the page.'); };
+    const wait = () => { if (disposed) return; if (start()) return; if (++tries > 100) { failed(); return; } setTimeout(wait, 100); };
+    loadThree().then(wait, failed);
     return () => { disposed = true; cleanup(); };
   }, [layout, requirements]); // eslint-disable-line react-hooks/exhaustive-deps
 

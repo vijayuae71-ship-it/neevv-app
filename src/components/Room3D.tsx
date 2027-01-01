@@ -1,5 +1,6 @@
 'use client';
 
+import { loadThree } from '@/utils/load3d';
 import React, { useEffect, useRef, useState } from 'react';
 import type { InteriorPlan } from '@/utils/drawingEngine';
 import type { RoomInterior } from '@/types';
@@ -31,15 +32,7 @@ export default function Room3D({ plan, interior }: { plan: InteriorPlan; interio
       onResize = () => { const w2 = el.clientWidth, h2 = el.clientHeight; camera.aspect = w2 / h2; camera.updateProjectionMatrix(); renderer.setSize(w2, h2); };
       window.addEventListener('resize', onResize);
     };
-    // three.js and OrbitControls load from the CDN in the app layout
-    let tries = 0;
-    const wait = () => {
-      const T = (window as any).THREE;
-      if (T?.OrbitControls) start(T);
-      else if (++tries < 100) setTimeout(wait, 100);
-      else setError('3D viewer could not load. Check your connection and reload.');
-    };
-    wait();
+    loadThree().then((T) => { if (!disposed) start(T); }, () => { if (!disposed) setError('3D viewer could not load. Check your connection and reload.'); });
     return () => {
       disposed = true; cancelAnimationFrame(raf);
       if (onResize) window.removeEventListener('resize', onResize);

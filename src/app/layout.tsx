@@ -7,6 +7,7 @@ import "../styles/tailwind.css";
 import "../styles/globals.css";
 import ClientProviders from '../components/ClientProviders';
 import FeedbackButton from '../components/FeedbackButton';
+import { FIRST_PAINT } from '../utils/firstPaint';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://neevv.in'),
@@ -32,7 +33,7 @@ export const metadata: Metadata = {
   keywords: [
     "architecture", "home design", "floor plan", "3D render", "BOQ", "vastu", "NBC 2016", "Indian home", "AI architecture", "neevv",
     "30x40 house plan", "house plan India", "2BHK floor plan", "3BHK house plan", "vastu house plan", "house construction cost India",
-    "working drawings", "building plan approval", "residential architect India", "house elevation design",
+    "working drawings", "residential architect India", "house elevation design",
   ],
 };
 
@@ -57,26 +58,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html data-theme="alfred-light">
+    <html lang="en" data-theme="alfred-light" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: FIRST_PAINT }} /></head>
       <body className="bg-sand text-gray-900">
-        {/* Google model-viewer for AR/3D */}
-        <Script
-          id="model-viewer"
-          type="module"
-          src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"
-          strategy="afterInteractive"
-        />
-        {/* Three.js and its OrbitControls in one file (three.min.js + OrbitControls.js): as two scripts they could run in the wrong order */}
-        <Script
-          id="three-core"
-          src="/vendor/three-0.128.0/three-with-orbit.js"
-          strategy="afterInteractive"
-        />
         {/* Google Analytics */}
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-E8FLZYV3NF"
-          strategy="afterInteractive"
-        />
         <Script id="google-analytics" strategy="afterInteractive">
           {`
             window.dataLayer = window.dataLayer || [];
@@ -85,6 +70,11 @@ export default function RootLayout({
             gtag('config', 'G-E8FLZYV3NF');
           `}
         </Script>
+        {/* Google's file waits until the page is loaded; visits and events queue above until then */}
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=G-E8FLZYV3NF"
+          strategy="lazyOnload"
+        />
         {/* SEO structured data */}
         <Script
           id="structured-data"
@@ -104,10 +94,6 @@ export default function RootLayout({
             offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
           }) }}
         />
-        {/* Light mode only */}
-        <Script id="theme-init" strategy="beforeInteractive">
-          {`document.documentElement.setAttribute('data-theme', 'alfred-light');`}
-        </Script>
         <ClientProviders>{children}</ClientProviders>
         <FeedbackButton />
       </body>
