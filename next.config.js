@@ -11,7 +11,7 @@ const WATCHED = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
   "media-src 'self' data: blob: https://storage.googleapis.com",
-  "connect-src 'self' data: blob: https://*.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.gstatic.com https://*.razorpay.com",
+  "connect-src 'self' data: blob: https://*.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.gstatic.com https://*.razorpay.com https://neevv-app-196024286149.asia-south1.run.app",
   "worker-src 'self' blob:",
   "frame-src 'self' https://neev-491312.firebaseapp.com https://accounts.google.com https://*.razorpay.com",
   "form-action 'self' https://*.razorpay.com",
