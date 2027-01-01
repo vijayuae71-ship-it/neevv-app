@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { isMissingFile, reloadOnce } from '@/utils/firstPaint';
 
 interface Props {
   children: React.ReactNode;
@@ -11,6 +12,17 @@ interface State {
   hasError: boolean;
   error: Error | null;
 }
+
+/** Part of the site did not arrive, and asking again did not help. */
+export const Reconnect = () => (
+  <div role="alert" style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center', fontFamily: "'Inter Variable', system-ui, sans-serif", color: '#17263a' }}>
+    <div>
+      <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0 }}>The page did not load fully</h1>
+      <p style={{ fontSize: 17, margin: '8px 0 20px' }}>Check your connection, then load it again.</p>
+      <button type="button" onClick={() => window.location.reload()} style={{ minHeight: 48, padding: '0 24px', fontSize: 17, fontWeight: 600, color: '#fff', background: '#17263a', border: 0 }}>Load again</button>
+    </div>
+  </div>
+);
 
 export class ErrorBoundary extends React.Component<Props, State> {
   constructor(props: Props) {
@@ -23,10 +35,12 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
+    if (isMissingFile(error)) reloadOnce();
     console.error('neevv Error Boundary caught:', error, info);
   }
 
   render() {
+    if (this.state.hasError && isMissingFile(this.state.error)) return <Reconnect />;
     if (this.state.hasError) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-sand p-6">

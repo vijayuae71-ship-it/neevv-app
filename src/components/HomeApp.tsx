@@ -36,7 +36,7 @@ import type { BBSResult } from '@/utils/bbsGenerator';
 import { designProject, formatCostRange, studioBOQ } from '@/utils/projectEstimate';
 import { keepPricing } from '@/utils/studioPricing';
 import { editionForHost, type Edition } from '@/utils/edition';
-import { doneResuming, replayEarlyTap } from '@/utils/firstPaint';
+import { doneResuming, replayEarlyTap, withRetry } from '@/utils/firstPaint';
 import { StudioLogo } from '@/components/StudioLogo';
 
 /** The screens behind the front page. They are fetched when a project starts, so the front page does not wait for them. */
@@ -65,28 +65,31 @@ const SCREENS = {
   StudioOfficeLayouts: () => import('@/components/StudioOffice').then((m) => m.StudioOfficeLayouts),
 };
 function Opening() { return <p role="status" className="p-6 text-center">Opening…</p>; }
-const StudioRoom = dynamic(SCREENS.StudioRoom, { ssr: false, loading: Opening });
-const StudioDrawings = dynamic(SCREENS.StudioDrawings, { ssr: false, loading: Opening });
-const StudioCompare = dynamic(SCREENS.StudioCompare, { ssr: false, loading: Opening });
-const RequirementForm = dynamic(SCREENS.RequirementForm, { ssr: false, loading: Opening });
-const IsometricView = dynamic(SCREENS.IsometricView, { ssr: false, loading: Opening });
-const WorkingDrawings = dynamic(SCREENS.WorkingDrawings, { ssr: false, loading: Opening });
-const StudioBOQ = dynamic(SCREENS.StudioBOQ, { ssr: false, loading: Opening });
-const BOQReport = dynamic(SCREENS.BOQReport, { ssr: false, loading: Opening });
-const VerificationReport = dynamic(SCREENS.VerificationReport, { ssr: false, loading: Opening });
-const StudioChecks = dynamic(SCREENS.StudioChecks, { ssr: false, loading: Opening });
-const ApartmentForm = dynamic(SCREENS.ApartmentForm, { ssr: false, loading: Opening });
-const DrawingUpload = dynamic(SCREENS.DrawingUpload, { ssr: false, loading: Opening });
-const OfficeRequirementForm = dynamic(SCREENS.OfficeRequirementForm, { ssr: false, loading: Opening });
-const OfficeBOQReport = dynamic(SCREENS.OfficeBOQReport, { ssr: false, loading: Opening });
-const RateSheet = dynamic(SCREENS.RateSheet, { ssr: false, loading: Opening });
-const StudioRates = dynamic(SCREENS.StudioRates, { ssr: false, loading: Opening });
-const StudioPresent = dynamic(SCREENS.StudioPresent, { ssr: false, loading: Opening });
-const LayoutSelector = dynamic(SCREENS.LayoutSelector, { ssr: false, loading: Opening });
-const InteriorDesign = dynamic(SCREENS.InteriorDesign, { ssr: false, loading: Opening });
-const Dashboard = dynamic(SCREENS.Dashboard, { ssr: false, loading: Opening });
-const StudioOfficeBrief = dynamic(SCREENS.StudioOfficeBrief, { ssr: false, loading: Opening });
-const StudioOfficeLayouts = dynamic(SCREENS.StudioOfficeLayouts, { ssr: false, loading: Opening });
+const StudioRoom = dynamic(() => withRetry(SCREENS.StudioRoom), { ssr: false, loading: Opening });
+const StudioDrawings = dynamic(() => withRetry(SCREENS.StudioDrawings), { ssr: false, loading: Opening });
+const StudioCompare = dynamic(() => withRetry(SCREENS.StudioCompare), { ssr: false, loading: Opening });
+const RequirementForm = dynamic(() => withRetry(SCREENS.RequirementForm), { ssr: false, loading: Opening });
+const IsometricView = dynamic(() => withRetry(SCREENS.IsometricView), { ssr: false, loading: Opening });
+const WorkingDrawings = dynamic(() => withRetry(SCREENS.WorkingDrawings), { ssr: false, loading: Opening });
+const StudioBOQ = dynamic(() => withRetry(SCREENS.StudioBOQ), { ssr: false, loading: Opening });
+const BOQReport = dynamic(() => withRetry(SCREENS.BOQReport), { ssr: false, loading: Opening });
+const VerificationReport = dynamic(() => withRetry(SCREENS.VerificationReport), { ssr: false, loading: Opening });
+const StudioChecks = dynamic(() => withRetry(SCREENS.StudioChecks), { ssr: false, loading: Opening });
+const ApartmentForm = dynamic(() => withRetry(SCREENS.ApartmentForm), { ssr: false, loading: Opening });
+const DrawingUpload = dynamic(() => withRetry(SCREENS.DrawingUpload), { ssr: false, loading: Opening });
+const OfficeRequirementForm = dynamic(() => withRetry(SCREENS.OfficeRequirementForm), { ssr: false, loading: Opening });
+const OfficeBOQReport = dynamic(() => withRetry(SCREENS.OfficeBOQReport), { ssr: false, loading: Opening });
+const RateSheet = dynamic(() => withRetry(SCREENS.RateSheet), { ssr: false, loading: Opening });
+const StudioRates = dynamic(() => withRetry(SCREENS.StudioRates), { ssr: false, loading: Opening });
+const StudioPresent = dynamic(() => withRetry(SCREENS.StudioPresent), { ssr: false, loading: Opening });
+const LayoutSelector = dynamic(() => withRetry(SCREENS.LayoutSelector), { ssr: false, loading: Opening });
+const InteriorDesign = dynamic(() => withRetry(SCREENS.InteriorDesign), { ssr: false, loading: Opening });
+const Dashboard = dynamic(() => withRetry(SCREENS.Dashboard), { ssr: false, loading: Opening });
+const StudioOfficeBrief = dynamic(() => withRetry(SCREENS.StudioOfficeBrief), { ssr: false, loading: Opening });
+const StudioOfficeLayouts = dynamic(() => withRetry(SCREENS.StudioOfficeLayouts), { ssr: false, loading: Opening });
+
+/** What the framework keeps in this history entry. Written back with our own state, or Back would reload the page. */
+const frameworkState = () => { const { __NA, __PRIVATE_NEXTJS_INTERNALS_TREE } = window.history.state ?? {}; return __NA ? { __NA, __PRIVATE_NEXTJS_INTERNALS_TREE } : {}; };
 
 type AppMode = 'landing' | 'new_build' | 'interior_only' | 'upload_drawing' | 'office_design' | 'room_design' | 'dashboard';
 
@@ -173,7 +176,7 @@ function HomePageInner() {
     const initialMode = pathModeMap[window.location.pathname.replace(/\/$/, '')];
     if (initialMode) {
       setModeRaw(initialMode);
-      window.history.replaceState({ mode: initialMode }, '', window.location.pathname + window.location.search);
+      window.history.replaceState({ ...frameworkState(), mode: initialMode }, '', window.location.pathname + window.location.search);
     }
   }, []);
   const [step, setStep] = useState<AppStep>('requirements');
@@ -380,7 +383,7 @@ function HomePageInner() {
     };
     window.addEventListener('popstate', handlePopState);
     // Set initial state for landing
-    if (window.location.pathname === '/' || !window.history.state?.mode) window.history.replaceState({ mode: 'landing' }, '', window.location.pathname + window.location.search);
+    if (window.location.pathname === '/' || !window.history.state?.mode) window.history.replaceState({ ...frameworkState(), mode: 'landing' }, '', window.location.pathname + window.location.search);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
@@ -391,7 +394,7 @@ function HomePageInner() {
     if (cur?.mode === mode && cur?.step === step && cur?.officeStep === officeStep) return;
     const next = { mode, step, officeStep };
     // the entry made when the flow was opened has no step yet: fill it in rather than adding a second entry
-    if (cur?.mode === mode && cur?.step === undefined) window.history.replaceState(next, '', window.location.pathname + window.location.search);
+    if (cur?.mode === mode && cur?.step === undefined) window.history.replaceState({ ...frameworkState(), ...next }, '', window.location.pathname + window.location.search);
     else window.history.pushState(next, '', window.location.pathname + window.location.search);
   }, [mode, step, officeStep]);
 
